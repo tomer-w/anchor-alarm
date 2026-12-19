@@ -18,7 +18,7 @@ The manifest lists `frontend` under `after_dependencies`, not `dependencies`: th
 
 ## Watch geometry
 
-**Drop** captures the tracker position or its projection to the bow. True heading combines a fresh magnetic heading with sensor variation or, if unavailable, manual declination. If true heading cannot be resolved, the tracker fix is used without the offset. Drop depth comes from an explicit action parameter, live depth, or last known depth. **Set** uses the distance between drop and set positions. Estimated rode is the hypotenuse of that distance and the captured depth plus roller height; without a usable vertical distance, it uses the horizontal distance alone. Scope is available when the vertical distance is known.
+**Drop** captures the tracker position or its projection to the bow. True heading combines a fresh magnetic heading with sensor variation or, if unavailable, the manual variation (config key `manual_declination`). If true heading cannot be resolved, the tracker fix is used without the offset. Drop depth comes from an explicit action parameter, live depth, or last known depth. **Set** uses the distance between drop and set positions. Estimated rode is the hypotenuse of that distance and the captured depth plus roller height; without a usable vertical distance, it uses the horizontal distance alone. Scope is available when the vertical distance is known.
 
 The normal anchored outer radius is `rode + critical margin`. The warning band is inset by `critical margin − warning margin`. A positive override or the Marina radius supplies a fixed outer radius; for those radii, the inset is capped at half the radius. The default margins are 5 m (warning) and 15 m (critical).
 

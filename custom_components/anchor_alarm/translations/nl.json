@@ -19,7 +19,7 @@
       },
       "inputs": {
         "title": "Optionele instrumenten en meldingen",
-        "description": "Alle invoer is optioneel. De magnetische koers moet aangeven waar de boeg naar wijst (niet de koers over de grond). Miswijzing is oost-positief, west-negatief; als er geen miswijzingssensor is gekozen, vul dan je lokale miswijzing in. Met een boegafstand die niet nul is en zonder bruikbare koers wordt de GPS-positie als boeg gebruikt.",
+        "description": "Alle invoer is optioneel. Laat een sensor leeg als de boot die niet heeft.",
         "data": {
           "depth_entity": "Waterdiepte",
           "wind_speed_entity": "Windsnelheid",
@@ -27,11 +27,17 @@
           "wind_direction_entity": "Ware windrichting",
           "sog_entity": "Snelheid over de grond",
           "heading_entity": "Magnetische koers",
-          "variation_entity": "Magnetische miswijzing",
+          "variation_entity": "Miswijzingssensor",
           "roller_height": "Hoogte boegrol boven water",
           "bow_offset": "Afstand GPS tot boeg",
-          "manual_declination": "Handmatige lokale miswijzing",
+          "manual_declination": "Miswijzing (°, oost +, west −)",
           "notify_targets": "Meldingsdoelen"
+        },
+        "data_description": {
+          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt met de miswijzing omgerekend naar ware koers. De ankerwacht gebruikt hem alleen als de afstand GPS tot boeg groter is dan 0, om de positie bij ankeren en ingraven naar de boeg te verplaatsen. De kaart tekent er ook de boot mee.",
+          "variation_entity": "Sensor die de lokale miswijzing in graden meldt, oost positief. Heeft hij geen actuele waarde, dan wordt de handmatige miswijzing gebruikt.",
+          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers (magnetische koers plus bekende miswijzing) geldt de GPS-positie als boeg.",
+          "manual_declination": "Wordt gebruikt om de magnetische koers om te rekenen naar ware koers als er geen miswijzingssensor is gekozen of die geen actuele waarde heeft. Je vindt de waarde op je zeekaart of met een online calculator voor magnetische declinatie. Weet je het niet, vul dan 0 in: een paar graden verschil verschuift de boegpositie minder dan een meter. Blijft het veld leeg zonder miswijzingssensor, dan kan de koers niet worden gebruikt en geldt de GPS-positie als boeg."
         }
       },
       "reconfigure": {
@@ -57,7 +63,7 @@
     "step": {
       "init": {
         "title": "Instrumenten en meldingen",
-        "description": "De magnetische koers moet aangeven waar de boeg naar wijst. Miswijzing is oost-positief, west-negatief.",
+        "description": "Alle invoer is optioneel. Laat een sensor leeg als de boot die niet heeft.",
         "data": {
           "depth_entity": "Waterdiepte",
           "wind_speed_entity": "Windsnelheid",
@@ -65,11 +71,17 @@
           "wind_direction_entity": "Ware windrichting",
           "sog_entity": "Snelheid over de grond",
           "heading_entity": "Magnetische koers",
-          "variation_entity": "Magnetische miswijzing",
+          "variation_entity": "Miswijzingssensor",
           "roller_height": "Hoogte boegrol boven water",
           "bow_offset": "Afstand GPS tot boeg",
-          "manual_declination": "Handmatige lokale miswijzing",
+          "manual_declination": "Miswijzing (°, oost +, west −)",
           "notify_targets": "Meldingsdoelen"
+        },
+        "data_description": {
+          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt met de miswijzing omgerekend naar ware koers. De ankerwacht gebruikt hem alleen als de afstand GPS tot boeg groter is dan 0, om de positie bij ankeren en ingraven naar de boeg te verplaatsen. De kaart tekent er ook de boot mee.",
+          "variation_entity": "Sensor die de lokale miswijzing in graden meldt, oost positief. Heeft hij geen actuele waarde, dan wordt de handmatige miswijzing gebruikt.",
+          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers (magnetische koers plus bekende miswijzing) geldt de GPS-positie als boeg.",
+          "manual_declination": "Wordt gebruikt om de magnetische koers om te rekenen naar ware koers als er geen miswijzingssensor is gekozen of die geen actuele waarde heeft. Je vindt de waarde op je zeekaart of met een online calculator voor magnetische declinatie. Weet je het niet, vul dan 0 in: een paar graden verschil verschuift de boegpositie minder dan een meter. Blijft het veld leeg zonder miswijzingssensor, dan kan de koers niet worden gebruikt en geldt de GPS-positie als boeg."
         }
       },
       "thresholds": {

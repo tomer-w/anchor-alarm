@@ -19,7 +19,7 @@
       },
       "inputs": {
         "title": "Instruments et notifications facultatifs",
-        "description": "Toutes les entrées sont facultatives. Le cap magnétique doit indiquer la direction de l'étrave (et non la route sur le fond). La variation est positive vers l'est et négative vers l'ouest ; si aucun capteur de variation n'est sélectionné, saisissez votre déclinaison locale. Avec un décalage d'étrave non nul et sans cap exploitable, la position GPS est utilisée comme étrave.",
+        "description": "Toutes les entrées sont facultatives. Laissez un capteur vide si le bateau n'en dispose pas.",
         "data": {
           "depth_entity": "Profondeur",
           "wind_speed_entity": "Vitesse du vent",
@@ -27,11 +27,17 @@
           "wind_direction_entity": "Direction du vent réel",
           "sog_entity": "Vitesse sur le fond",
           "heading_entity": "Cap magnétique",
-          "variation_entity": "Variation magnétique",
+          "variation_entity": "Capteur de variation magnétique",
           "roller_height": "Hauteur du davier au-dessus de l'eau",
           "bow_offset": "Distance GPS – étrave",
-          "manual_declination": "Déclinaison locale manuelle",
+          "manual_declination": "Variation magnétique (°, est +, ouest −)",
           "notify_targets": "Destinataires des notifications"
+        },
+        "data_description": {
+          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Convertie en cap vrai avec la variation. La veille ne l'utilise pour placer les positions de mouillage et d'accroche à l'étrave que si la distance GPS – étrave est supérieure à 0. La carte l'utilise aussi pour dessiner le bateau.",
+          "variation_entity": "Capteur indiquant la variation magnétique locale en degrés, positive vers l'est. S'il n'a pas de valeur récente, la variation manuelle est utilisée.",
+          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable (cap magnétique et variation connue), la position GPS est considérée comme l'étrave.",
+          "manual_declination": "Sert à convertir le cap magnétique en cap vrai si aucun capteur de variation n'est sélectionné ou s'il n'a pas de valeur récente. Vous la trouverez sur votre carte marine ou avec un calculateur de déclinaison magnétique en ligne. Si vous ne la connaissez pas, saisissez 0 : quelques degrés d'écart déplacent la position de l'étrave de moins d'un mètre. Laissé vide sans capteur de variation, le cap ne peut pas être utilisé et la position GPS est considérée comme l'étrave."
         }
       },
       "reconfigure": {
@@ -57,7 +63,7 @@
     "step": {
       "init": {
         "title": "Instruments et notifications",
-        "description": "Le cap magnétique doit indiquer la direction de l'étrave. La variation est positive vers l'est et négative vers l'ouest.",
+        "description": "Toutes les entrées sont facultatives. Laissez un capteur vide si le bateau n'en dispose pas.",
         "data": {
           "depth_entity": "Profondeur",
           "wind_speed_entity": "Vitesse du vent",
@@ -65,11 +71,17 @@
           "wind_direction_entity": "Direction du vent réel",
           "sog_entity": "Vitesse sur le fond",
           "heading_entity": "Cap magnétique",
-          "variation_entity": "Variation magnétique",
+          "variation_entity": "Capteur de variation magnétique",
           "roller_height": "Hauteur du davier au-dessus de l'eau",
           "bow_offset": "Distance GPS – étrave",
-          "manual_declination": "Déclinaison locale manuelle",
+          "manual_declination": "Variation magnétique (°, est +, ouest −)",
           "notify_targets": "Destinataires des notifications"
+        },
+        "data_description": {
+          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Convertie en cap vrai avec la variation. La veille ne l'utilise pour placer les positions de mouillage et d'accroche à l'étrave que si la distance GPS – étrave est supérieure à 0. La carte l'utilise aussi pour dessiner le bateau.",
+          "variation_entity": "Capteur indiquant la variation magnétique locale en degrés, positive vers l'est. S'il n'a pas de valeur récente, la variation manuelle est utilisée.",
+          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable (cap magnétique et variation connue), la position GPS est considérée comme l'étrave.",
+          "manual_declination": "Sert à convertir le cap magnétique en cap vrai si aucun capteur de variation n'est sélectionné ou s'il n'a pas de valeur récente. Vous la trouverez sur votre carte marine ou avec un calculateur de déclinaison magnétique en ligne. Si vous ne la connaissez pas, saisissez 0 : quelques degrés d'écart déplacent la position de l'étrave de moins d'un mètre. Laissé vide sans capteur de variation, le cap ne peut pas être utilisé et la position GPS est considérée comme l'étrave."
         }
       },
       "thresholds": {
@@ -226,7 +238,7 @@
             "name": "Source de la variation",
             "state": {
               "sensor": "Capteur",
-              "manual": "Déclinaison manuelle",
+              "manual": "Variation manuelle",
               "unknown": "Inconnue"
             }
           },

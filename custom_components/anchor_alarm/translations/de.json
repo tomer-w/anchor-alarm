@@ -19,7 +19,7 @@
       },
       "inputs": {
         "title": "Optionale Instrumente und Benachrichtigungen",
-        "description": "Alle Eingaben sind optional. Der magnetische Steuerkurs muss angeben, wohin der Bug zeigt (nicht der Kurs über Grund). Die Missweisung ist nach Osten positiv, nach Westen negativ; wenn kein Missweisungssensor ausgewählt ist, gib deine lokale Missweisung ein. Bei einem Bug-Versatz ungleich null und ohne verwertbaren Steuerkurs wird die GPS-Position als Bug verwendet.",
+        "description": "Alle Eingaben sind optional. Lass einen Sensor leer, wenn das Boot ihn nicht hat.",
         "data": {
           "depth_entity": "Wassertiefe",
           "wind_speed_entity": "Windgeschwindigkeit",
@@ -27,11 +27,17 @@
           "wind_direction_entity": "Wahre Windrichtung",
           "sog_entity": "Fahrt über Grund",
           "heading_entity": "Magnetischer Steuerkurs",
-          "variation_entity": "Missweisung",
+          "variation_entity": "Missweisungssensor",
           "roller_height": "Höhe der Bugrolle über Wasser",
           "bow_offset": "Abstand GPS zum Bug",
-          "manual_declination": "Manuelle lokale Missweisung",
+          "manual_declination": "Missweisung (°, Ost +, West −)",
           "notify_targets": "Benachrichtigungsziele"
+        },
+        "data_description": {
+          "heading_entity": "Wohin der Bug zeigt, in Grad missweisend (nicht der Kurs über Grund). Wird mit der Missweisung in rechtweisend umgerechnet. Die Ankerwache nutzt ihn nur bei einem Abstand GPS zum Bug über 0, um die Positionen beim Ankerwerfen und Eingraben an den Bug zu verlegen. Die Karte zeichnet damit außerdem das Boot.",
+          "variation_entity": "Sensor, der die örtliche Missweisung in Grad liefert, Ost positiv. Hat er keinen aktuellen Wert, wird die manuelle Missweisung verwendet.",
+          "bow_offset": "Abstand von der GPS-Antenne zur Bugrolle. Bei einem Wert über 0 werden die Positionen beim Ankerwerfen und Eingraben entlang des rechtweisenden Steuerkurses nach vorn verschoben. Ohne verwertbaren Steuerkurs (magnetischer Steuerkurs plus bekannte Missweisung) gilt die GPS-Position als Bug.",
+          "manual_declination": "Dient zur Umrechnung des magnetischen Steuerkurses in rechtweisend, wenn kein Missweisungssensor ausgewählt ist oder er keinen aktuellen Wert hat. Du findest sie auf deiner Seekarte oder mit einem Online-Rechner für die magnetische Deklination. Wenn du sie nicht kennst, gib 0 ein: Ein paar Grad Abweichung verschieben die Bugposition um weniger als einen Meter. Bleibt das Feld ohne Missweisungssensor leer, kann der Steuerkurs nicht verwendet werden und die GPS-Position gilt als Bug."
         }
       },
       "reconfigure": {
@@ -57,7 +63,7 @@
     "step": {
       "init": {
         "title": "Instrumente und Benachrichtigungen",
-        "description": "Der magnetische Steuerkurs muss angeben, wohin der Bug zeigt. Die Missweisung ist nach Osten positiv, nach Westen negativ.",
+        "description": "Alle Eingaben sind optional. Lass einen Sensor leer, wenn das Boot ihn nicht hat.",
         "data": {
           "depth_entity": "Wassertiefe",
           "wind_speed_entity": "Windgeschwindigkeit",
@@ -65,11 +71,17 @@
           "wind_direction_entity": "Wahre Windrichtung",
           "sog_entity": "Fahrt über Grund",
           "heading_entity": "Magnetischer Steuerkurs",
-          "variation_entity": "Missweisung",
+          "variation_entity": "Missweisungssensor",
           "roller_height": "Höhe der Bugrolle über Wasser",
           "bow_offset": "Abstand GPS zum Bug",
-          "manual_declination": "Manuelle lokale Missweisung",
+          "manual_declination": "Missweisung (°, Ost +, West −)",
           "notify_targets": "Benachrichtigungsziele"
+        },
+        "data_description": {
+          "heading_entity": "Wohin der Bug zeigt, in Grad missweisend (nicht der Kurs über Grund). Wird mit der Missweisung in rechtweisend umgerechnet. Die Ankerwache nutzt ihn nur bei einem Abstand GPS zum Bug über 0, um die Positionen beim Ankerwerfen und Eingraben an den Bug zu verlegen. Die Karte zeichnet damit außerdem das Boot.",
+          "variation_entity": "Sensor, der die örtliche Missweisung in Grad liefert, Ost positiv. Hat er keinen aktuellen Wert, wird die manuelle Missweisung verwendet.",
+          "bow_offset": "Abstand von der GPS-Antenne zur Bugrolle. Bei einem Wert über 0 werden die Positionen beim Ankerwerfen und Eingraben entlang des rechtweisenden Steuerkurses nach vorn verschoben. Ohne verwertbaren Steuerkurs (magnetischer Steuerkurs plus bekannte Missweisung) gilt die GPS-Position als Bug.",
+          "manual_declination": "Dient zur Umrechnung des magnetischen Steuerkurses in rechtweisend, wenn kein Missweisungssensor ausgewählt ist oder er keinen aktuellen Wert hat. Du findest sie auf deiner Seekarte oder mit einem Online-Rechner für die magnetische Deklination. Wenn du sie nicht kennst, gib 0 ein: Ein paar Grad Abweichung verschieben die Bugposition um weniger als einen Meter. Bleibt das Feld ohne Missweisungssensor leer, kann der Steuerkurs nicht verwendet werden und die GPS-Position gilt als Bug."
         }
       },
       "thresholds": {

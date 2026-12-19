@@ -19,7 +19,7 @@
       },
       "inputs": {
         "title": "Optional instruments and notifications",
-        "description": "All inputs are optional. Magnetic heading must describe where the bow points (not course over ground). Variation is east-positive, west-negative; if no variation sensor is selected, enter your local declination. With a non-zero bow offset and no usable heading, the GPS position is used as the bow.",
+        "description": "All inputs are optional. Leave a sensor empty if the boat doesn't have it.",
         "data": {
           "depth_entity": "Depth",
           "wind_speed_entity": "Wind speed",
@@ -27,11 +27,17 @@
           "wind_direction_entity": "True wind direction",
           "sog_entity": "Speed over ground",
           "heading_entity": "Magnetic heading",
-          "variation_entity": "Magnetic variation",
+          "variation_entity": "Magnetic variation sensor",
           "roller_height": "Bow roller height above water",
           "bow_offset": "GPS to bow distance",
-          "manual_declination": "Manual local declination",
+          "manual_declination": "Magnetic variation (°, east +, west −)",
           "notify_targets": "Notification targets"
+        },
+        "data_description": {
+          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Converted to true with the variation. The watch uses it to place the drop and set positions at the bow, only when the GPS to bow distance is above 0. The map also uses it to draw the boat.",
+          "variation_entity": "Sensor reporting local magnetic variation in degrees, east positive. When it has no fresh value, the manual variation is used.",
+          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading (magnetic heading plus a known variation), the GPS position is treated as the bow.",
+          "manual_declination": "Used to convert the magnetic heading to true when no variation sensor is selected or it has no fresh value. Find it on your chart or with an online magnetic declination calculator. If you don't know it, enter 0: a few degrees off moves the bow position by less than a metre. Left empty with no variation sensor, the heading can't be used and the GPS position is treated as the bow."
         }
       },
       "reconfigure": {
@@ -57,7 +63,7 @@
     "step": {
       "init": {
         "title": "Instruments and notifications",
-        "description": "Magnetic heading must describe where the bow points. Variation is east-positive, west-negative.",
+        "description": "All inputs are optional. Leave a sensor empty if the boat doesn't have it.",
         "data": {
           "depth_entity": "Depth",
           "wind_speed_entity": "Wind speed",
@@ -65,11 +71,17 @@
           "wind_direction_entity": "True wind direction",
           "sog_entity": "Speed over ground",
           "heading_entity": "Magnetic heading",
-          "variation_entity": "Magnetic variation",
+          "variation_entity": "Magnetic variation sensor",
           "roller_height": "Bow roller height above water",
           "bow_offset": "GPS to bow distance",
-          "manual_declination": "Manual local declination",
+          "manual_declination": "Magnetic variation (°, east +, west −)",
           "notify_targets": "Notification targets"
+        },
+        "data_description": {
+          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Converted to true with the variation. The watch uses it to place the drop and set positions at the bow, only when the GPS to bow distance is above 0. The map also uses it to draw the boat.",
+          "variation_entity": "Sensor reporting local magnetic variation in degrees, east positive. When it has no fresh value, the manual variation is used.",
+          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading (magnetic heading plus a known variation), the GPS position is treated as the bow.",
+          "manual_declination": "Used to convert the magnetic heading to true when no variation sensor is selected or it has no fresh value. Find it on your chart or with an online magnetic declination calculator. If you don't know it, enter 0: a few degrees off moves the bow position by less than a metre. Left empty with no variation sensor, the heading can't be used and the GPS position is treated as the bow."
         }
       },
       "thresholds": {
@@ -226,7 +238,7 @@
             "name": "Variation source",
             "state": {
               "sensor": "Sensor",
-              "manual": "Manual declination",
+              "manual": "Manual variation",
               "unknown": "Unknown"
             }
           },
