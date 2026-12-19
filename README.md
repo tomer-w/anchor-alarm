@@ -1,5 +1,7 @@
 # Smart Anchor Alarm for Home Assistant
 
+<img src="custom_components/anchor_alarm/brand/icon.png" alt="Smart Anchor Alarm icon" width="96">
+
 **See where your boat is swinging, and get an alert when it strays.**
 
 Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anchor, and safe zone on a live map. Start with GPS alone, or add depth, wind, speed, and heading for more context. No Signal K server required.
