@@ -1,0 +1,133 @@
+{
+  "entity": {
+    "button": {
+      "reset_sector_bearing": {
+        "default": "mdi:compass-rose"
+      },
+      "marina_mode": {
+        "default": "mdi:sail-boat"
+      },
+      "lift_anchor": {
+        "default": "mdi:arrow-up-bold-circle-outline"
+      },
+      "rebaseline_wind": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "anchor_set": {
+        "default": "mdi:check-circle-outline"
+      },
+      "drop_anchor": {
+        "default": "mdi:anchor"
+      }
+    },
+    "sensor": {
+      "anchor_watch_state": {
+        "default": "mdi:anchor"
+      },
+      "scope": {
+        "default": "mdi:angle-acute"
+      },
+      "distance_to_anchor": {
+        "default": "mdi:map-marker-distance"
+      },
+      "gps_age": {
+        "default": "mdi:crosshairs-gps"
+      },
+      "alarm_radius": {
+        "default": "mdi:radius-outline"
+      },
+      "suggested_rode": {
+        "default": "mdi:link-variant-plus"
+      },
+      "bearing_to_anchor": {
+        "default": "mdi:compass"
+      },
+      "wind_shift_delta": {
+        "default": "mdi:weather-windy"
+      },
+      "depth_at_drop": {
+        "default": "mdi:wave-arrow-down"
+      },
+      "rode_length": {
+        "default": "mdi:link-variant"
+      },
+      "sog": {
+        "default": "mdi:speedometer"
+      },
+      "alarm_level": {
+        "default": "mdi:alarm-light"
+      },
+      "anchor_location": {
+        "default": "mdi:anchor"
+      }
+    },
+    "binary_sensor": {
+      "awa_out_of_window": {
+        "default": "mdi:windsock"
+      },
+      "gps_stale": {
+        "default": "mdi:crosshairs-question"
+      },
+      "drag": {
+        "default": "mdi:ferry"
+      },
+      "wind_shift": {
+        "default": "mdi:weather-windy"
+      }
+    },
+    "select": {
+      "sector_direction_mode": {
+        "default": "mdi:compass-outline"
+      },
+      "zone_shape": {
+        "default": "mdi:chart-donut"
+      }
+    },
+    "number": {
+      "target_scope": {
+        "default": "mdi:ray-start-end"
+      },
+      "sector_half_angle": {
+        "default": "mdi:angle-obtuse"
+      },
+      "fixed_sector_bearing": {
+        "default": "mdi:compass"
+      },
+      "warning_margin": {
+        "default": "mdi:arrow-expand-horizontal"
+      },
+      "critical_margin": {
+        "default": "mdi:arrow-expand-all"
+      },
+      "inner_safe_radius": {
+        "default": "mdi:circle-small"
+      },
+      "alarm_radius_override": {
+        "default": "mdi:radius"
+      }
+    }
+  },
+  "services": {
+    "set_anchor": {
+      "service": "mdi:map-marker"
+    },
+    "rebaseline_wind": {
+      "service": "mdi:weather-windy"
+    },
+    "marina_mode": {
+      "service": "mdi:sail-boat"
+    },
+    "lift": {
+      "service": "mdi:arrow-up-bold"
+    },
+    "anchor_set": {
+      "service": "mdi:check-circle-outline"
+    },
+    "drop_anchor": {
+      "service": "mdi:anchor"
+    },
+    "test_notification": {
+      "service": "mdi:bell-ring"
+    }
+  }
+}

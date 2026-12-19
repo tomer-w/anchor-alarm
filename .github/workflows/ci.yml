@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements_test.txt
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: strings.json matches translations/en.json
+        run: |
+          diff custom_components/anchor_alarm/strings.json custom_components/anchor_alarm/translations/en.json
+          diff simulator/custom_components/anchor_alarm_sim/strings.json simulator/custom_components/anchor_alarm_sim/translations/en.json
+      - name: Python tests
+        run: python -m pytest -q tests
+      - name: Frontend tests
+        run: node --test tests/js/*.test.mjs
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hassfest-sim:
+    # hassfest validates every integration under custom_components/, so stage the
+    # simulator alone in its own tree.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage simulator
+        run: |
+          mkdir -p /tmp/sim
+          cp -r simulator/custom_components /tmp/sim/
+          rm -rf ./*
+          cp -r /tmp/sim/custom_components .
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    # HACS can only validate public repositories.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          ignore: brands

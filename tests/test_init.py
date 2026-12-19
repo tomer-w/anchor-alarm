@@ -1,0 +1,308 @@
+"""Home Assistant integration tests for the main anchor_alarm domain."""
+
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+import pytest
+from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
+
+from custom_components.anchor_alarm import const as c
+from custom_components.anchor_alarm.geometry import destination
+
+from .conftest import LAT, LON, TRACKER, FakeClock, set_fix, setup_boat
+
+
+def eid(hass: HomeAssistant, platform: str, key: str, entry) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(platform, c.DOMAIN, f"{entry.entry_id}:{key}")
+    assert entity_id, key
+    return entity_id
+
+
+async def press(hass: HomeAssistant, entity_id: str) -> None:
+    await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
+
+
+async def move(hass: HomeAssistant, clock: FakeClock, bearing: float, dist: float, dt: float = 1.0) -> None:
+    clock.tick(dt)
+    lat, lon = destination(LAT, LON, bearing, dist)
+    set_fix(hass, lat, lon)
+    await hass.async_block_till_done()
+
+
+async def anchor(hass: HomeAssistant, clock: FakeClock, entry) -> None:
+    await press(hass, eid(hass, "button", "drop_anchor", entry))
+    await move(hass, clock, 270, 30)
+    await press(hass, eid(hass, "button", "anchor_set", entry))
+    await move(hass, clock, 270, 20)
+    await hass.async_block_till_done()
+
+
+async def test_setup_creates_entities(hass: HomeAssistant, clock: FakeClock) -> None:
+    entry = await setup_boat(hass)
+    state = hass.states.get(eid(hass, "sensor", "anchor_watch_state", entry))
+    assert state.state == c.MODE_IDLE
+    assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_OFF
+    assert hass.states.get(eid(hass, "select", "zone_shape", entry)).state == "circle"
+    loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
+    assert "latitude" not in loc.attributes
+    ent_count = len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
+    assert ent_count == 12 + 8 + 6 + 2 + 6  # no depth sensor: no suggested rode / target scope
+    reg = er.async_get(hass)
+    for platform, key in (("sensor", "suggested_rode"), ("number", "target_scope")):
+        assert reg.async_get_entity_id(platform, c.DOMAIN, f"{entry.entry_id}:{key}") is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_full_watch_flow_with_notifications(hass: HomeAssistant, clock: FakeClock) -> None:
+    calls = async_mock_service(hass, "notify", "phone")
+    events = async_capture_events(hass, c.EVENT_LEVEL_CHANGED)
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["notify.phone"]})
+    await anchor(hass, clock, entry)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "sensor", "anchor_watch_state", entry)).state == c.MODE_ANCHORED
+    assert float(hass.states.get(eid(hass, "sensor", "rode_length", entry)).state) == pytest.approx(
+        30.0, abs=0.1
+    )
+    loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
+    assert loc.state == "set"
+    assert loc.attributes["latitude"] == pytest.approx(LAT)
+    assert loc.attributes["zone"]["shape"] == "circle"
+    assert any("Anchor Watch Active" in call.data["message"] for call in calls)
+    assert events[-1].data["level"] == c.LEVEL_OK
+
+    # drag out: two outside fixes -> critical
+    await move(hass, clock, 270, 45)
+    await move(hass, clock, 270, 46)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_CRITICAL
+    assert hass.states.get(eid(hass, "binary_sensor", "position_alarm", entry)).state == "on"
+    critical = [call for call in calls if "CRITICAL" in call.data["message"]]
+    assert len(critical) == 1
+    assert events[-1].data["level"] == c.LEVEL_CRITICAL
+    assert "latitude" not in events[-1].data
+
+    # back inside -> all clear
+    await move(hass, clock, 270, 20)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_OK
+    assert any("All clear" in call.data["message"] for call in calls)
+
+    # lift needs two presses
+    lift = eid(hass, "button", "lift_anchor", entry)
+    await press(hass, lift)
+    assert hass.states.get(eid(hass, "sensor", "anchor_watch_state", entry)).state == c.MODE_ANCHORED
+    await press(hass, lift)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "sensor", "anchor_watch_state", entry)).state == c.MODE_IDLE
+    assert events[-1].data["cause"] == "session_ended"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_critical_repeat(hass: HomeAssistant, clock: FakeClock, freezer) -> None:
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    calls = async_mock_service(hass, "notify", "mobile_app_phone")
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["mobile_app_phone"]})
+    await anchor(hass, clock, entry)
+    await move(hass, clock, 270, 50)
+    await move(hass, clock, 270, 51)
+    await hass.async_block_till_done()
+    first = [call for call in calls if "CRITICAL" in call.data["message"]]
+    assert len(first) == 1
+    assert first[0].data["data"]["priority"] == "high"
+    for _ in range(2):
+        clock.tick(121)
+        set_fix(hass, *destination(LAT, LON, 270, 51))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    repeats = [call for call in calls if "Still critical" in call.data["message"]]
+    assert len(repeats) == 2
+    await hass.services.async_call(
+        c.DOMAIN,
+        "lift",
+        {"entity_id": eid(hass, "sensor", "alarm_level", entry), "confirm": True},
+        blocking=True,
+    )
+    clock.tick(300)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert len([call for call in calls if "Still critical" in call.data["message"]]) == 2
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_gps_dropout_via_tick(hass: HomeAssistant, clock: FakeClock, freezer) -> None:
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await setup_boat(hass)
+    await anchor(hass, clock, entry)
+    level = eid(hass, "sensor", "alarm_level", entry)
+    for seconds, expected in ((30, c.LEVEL_WARNING), (30, c.LEVEL_CRITICAL)):
+        clock.tick(seconds)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert hass.states.get(level).state == expected
+    await move(hass, clock, 270, 20)
+    assert hass.states.get(level).state == c.LEVEL_OK
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_services_validation(hass: HomeAssistant, clock: FakeClock) -> None:
+    entry = await setup_boat(hass)
+    target = {"entity_id": eid(hass, "sensor", "alarm_level", entry)}
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(c.DOMAIN, "anchor_set", target, blocking=True)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(c.DOMAIN, "drop_anchor", {}, blocking=True)
+    await hass.services.async_call(c.DOMAIN, "drop_anchor", {**target, "depth_m": 8}, blocking=True)
+    assert float(hass.states.get(eid(hass, "sensor", "depth_at_drop", entry)).state) == 8
+    await hass.services.async_call(
+        c.DOMAIN, "set_anchor", {**target, "bearing": 90, "distance_m": 10}, blocking=True
+    )
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(c.DOMAIN, "lift", {**target, "confirm": False}, blocking=True)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(c.DOMAIN, "test_notification", target, blocking=True)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_zone_controls_and_samples_ws(hass: HomeAssistant, clock: FakeClock, hass_ws_client) -> None:
+    entry = await setup_boat(hass)
+    await anchor(hass, clock, entry)
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": eid(hass, "select", "zone_shape", entry), "option": "wind_shaped"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert entry.options[c.CONF_ZONE_SHAPE] == "wind_shaped"
+    loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
+    assert loc.attributes["effective_shape"] == "wind_shaped"
+    assert loc.attributes["zone"]["axis"] == pytest.approx(270, abs=0.1)
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": eid(hass, "number", "fixed_sector_bearing", entry), "value": 200},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
+    assert loc.attributes["zone"]["axis"] == 200
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": eid(hass, "number", "inner_safe_radius", entry), "value": 500},
+            blocking=True,
+        )
+
+    for step in range(3):
+        await move(hass, clock, 200, 10 + step, dt=11)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{c.DOMAIN}/map_positions", "entry_id": entry.entry_id})
+    msg = await client.receive_json()
+    assert msg["success"]
+    result = msg["result"]
+    assert result["replace"] is True
+    assert len(result["samples"]) >= 3
+    assert result["zone"]["shape"] == "wind_shaped"
+    last = result["samples"][-1][0]
+    await client.send_json_auto_id(
+        {
+            "type": f"{c.DOMAIN}/map_positions",
+            "entry_id": entry.entry_id,
+            "since_seq": last,
+            "session_id": result["session_id"],
+        }
+    )
+    msg = await client.receive_json()
+    assert msg["result"]["samples"] == [] and msg["result"]["replace"] is False
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_restart_restores_session(hass: HomeAssistant, clock: FakeClock) -> None:
+    calls = async_mock_service(hass, "notify", "phone")
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["phone"]})
+    await anchor(hass, clock, entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "sensor", "anchor_watch_state", entry)).state == c.MODE_ANCHORED
+    assert any("restarted" in call.data["message"] for call in calls)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_corrupt_store_raises_repair(hass: HomeAssistant, clock: FakeClock, hass_storage) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=c.DOMAIN,
+        title="Boat",
+        data={c.CONF_BOAT_NAME: "Boat", c.CONF_TRACKER: TRACKER},
+        options=dict(c.DEFAULTS),
+    )
+    hass_storage[f"{c.DOMAIN}.session.{entry.entry_id}"] = {
+        "version": 99,
+        "minor_version": 1,
+        "key": "x",
+        "data": {"mode": "anchored"},
+    }
+    from homeassistant.setup import async_setup_component
+
+    await async_setup_component(hass, "http", {})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(c.DOMAIN, f"corrupt_store_{entry.entry_id}")
+    assert hass.states.get(eid(hass, "binary_sensor", "watch_fault", entry)).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_diagnostics_redacts(hass: HomeAssistant, clock: FakeClock) -> None:
+    from custom_components.anchor_alarm.diagnostics import async_get_config_entry_diagnostics
+
+    entry = await setup_boat(hass)
+    await anchor(hass, clock, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["session"]["anchor_lat"] == "**REDACTED**"
+    assert diag["snapshot"]["mode"] == c.MODE_ANCHORED
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_optional_inputs_and_units(hass: HomeAssistant, clock: FakeClock) -> None:
+    hass.states.async_set("sensor.depth", "16.4", {"unit_of_measurement": "ft"})
+    entry = await setup_boat(hass, options={c.CONF_DEPTH: "sensor.depth"})
+    rode = eid(hass, "sensor", "suggested_rode", entry)
+    state = hass.states.get(rode)
+    assert float(state.state) == pytest.approx((5.0 + 1) * 5, abs=0.2)
+    assert state.attributes["depth_source"] == "live"
+    assert state.attributes["target_scope"] == 5.0
+    scope = eid(hass, "number", "target_scope", entry)
+    await hass.services.async_call("number", "set_value", {"entity_id": scope, "value": 7}, blocking=True)
+    await hass.async_block_till_done()
+    assert float(hass.states.get(rode).state) == pytest.approx((5.0 + 1) * 7, abs=0.2)
+    await anchor(hass, clock, entry)
+    assert hass.states.get(rode).state not in ("unknown", "unavailable")  # still reported while anchored
+    hass.states.async_set("sensor.depth", "10", {"unit_of_measurement": "furlong"})
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "binary_sensor", "watch_fault", entry)).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_depth_only_entities_removed_without_depth(hass: HomeAssistant, clock: FakeClock) -> None:
+    hass.states.async_set("sensor.depth", "5", {"unit_of_measurement": "m"})
+    entry = await setup_boat(hass, options={c.CONF_DEPTH: "sensor.depth"})
+    rode = eid(hass, "sensor", "suggested_rode", entry)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, c.CONF_DEPTH: None})
+    await hass.async_block_till_done()
+    assert er.async_get(hass).async_get(rode) is None
+    assert hass.states.get(rode) is None
+    reg = er.async_get(hass)
+    assert reg.async_get_entity_id("number", c.DOMAIN, f"{entry.entry_id}:target_scope") is None
+    assert await hass.config_entries.async_unload(entry.entry_id)

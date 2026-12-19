@@ -1,0 +1,89 @@
+// Renderer geometry and strategy tests: node --test tests/js
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import {
+  contains,
+  haversine,
+  innerDisk,
+  isSector,
+  zoneOutline,
+} from "../../custom_components/anchor_alarm/frontend/geo.js";
+import { findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
+
+const cases = JSON.parse(readFileSync(new URL("../fixtures/zone_cases.json", import.meta.url)));
+
+test("JS containment matches the backend model", () => {
+  for (const { zone, points } of cases) {
+    for (const p of points) {
+      assert.equal(contains(zone, p.lat, p.lon), p.inside, `${JSON.stringify(zone)} ${p.lat},${p.lon}`);
+    }
+  }
+});
+
+test("outline vertices lie on the outer arc, inner arc or apex", () => {
+  for (const { zone } of cases) {
+    for (const [lat, lon] of zoneOutline(zone)) {
+      const r = haversine(zone.latitude, zone.longitude, lat, lon);
+      const onOuter = Math.abs(r - zone.radius) < 0.05;
+      const onInner = isSector(zone) && Math.abs(r - zone.inner_radius) < 0.05;
+      assert.ok(onOuter || onInner, `radius ${r}`);
+    }
+  }
+});
+
+test("inner disk only in sector mode", () => {
+  assert.equal(innerDisk(cases[0].zone), null);
+  assert.ok(innerDisk(cases[1].zone).length > 10);
+  assert.equal(innerDisk(cases[2].zone), null); // inner radius 0
+});
+
+const fakeHass = () => {
+  const entities = {};
+  const states = {};
+  const add = (domain, key, device = "dev1") => {
+    const id = `${domain}.boat_${key}`;
+    entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: device, translation_key: key };
+    states[id] = { state: "x", attributes: {} };
+  };
+  ["anchor_location", "alarm_level", "anchor_watch_state"].forEach((k) => add("sensor", k));
+  ["drop_anchor", "anchor_set", "lift_anchor"].forEach((k) => add("button", k));
+  add("select", "zone_shape");
+  add("binary_sensor", "gps_stale");
+  entities["sensor.other"] = { entity_id: "sensor.other", platform: "demo", device_id: "x", translation_key: "t" };
+  return { entities, states, devices: { dev1: { name: "Test Boat" } } };
+};
+
+test("strategy builds one view per boat with map, actions and zone controls", () => {
+  const hass = fakeHass();
+  assert.equal(findBoats(hass).length, 1);
+  const dash = generateDashboard(hass);
+  assert.equal(dash.views.length, 1);
+  const view = dash.views[0];
+  assert.equal(view.title, "Test Boat");
+  assert.equal(view.cards[0].type, "custom:anchor-alarm-map-card");
+  assert.equal(view.cards[0].entity, "sensor.boat_anchor_location");
+  const grid = view.cards.find((c) => c.type === "grid");
+  assert.equal(grid.cards.length, 3);
+  assert.equal(grid.cards[0].tap_action.perform_action, "button.press");
+  assert.ok(view.cards.some((c) => c.title === "Safe zone" && c.entities.some((r) => r.entity === "select.boat_zone_shape" && r.name.type === "entity")));
+});
+
+test("strategy shows suggested rode and target scope only when present", () => {
+  const hass = fakeHass();
+  const status = () => generateDashboard(hass).views[0].cards.find((c) => c.title === "Status").entities.map((r) => r.entity);
+  assert.ok(!status().includes("sensor.boat_suggested_rode"));
+  for (const [domain, key] of [["sensor", "suggested_rode"], ["number", "target_scope"]]) {
+    const id = `${domain}.boat_${key}`;
+    hass.entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: "dev1", translation_key: key };
+    hass.states[id] = { state: "1", attributes: {} };
+  }
+  const rows = status();
+  assert.equal(rows.indexOf("number.boat_target_scope"), rows.indexOf("sensor.boat_suggested_rode") + 1);
+});
+
+test("strategy shows guidance with no boats", () => {
+  const dash = generateDashboard({ entities: {}, states: {}, devices: {} });
+  assert.equal(dash.views[0].cards[0].type, "markdown");
+});

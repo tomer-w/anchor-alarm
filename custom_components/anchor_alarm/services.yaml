@@ -1,0 +1,125 @@
+drop_anchor:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm
+    depth_m:
+      selector:
+        number:
+          min: 0
+          max: 200
+          step: 0.1
+          unit_of_measurement: m
+          mode: box
+anchor_set:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm
+marina_mode:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm
+lift:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm
+    confirm:
+      required: true
+      default: false
+      selector:
+        boolean:
+set_anchor:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm
+    latitude:
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+    bearing:
+      selector:
+        number:
+          min: 0
+          max: 360
+          step: 1
+          unit_of_measurement: "°"
+          mode: box
+    distance_m:
+      selector:
+        number:
+          min: 0
+          max: 2000
+          step: 0.1
+          unit_of_measurement: m
+          mode: box
+    radius_m:
+      selector:
+        number:
+          min: 1
+          max: 2000
+          step: 1
+          unit_of_measurement: m
+          mode: box
+    reset_radius:
+      default: false
+      selector:
+        boolean:
+rebaseline_wind:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm
+test_notification:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm

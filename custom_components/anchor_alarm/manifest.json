@@ -1,0 +1,14 @@
+{
+  "domain": "anchor_alarm",
+  "name": "Smart Anchor Alarm",
+  "after_dependencies": ["frontend", "notify"],
+  "codeowners": ["@tomer-w"],
+  "config_flow": true,
+  "dependencies": ["http", "websocket_api"],
+  "documentation": "https://github.com/tomer-w/anchor-alarm",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/tomer-w/anchor-alarm/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

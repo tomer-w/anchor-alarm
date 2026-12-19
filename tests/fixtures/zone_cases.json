@@ -1,0 +1,2362 @@
+[
+ {
+  "zone": {
+   "latitude": 36.0,
+   "longitude": -5.0,
+   "shape": "circle",
+   "radius": 40.0,
+   "inner_radius": 0.0,
+   "axis": null,
+   "half_angle": 180.0,
+   "warning_distance": 10
+  },
+  "points": [
+   {
+    "lat": 36.000026979610915,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00008093883274,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00013489805456,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00026979610911,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00039570096005,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00044066697822,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00049462620005,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00062952425461,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00002336502728,
+    "lon": -4.9999833256785,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000070095074925,
+    "lon": -4.999949977005883,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000116825113324,
+    "lon": -4.999916628293761,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00023365016896,
+    "lon": -4.999833256340509,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00034268683551,
+    "lon": -4.9997554422946,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00038162848995,
+    "lon": -4.999727651511762,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00042835846683,
+    "lon": -4.999694302536142,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00054518336862,
+    "lon": -4.99961092992416,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.000013489801994,
+    "lon": -4.999971119231617,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000040469385226,
+    "lon": -4.999913357665207,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00006744894075,
+    "lon": -4.999855596059291,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00013489770843,
+    "lon": -4.999711191871569,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00019784973546,
+    "lon": -4.9995764144068175,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.0002203325657,
+    "lon": -4.999528279545842,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00024731193663,
+    "lon": -4.9994705176764285,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.0003147602428,
+    "lon": -4.999326112830005,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999999539,
+    "lon": -4.999966651366918,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999995847,
+    "lon": -4.9998999541007265,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999988462,
+    "lon": -4.999833256834535,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999953849,
+    "lon": -4.9996665136690694,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999999999007244,
+    "lon": -4.999510886714631,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999876879,
+    "lon": -4.999455305659467,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999844882,
+    "lon": -4.9993886083933035,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999748734,
+    "lon": -4.999221865227838,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999986510191086,
+    "lon": -4.999971119241508,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99995953055248,
+    "lon": -4.999913357754139,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99993255088619,
+    "lon": -4.999855596306304,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99986510159931,
+    "lon": -4.999711192859621,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 35.999802148775416,
+    "lon": -4.99957641653225,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99977966558749,
+    "lon": -4.999528282181757,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.9997526857366,
+    "lon": -4.99947052099742,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99968523598822,
+    "lon": -4.999326118209439,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999976634970416,
+    "lon": -4.99998332568839,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99992990490432,
+    "lon": -4.999949977094815,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999883174828994,
+    "lon": -4.999916628540774,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999766349600286,
+    "lon": -4.999833257328561,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99965731266812,
+    "lon": -4.999755444420032,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999618370894446,
+    "lon": -4.9997276541476765,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99957164075759,
+    "lon": -4.999694305857105,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99945481537506,
+    "lon": -4.999610935303593,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99997302038909,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999919061167276,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99986510194544,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999730203890884,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999604299039966,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99955933302178,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99950537379995,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999370475745394,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999976634970416,
+    "lon": -5.00001667431161,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99992990490432,
+    "lon": -5.000050022905185,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999883174828994,
+    "lon": -5.000083371459226,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999766349600286,
+    "lon": -5.000166742671439,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99965731266812,
+    "lon": -5.000244555579968,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999618370894446,
+    "lon": -5.0002723458523235,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99957164075759,
+    "lon": -5.000305694142895,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99945481537506,
+    "lon": -5.000389064696407,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999986510191086,
+    "lon": -5.000028880758492,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99995953055248,
+    "lon": -5.000086642245861,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99993255088619,
+    "lon": -5.000144403693696,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99986510159931,
+    "lon": -5.000288807140379,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 35.999802148775416,
+    "lon": -5.00042358346775,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99977966558749,
+    "lon": -5.000471717818243,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.9997526857366,
+    "lon": -5.00052947900258,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99968523598822,
+    "lon": -5.000673881790561,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999999539,
+    "lon": -5.000033348633082,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999995847,
+    "lon": -5.0001000458992735,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999988462,
+    "lon": -5.000166743165465,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999953849,
+    "lon": -5.0003334863309306,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999999999007244,
+    "lon": -5.000489113285369,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999876879,
+    "lon": -5.000544694340533,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999844882,
+    "lon": -5.0006113916066965,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999748734,
+    "lon": -5.000778134772162,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.000013489801994,
+    "lon": -5.000028880768383,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000040469385226,
+    "lon": -5.000086642334793,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00006744894075,
+    "lon": -5.000144403940709,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00013489770843,
+    "lon": -5.000288808128431,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00019784973546,
+    "lon": -5.0004235855931825,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.0002203325657,
+    "lon": -5.000471720454158,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00024731193663,
+    "lon": -5.0005294823235715,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.0003147602428,
+    "lon": -5.000673887169995,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00002336502728,
+    "lon": -5.0000166743215,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000070095074925,
+    "lon": -5.000050022994117,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000116825113324,
+    "lon": -5.000083371706239,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00023365016896,
+    "lon": -5.000166743659491,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00034268683551,
+    "lon": -5.0002445577054,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00038162848995,
+    "lon": -5.000272348488238,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00042835846683,
+    "lon": -5.000305697463858,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00054518336862,
+    "lon": -5.00038907007584,
+    "inside": false,
+    "warning": true
+   }
+  ]
+ },
+ {
+  "zone": {
+   "latitude": 36.0,
+   "longitude": -5.0,
+   "shape": "wind_shaped",
+   "radius": 50.0,
+   "inner_radius": 10.0,
+   "axis": 0.0,
+   "half_angle": 60.0,
+   "warning_distance": 10
+  },
+  "points": [
+   {
+    "lat": 36.000026979610915,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00008093883274,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00013489805456,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00026979610911,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00039570096005,
+    "lon": -5.0,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00044066697822,
+    "lon": -5.0,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00049462620005,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00062952425461,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00002336502728,
+    "lon": -4.9999833256785,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000070095074925,
+    "lon": -4.999949977005883,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000116825113324,
+    "lon": -4.999916628293761,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00023365016896,
+    "lon": -4.999833256340509,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00034268683551,
+    "lon": -4.9997554422946,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00038162848995,
+    "lon": -4.999727651511762,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00042835846683,
+    "lon": -4.999694302536142,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00054518336862,
+    "lon": -4.99961092992416,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.000013489801994,
+    "lon": -4.999971119231617,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000040469385226,
+    "lon": -4.999913357665207,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00006744894075,
+    "lon": -4.999855596059291,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00013489770843,
+    "lon": -4.999711191871569,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00019784973546,
+    "lon": -4.9995764144068175,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.0002203325657,
+    "lon": -4.999528279545842,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00024731193663,
+    "lon": -4.9994705176764285,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.0003147602428,
+    "lon": -4.999326112830005,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999999539,
+    "lon": -4.999966651366918,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999995847,
+    "lon": -4.9998999541007265,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999988462,
+    "lon": -4.999833256834535,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999953849,
+    "lon": -4.9996665136690694,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999999999007244,
+    "lon": -4.999510886714631,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999876879,
+    "lon": -4.999455305659467,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999844882,
+    "lon": -4.9993886083933035,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999748734,
+    "lon": -4.999221865227838,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999986510191086,
+    "lon": -4.999971119241508,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99995953055248,
+    "lon": -4.999913357754139,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99993255088619,
+    "lon": -4.999855596306304,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99986510159931,
+    "lon": -4.999711192859621,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999802148775416,
+    "lon": -4.99957641653225,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99977966558749,
+    "lon": -4.999528282181757,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.9997526857366,
+    "lon": -4.99947052099742,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99968523598822,
+    "lon": -4.999326118209439,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999976634970416,
+    "lon": -4.99998332568839,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99992990490432,
+    "lon": -4.999949977094815,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999883174828994,
+    "lon": -4.999916628540774,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999766349600286,
+    "lon": -4.999833257328561,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99965731266812,
+    "lon": -4.999755444420032,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999618370894446,
+    "lon": -4.9997276541476765,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99957164075759,
+    "lon": -4.999694305857105,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99945481537506,
+    "lon": -4.999610935303593,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99997302038909,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999919061167276,
+    "lon": -5.0,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99986510194544,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999730203890884,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999604299039966,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99955933302178,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99950537379995,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999370475745394,
+    "lon": -5.0,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999976634970416,
+    "lon": -5.00001667431161,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99992990490432,
+    "lon": -5.000050022905185,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.999883174828994,
+    "lon": -5.000083371459226,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999766349600286,
+    "lon": -5.000166742671439,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99965731266812,
+    "lon": -5.000244555579968,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999618370894446,
+    "lon": -5.0002723458523235,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99957164075759,
+    "lon": -5.000305694142895,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99945481537506,
+    "lon": -5.000389064696407,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999986510191086,
+    "lon": -5.000028880758492,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99995953055248,
+    "lon": -5.000086642245861,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99993255088619,
+    "lon": -5.000144403693696,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99986510159931,
+    "lon": -5.000288807140379,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999802148775416,
+    "lon": -5.00042358346775,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99977966558749,
+    "lon": -5.000471717818243,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.9997526857366,
+    "lon": -5.00052947900258,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99968523598822,
+    "lon": -5.000673881790561,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999999539,
+    "lon": -5.000033348633082,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999995847,
+    "lon": -5.0001000458992735,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 35.99999999988462,
+    "lon": -5.000166743165465,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999953849,
+    "lon": -5.0003334863309306,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.999999999007244,
+    "lon": -5.000489113285369,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999876879,
+    "lon": -5.000544694340533,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999844882,
+    "lon": -5.0006113916066965,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 35.99999999748734,
+    "lon": -5.000778134772162,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.000013489801994,
+    "lon": -5.000028880768383,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000040469385226,
+    "lon": -5.000086642334793,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00006744894075,
+    "lon": -5.000144403940709,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00013489770843,
+    "lon": -5.000288808128431,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00019784973546,
+    "lon": -5.0004235855931825,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.0002203325657,
+    "lon": -5.000471720454158,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00024731193663,
+    "lon": -5.0005294823235715,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.0003147602428,
+    "lon": -5.000673887169995,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00002336502728,
+    "lon": -5.0000166743215,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000070095074925,
+    "lon": -5.000050022994117,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.000116825113324,
+    "lon": -5.000083371706239,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00023365016896,
+    "lon": -5.000166743659491,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 36.00034268683551,
+    "lon": -5.0002445577054,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00038162848995,
+    "lon": -5.000272348488238,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 36.00042835846683,
+    "lon": -5.000305697463858,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 36.00054518336862,
+    "lon": -5.00038907007584,
+    "inside": false,
+    "warning": true
+   }
+  ]
+ },
+ {
+  "zone": {
+   "latitude": -33.9,
+   "longitude": 151.2,
+   "shape": "wind_shaped",
+   "radius": 60.0,
+   "inner_radius": 0.0,
+   "axis": 350.0,
+   "half_angle": 30.0,
+   "warning_distance": 5
+  },
+  "points": [
+   {
+    "lat": -33.89997302038908,
+    "lon": 151.2,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -33.89991906116727,
+    "lon": 151.2,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -33.89986510194544,
+    "lon": 151.2,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.89973020389088,
+    "lon": 151.2,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.89960429903996,
+    "lon": 151.2,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.89955933302178,
+    "lon": 151.2,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.899505373799954,
+    "lon": 151.2,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.89937047574539,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89997663497049,
+    "lon": 151.20001625253263,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.8999299049051,
+    "lon": 151.2000487575712,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89988317483115,
+    "lon": 151.20008126257414,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.899766349608946,
+    "lon": 151.20016252492564,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89965731268675,
+    "lon": 151.2002383695861,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.899618370917565,
+    "lon": 151.2002654569178,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89957164078672,
+    "lon": 151.2002979616832,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89945481542223,
+    "lon": 151.2003792234409,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89998651019134,
+    "lon": 151.20002815021553,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89995953055483,
+    "lon": 151.2000844506199,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.899932550892686,
+    "lon": 151.20014075098868,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.8998651016253,
+    "lon": 151.20028150175472,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89980214883133,
+    "lon": 151.20041286893536,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89977966565684,
+    "lon": 151.20045978573864,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89975268582398,
+    "lon": 151.20051608586982,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.899685236129756,
+    "lon": 151.20065683604207,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999999573,
+    "lon": 151.2000325050742,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999996159,
+    "lon": 151.20009751522258,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999989328,
+    "lon": 151.20016252537096,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999957315,
+    "lon": 151.20032505074198,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.8999999990818,
+    "lon": 151.2004767410882,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999886127,
+    "lon": 151.20053091621185,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999856533,
+    "lon": 151.20059592636028,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999767607,
+    "lon": 151.20075845173125,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90001348980225,
+    "lon": 151.2000281502244,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900040469387555,
+    "lon": 151.20008445070005,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90006744894724,
+    "lon": 151.2001407512114,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90013489773442,
+    "lon": 151.20028150264545,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90019784979137,
+    "lon": 151.20041287085144,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900220332635065,
+    "lon": 151.20045978811493,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900247312024014,
+    "lon": 151.2005160888637,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90031476038434,
+    "lon": 151.2006568408916,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900023365027366,
+    "lon": 151.20001625254156,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.9000700950757,
+    "lon": 151.20004875765136,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90011682511549,
+    "lon": 151.20008126279686,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900233650177626,
+    "lon": 151.20016252581632,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900342686854145,
+    "lon": 151.2002383715021,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90038162851307,
+    "lon": 151.2002654592941,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900428358495944,
+    "lon": 151.20029796467702,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.9005451834158,
+    "lon": 151.2003792282904,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90002697961091,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90008093883274,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90013489805455,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90026979610911,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90039570096003,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90044066697822,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90049462620004,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90062952425461,
+    "lon": 151.2,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900023365027366,
+    "lon": 151.19998374745842,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.9000700950757,
+    "lon": 151.19995124234862,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90011682511549,
+    "lon": 151.19991873720312,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900233650177626,
+    "lon": 151.1998374741836,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900342686854145,
+    "lon": 151.19976162849787,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90038162851307,
+    "lon": 151.1997345407059,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900428358495944,
+    "lon": 151.1997020353229,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.9005451834158,
+    "lon": 151.19962077170953,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90001348980225,
+    "lon": 151.19997184977552,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900040469387555,
+    "lon": 151.19991554929993,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90006744894724,
+    "lon": 151.19985924878858,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90013489773442,
+    "lon": 151.19971849735452,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90019784979137,
+    "lon": 151.19958712914854,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900220332635065,
+    "lon": 151.19954021188505,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.900247312024014,
+    "lon": 151.19948391113627,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.90031476038434,
+    "lon": 151.19934315910837,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999999573,
+    "lon": 151.19996749492577,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999996159,
+    "lon": 151.1999024847774,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999989328,
+    "lon": 151.19983747462902,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999957315,
+    "lon": 151.199674949258,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.8999999990818,
+    "lon": 151.19952325891177,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999886127,
+    "lon": 151.19946908378813,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999856533,
+    "lon": 151.1994040736397,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89999999767607,
+    "lon": 151.19924154826873,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89998651019134,
+    "lon": 151.19997184978445,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89995953055483,
+    "lon": 151.19991554938008,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.899932550892686,
+    "lon": 151.1998592490113,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.8998651016253,
+    "lon": 151.19971849824526,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89980214883133,
+    "lon": 151.19958713106462,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89977966565684,
+    "lon": 151.19954021426133,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89975268582398,
+    "lon": 151.19948391413016,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.899685236129756,
+    "lon": 151.1993431639579,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -33.89997663497049,
+    "lon": 151.19998374746734,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -33.8999299049051,
+    "lon": 151.19995124242877,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -33.89988317483115,
+    "lon": 151.19991873742583,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -33.899766349608946,
+    "lon": 151.19983747507433,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.89965731268675,
+    "lon": 151.1997616304139,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.899618370917565,
+    "lon": 151.19973454308217,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.89957164078672,
+    "lon": 151.1997020383168,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -33.89945481542223,
+    "lon": 151.19962077655907,
+    "inside": false,
+    "warning": true
+   }
+  ]
+ },
+ {
+  "zone": {
+   "latitude": 0.0,
+   "longitude": 179.9998,
+   "shape": "wind_shaped",
+   "radius": 45.0,
+   "inner_radius": 20.0,
+   "axis": 90.0,
+   "half_angle": 100.0,
+   "warning_distance": 10
+  },
+  "points": [
+   {
+    "lat": 2.697961091173614e-05,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 8.093883273520843e-05,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.0001348980545586807,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.0002697961091173614,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 0.00039570096003879675,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 0.00044066697822502365,
+    "lon": 179.9998,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.0004946262000484959,
+    "lon": 179.9998,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.0006295242546071766,
+    "lon": 179.9998,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 2.3365028433783123e-05,
+    "lon": 179.99981348980543,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 7.00950853013442e-05,
+    "lon": 179.99984046941637,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.0001168251421688897,
+    "lon": 179.9998674490273,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.00023365028433761757,
+    "lon": 179.99993489805456,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.0003426870836948079,
+    "lon": 179.99999785048004,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 0.000381628797750854,
+    "lon": -179.99997966651085,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.000428358854618031,
+    "lon": -179.99995268689997,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.0005451839967855357,
+    "lon": -179.99988523787272,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 1.3489805455867699e-05,
+    "lon": 179.99982336502842,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 4.0469416367594125e-05,
+    "lon": 179.99987009508527,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 6.744902727929362e-05,
+    "lon": 179.99991682514212,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.00013489805455830684,
+    "lon": -179.9999663497157,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.00019785048001821882,
+    "lon": -179.99985731291633,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 0.00022033348911088273,
+    "lon": -179.99981837120225,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.00024731310002194405,
+    "lon": -179.99977164114534,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.00031476212729883863,
+    "lon": -179.99965481600321,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 1.6520247072648723e-21,
+    "lon": 179.99982697961093,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 4.956074121793152e-21,
+    "lon": 179.9998809388327,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 8.260123536317036e-21,
+    "lon": 179.99993489805456,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 1.6520247072588284e-20,
+    "lon": -179.99993020389093,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 2.4229695706359744e-20,
+    "lon": -179.99980429903997,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": 2.6983070218394562e-20,
+    "lon": -179.99975933302176,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 3.0287119632814245e-20,
+    "lon": -179.9997053738,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 3.8547243168739546e-20,
+    "lon": -179.99957047574537,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -1.3489805455867689e-05,
+    "lon": 179.99982336502842,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -4.04694163675941e-05,
+    "lon": 179.99987009508527,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -6.74490272792936e-05,
+    "lon": 179.99991682514212,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.00013489805455830676,
+    "lon": -179.9999663497157,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.00019785048001821865,
+    "lon": -179.99985731291633,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -0.0002203334891108826,
+    "lon": -179.99981837120225,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.0002473131000219439,
+    "lon": -179.99977164114534,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.0003147621272988384,
+    "lon": -179.99965481600321,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -2.3365028433783123e-05,
+    "lon": 179.99981348980543,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -7.00950853013442e-05,
+    "lon": 179.99984046941637,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.0001168251421688897,
+    "lon": 179.9998674490273,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.00023365028433761757,
+    "lon": 179.99993489805456,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.0003426870836948079,
+    "lon": 179.99999785048004,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -0.000381628797750854,
+    "lon": -179.99997966651085,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.000428358854618031,
+    "lon": -179.99995268689997,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.0005451839967855357,
+    "lon": -179.99988523787272,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -2.697961091173614e-05,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -8.093883273520843e-05,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.0001348980545586807,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.0002697961091173614,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -0.00039570096003879675,
+    "lon": 179.9998,
+    "inside": true,
+    "warning": true
+   },
+   {
+    "lat": -0.00044066697822502365,
+    "lon": 179.9998,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.0004946262000484959,
+    "lon": 179.9998,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.0006295242546071766,
+    "lon": 179.9998,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -2.336502843378312e-05,
+    "lon": 179.99978651019455,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -7.009508530134418e-05,
+    "lon": 179.99975953058362,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.0001168251421688897,
+    "lon": 179.99973255097268,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.0002336502843376175,
+    "lon": 179.99966510194542,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.00034268708369480786,
+    "lon": 179.99960214952,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.00038162879775085394,
+    "lon": 179.99957966651084,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.00042835885461803096,
+    "lon": 179.99955268689996,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.0005451839967855356,
+    "lon": 179.9994852378727,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -1.3489805455867707e-05,
+    "lon": 179.99977663497157,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -4.046941636759415e-05,
+    "lon": 179.99972990491472,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -6.744902727929368e-05,
+    "lon": 179.99968317485786,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -0.00013489805455830692,
+    "lon": 179.99956634971568,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.00019785048001821892,
+    "lon": 179.99945731291632,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.00022033348911088286,
+    "lon": 179.99941837120224,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.00024731310002194427,
+    "lon": 179.9993716411454,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -0.00031476212729883885,
+    "lon": 179.9992548160032,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -4.9560741217946164e-21,
+    "lon": 179.99977302038906,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -1.4868222365379453e-20,
+    "lon": 179.9997190611673,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -2.4780370608951105e-20,
+    "lon": 179.99966510194542,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": -4.956074121776484e-20,
+    "lon": 179.9995302038909,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -7.268908711907922e-20,
+    "lon": 179.99940429903995,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -8.094921065518369e-20,
+    "lon": 179.99935933302174,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -9.086135889844273e-20,
+    "lon": 179.99930537379998,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": -1.1564172950621863e-19,
+    "lon": 179.99917047574536,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 1.3489805455867699e-05,
+    "lon": 179.99977663497157,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 4.0469416367594125e-05,
+    "lon": 179.99972990491472,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 6.744902727929362e-05,
+    "lon": 179.99968317485786,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.00013489805455830684,
+    "lon": 179.99956634971568,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.00019785048001821882,
+    "lon": 179.99945731291632,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.00022033348911088273,
+    "lon": 179.99941837120224,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.00024731310002194405,
+    "lon": 179.9993716411454,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.00031476212729883863,
+    "lon": 179.9992548160032,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 2.3365028433783113e-05,
+    "lon": 179.99978651019455,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 7.009508530134417e-05,
+    "lon": 179.99975953058362,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.00011682514216888965,
+    "lon": 179.99973255097268,
+    "inside": true,
+    "warning": false
+   },
+   {
+    "lat": 0.00023365028433761746,
+    "lon": 179.99966510194542,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.0003426870836948078,
+    "lon": 179.99960214952,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.00038162879775085383,
+    "lon": 179.99957966651084,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.0004283588546180308,
+    "lon": 179.99955268689996,
+    "inside": false,
+    "warning": true
+   },
+   {
+    "lat": 0.0005451839967855355,
+    "lon": 179.9994852378727,
+    "inside": false,
+    "warning": true
+   }
+  ]
+ }
+]

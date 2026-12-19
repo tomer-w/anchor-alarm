@@ -1,0 +1,136 @@
+"""Config and options flow tests."""
+
+from __future__ import annotations
+
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.anchor_alarm import const as c
+
+from .conftest import TRACKER, set_fix, setup_boat
+
+
+async def test_user_flow(hass: HomeAssistant) -> None:
+    set_fix(hass, 36, -5)
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {c.CONF_BOAT_NAME: "Test Boat", c.CONF_TRACKER: TRACKER}
+    )
+    assert result["step_id"] == "inputs"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {c.CONF_WIND_DIR: "sensor.twd", c.CONF_BOW_OFFSET: 5, c.CONF_NOTIFY_TARGETS: []}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["description"] == "dashboard"
+    assert result["options"][c.CONF_DIRECTION_MODE] == c.DIRECTION_FOLLOW_WIND
+    assert result["options"][c.CONF_BOW_OFFSET] == 5
+
+
+async def test_user_flow_rejects_presence_tracker(hass: HomeAssistant) -> None:
+    hass.states.async_set("device_tracker.router", "home", {"source_type": "router"})
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {c.CONF_BOAT_NAME: "X", c.CONF_TRACKER: "device_tracker.router"}
+    )
+    assert result["errors"] == {c.CONF_TRACKER: "not_gps"}
+
+
+async def test_tracker_in_use_warning(hass: HomeAssistant) -> None:
+    entry = await setup_boat(hass)
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {c.CONF_BOAT_NAME: "Second", c.CONF_TRACKER: TRACKER}
+    )
+    assert result["step_id"] == "tracker_in_use"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "inputs"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_options_flow(hass: HomeAssistant) -> None:
+    entry = await setup_boat(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {c.CONF_NOTIFY_TARGETS: []})
+    assert result["step_id"] == "thresholds"
+    values = {
+        key: c.DEFAULTS[key]
+        for key in (
+            c.CONF_WARNING_MARGIN,
+            c.CONF_CRITICAL_MARGIN,
+            c.CONF_TARGET_SCOPE,
+            c.CONF_MARINA_RADIUS,
+            c.CONF_SOG_THRESHOLD,
+            c.CONF_AWA_LIMIT,
+            c.CONF_WIND_SHIFT_LIMIT,
+            c.CONF_MIN_WIND,
+            c.CONF_SUSTAIN,
+            c.CONF_ACCURACY_LIMIT,
+            c.CONF_STALE_WARN,
+            c.CONF_STALE_CRIT,
+            c.CONF_REPEAT_MINUTES,
+        )
+    }
+    bad = {**values, c.CONF_STALE_CRIT: 10}
+    result2 = await hass.config_entries.options.async_configure(result["flow_id"], bad)
+    assert result2["errors"] == {c.CONF_STALE_CRIT: "stale_order"}
+    bad = {**values, c.CONF_WARNING_MARGIN: 15}
+    result2 = await hass.config_entries.options.async_configure(result["flow_id"], bad)
+    assert result2["errors"] == {c.CONF_CRITICAL_MARGIN: "margin_order"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**values, c.CONF_CRITICAL_MARGIN: 20}
+    )
+    assert result["step_id"] == "zone"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            c.CONF_ZONE_SHAPE: "wind_shaped",
+            c.CONF_DIRECTION_MODE: "fixed_bearing",
+            c.CONF_HALF_ANGLE: 90,
+            c.CONF_SMOOTHING: 120,
+            c.CONF_INNER_RADIUS: 0,
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.runtime_data.engine.settings.critical_margin == 20
+    assert entry.runtime_data.engine.settings.zone_shape == "wind_shaped"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_migrate_margins(hass: HomeAssistant) -> None:
+    set_fix(hass, 36, -5)
+    entry = MockConfigEntry(
+        domain=c.DOMAIN,
+        title="Old",
+        version=1,
+        minor_version=1,
+        data={c.CONF_BOAT_NAME: "Old", c.CONF_TRACKER: TRACKER},
+        options={"swing_margin": 25.0, "warning_distance": 5.0},
+    )
+    entry.add_to_hass(hass)
+    ent_reg = er.async_get(hass)
+    margin = ent_reg.async_get_or_create(
+        "number", c.DOMAIN, f"{entry.entry_id}:safety_margin", config_entry=entry
+    )
+    warn = ent_reg.async_get_or_create(
+        "number", c.DOMAIN, f"{entry.entry_id}:warning_distance", config_entry=entry
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 3
+    assert entry.options == {c.CONF_CRITICAL_MARGIN: 25.0, c.CONF_WARNING_MARGIN: 5.0}
+    assert ent_reg.async_get(warn.entity_id) is None
+    assert ent_reg.async_get(margin.entity_id) is None
+    assert ent_reg.async_get_entity_id("number", c.DOMAIN, f"{entry.entry_id}:critical_margin")
+    assert entry.runtime_data.engine.settings.critical_margin == 25.0
+    assert await hass.config_entries.async_unload(entry.entry_id)

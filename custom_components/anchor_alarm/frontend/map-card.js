@@ -1,0 +1,542 @@
+// Zone map card implementation (lazy-loaded). Draws the effective safe zone exactly
+// from the backend's parametric descriptor, plus boat/heading, track and heatmap.
+// Imports reuse this module's ?v= query so every asset is cached per release.
+const VERSION_QUERY = new URL(import.meta.url).search;
+const [L, { LEVEL_COLORS, destination, innerDisk, zoneOutline }] = await Promise.all([
+  import(`./leaflet/leaflet.esm.min.js${VERSION_QUERY}`),
+  import(`./geo.js${VERSION_QUERY}`),
+]);
+
+const CSS_URL = new URL(`./leaflet/leaflet.css${VERSION_QUERY}`, import.meta.url).href;
+const FETCH_MIN_INTERVAL_MS = 1000;
+const POLL_MS = 5000;
+const TOKEN_REFRESH_MS = 20 * 60 * 1000;
+const HEAT_RADIUS_M = 4;
+const MODES = ["heatmap", "track", "both"];
+
+const STYLE = `
+  :host { display: block; }
+  ha-card { overflow: hidden; height: 100%; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex-wrap: wrap; }
+  .title { font-weight: 500; flex: 1; }
+  .badge { padding: 2px 8px; border-radius: 10px; color: #fff; font-size: 12px; text-transform: uppercase; }
+  .map { position: relative; flex: 1; min-height: 320px; height: 400px; background: #dfe7ee; }
+  .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 450; }
+  .bar { display: flex; gap: 4px; padding: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  .bar button { font: inherit; border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff);
+    color: var(--primary-text-color); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .bar button.on { background: var(--primary-color, #03a9f4); color: #fff; }
+  .info { color: var(--secondary-text-color); margin-left: auto; text-align: right; }
+  .warn { color: var(--warning-color, #f08c00); }
+  .err { padding: 16px; color: var(--error-color, #e03131); }
+  .loading { position: absolute; inset: 0; z-index: 440; display: flex; align-items: center; justify-content: center;
+    gap: 8px; color: var(--secondary-text-color); background: var(--secondary-background-color, #eef2f5);
+    pointer-events: none; transition: opacity 0.3s; }
+  .loading.done { opacity: 0; }
+`;
+
+const t = (key) =>
+  ({
+    heatmap: "Heatmap",
+    track: "Track",
+    both: "Both",
+    recenter: "Recenter",
+    basemap: "Basemap unavailable",
+    noAnchor: "No active watch",
+    lastKnown: "last known",
+    gpsAsBow: "Using GPS position instead of bow",
+  })[key] || key;
+
+export class AnchorZoneMap {
+  constructor(host) {
+    this.host = host;
+    this.root = host.shadowRoot || host.attachShadow({ mode: "open" });
+    this.root.innerHTML = `<link rel="stylesheet" href="${CSS_URL}"><style>${STYLE}</style>
+      <ha-card><div class="head"><span class="title"></span><span class="badge"></span></div>
+      <div class="map"><canvas class="overlay"></canvas><div class="loading">Loading map…</div></div>
+      <div class="bar"></div></ha-card>`;
+    this.mapEl = this.root.querySelector(".map");
+    this.canvas = this.root.querySelector(".overlay");
+    this.bar = this.root.querySelector(".bar");
+    this.titleEl = this.root.querySelector(".title");
+    this.badgeEl = this.root.querySelector(".badge");
+    this.loadingEl = this.root.querySelector(".loading");
+    this.mode = "both";
+    this.samples = [];
+    this.data = null;
+    this.sessionId = null;
+    this.lastFetch = 0;
+    this.fitted = null;
+    this.tilesOk = false;
+    this.renderBar();
+  }
+
+  setConfig(config) {
+    this.config = config;
+    if (config.history_mode && MODES.includes(config.history_mode)) this.mode = config.history_mode;
+    this.titleEl.textContent = config.title || "";
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const state = hass.states[this.config.entity];
+    if (!state) {
+      this.mapEl.innerHTML = `<div class="err">Entity ${this.config.entity} not found</div>`;
+      return;
+    }
+    this.state = state;
+    const attrs = state.attributes;
+    if (!this.map) {
+      this.initMap();
+      // Center on the zone/anchor from the entity right away instead of a world view.
+      if (attrs.zone) {
+        // Provisional data until the first map_positions response replaces it.
+        this.data = {
+          zone: attrs.zone,
+          effective_shape: attrs.effective_shape,
+          anchor: { latitude: attrs.latitude, longitude: attrs.longitude },
+        };
+        this.fitView();
+        this.fitted = null;
+        this.renderBar();
+        this.draw();
+      } else if (attrs.latitude !== undefined && attrs.longitude !== undefined) {
+        this.map.setView([attrs.latitude, attrs.longitude], 17);
+      }
+    }
+    const level = attrs.level || "off";
+    this.badgeEl.textContent = level;
+    this.badgeEl.style.background = LEVEL_COLORS[level] || LEVEL_COLORS.off;
+    const key = `${attrs.session_id}|${attrs.revision}|${level}|${state.last_updated}`;
+    if (key !== this.lastKey) {
+      this.lastKey = key;
+      this.scheduleFetch(true);
+    } else {
+      this.scheduleFetch(false);
+    }
+  }
+
+  connected() {
+    if (this.map) setTimeout(() => this.map.invalidateSize(), 0);
+    this.startPolling();
+  }
+
+  disconnected() {
+    clearInterval(this.poll);
+    this.poll = null;
+  }
+
+  startPolling() {
+    if (!this.poll) this.poll = setInterval(() => this.scheduleFetch(true), POLL_MS);
+  }
+
+  initMap() {
+    this.mapEl.querySelectorAll(".err").forEach((e) => e.remove());
+    this.map = L.map(this.mapEl, { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
+    this.map.setView([0, 0], 2);
+    this.map.on("move zoom resize viewreset", () => this.draw());
+    this.map.on("dragstart zoomstart", (ev) => {
+      if (ev && ev.originalEvent) this.userMoved = true;
+    });
+    new ResizeObserver(() => {
+      this.map.invalidateSize();
+      this.draw();
+    }).observe(this.mapEl);
+    // Never hide the zone behind a slow basemap/token request for long.
+    setTimeout(() => this.hideLoading(), 2500);
+    this.initTiles();
+    this.startPolling();
+  }
+
+  async initTiles() {
+    try {
+      const { token } = await this._hass.callWS({ type: "map_tiles/access_token" });
+      this.token = token;
+      this.tiles = L.tileLayer("/api/map_tiles/raster/{z}/{x}/{y}.png?token={token}", {
+        token,
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(this.map);
+      this.tileErrors = 0;
+      this.tiles.once("load", () => this.hideLoading());
+      this.tiles.on("tileload", () => {
+        this.tilesOk = true;
+        this.tilesFailed = false;
+        this.tileErrors = 0;
+        this.renderBar();
+      });
+      this.tiles.on("tileerror", () => {
+        this.tileErrors += 1;
+        if (this.tileErrors > 4) {
+          this.tilesOk = false;
+          this.tilesFailed = true;
+          this.hideLoading();
+          this.renderBar();
+          this.draw();
+        }
+      });
+      clearInterval(this.tokenTimer);
+      this.tokenTimer = setInterval(async () => {
+        try {
+          const res = await this._hass.callWS({ type: "map_tiles/access_token" });
+          this.tiles.options.token = res.token;
+          this.tiles.redraw();
+        } catch (_err) {
+          /* keep the previous token */
+        }
+      }, TOKEN_REFRESH_MS);
+    } catch (_err) {
+      this.tilesOk = false;
+      this.tilesFailed = true;
+      this.hideLoading();
+      this.renderBar();
+    }
+  }
+
+  hideLoading() {
+    if (this.loadingEl) this.loadingEl.classList.add("done");
+  }
+
+  scheduleFetch(force) {
+    const now = Date.now();
+    if (!force && now - this.lastFetch < POLL_MS) return;
+    if (this.pending) {
+      this.again = true;
+      return;
+    }
+    const wait = Math.max(0, FETCH_MIN_INTERVAL_MS - (now - this.lastFetch));
+    this.pending = setTimeout(() => this.fetch(), wait);
+  }
+
+  async fetch() {
+    this.lastFetch = Date.now();
+    const entryId = this.state && this.state.attributes.entry_id;
+    try {
+      if (!entryId) throw new Error("no entry");
+      const last = this.samples.length ? this.samples[this.samples.length - 1][0] : null;
+      const res = await this._hass.callWS({
+        type: "anchor_alarm/map_positions",
+        entry_id: entryId,
+        since_seq: last,
+        session_id: this.sessionId,
+      });
+      if (res.replace || res.session_id !== this.sessionId) this.samples = [];
+      if (res.session_id !== this.sessionId) this.fitted = null;
+      this.sessionId = res.session_id;
+      this.samples.push(...res.samples);
+      if (res.oldest_seq !== null && res.oldest_seq !== undefined) {
+        this.samples = this.samples.filter((s) => s[0] >= res.oldest_seq);
+      } else {
+        this.samples = [];
+      }
+      this.data = res;
+    } catch (_err) {
+      this.data = null;
+      this.samples = [];
+    } finally {
+      this.pending = null;
+      this.fitView();
+      this.renderBar();
+      this.draw();
+      if (this.again) {
+        this.again = false;
+        this.scheduleFetch(true);
+      }
+    }
+  }
+
+  fitView(force = false) {
+    if (!this.map || !this.data) return;
+    const key = `${this.sessionId}|${this.data.zone ? this.data.zone.radius : ""}`;
+    if (!force && (this.fitted === key || this.userMoved)) return;
+    const d = this.data;
+    let bounds = null;
+    if (d.zone) {
+      const r = d.zone.radius * 1.3;
+      const c = [d.zone.latitude, d.zone.longitude];
+      bounds = L.latLngBounds([destination(c[0], c[1], 0, r), destination(c[0], c[1], 180, r)]).extend(
+        L.latLngBounds([destination(c[0], c[1], 90, r), destination(c[0], c[1], 270, r)]),
+      );
+    } else if (d.bow) {
+      const c = [d.bow.latitude, d.bow.longitude];
+      bounds = L.latLngBounds([destination(c[0], c[1], 45, 80), destination(c[0], c[1], 225, 80)]);
+    }
+    if (bounds) {
+      this.map.fitBounds(bounds, { animate: false });
+      this.fitted = key;
+      this.userMoved = false;
+    }
+  }
+
+  renderBar() {
+    const buttons = MODES.map(
+      (m) => `<button data-mode="${m}" class="${m === this.mode ? "on" : ""}">${t(m)}</button>`,
+    ).join("");
+    const d = this.data;
+    const info = [];
+    if (d && d.effective_shape) {
+      info.push(d.effective_shape === "wind_shaped" ? "Sector" : "Circle");
+      if (d.fallback_reason) info.push(`(${d.fallback_reason.replace(/_/g, " ")})`);
+    } else if (d && !d.zone) {
+      info.push(t("noAnchor"));
+    }
+    if (this.samples.length) {
+      const span = (this.samples[this.samples.length - 1][1] - this.samples[0][1]) / 3600;
+      info.push(`${this.samples.length} pts · ${span.toFixed(1)} h`);
+    }
+    if (d && d.bow && d.bow.offset_unapplied) info.push(`<span class="warn">${t("gpsAsBow")}</span>`);
+    if (this.tilesFailed) info.push(`<span class="warn">${t("basemap")}</span>`);
+    this.bar.innerHTML = `${buttons}<button data-act="recenter">${t("recenter")}</button><span class="info">${info.join(" ")}</span>`;
+    this.bar.querySelectorAll("button[data-mode]").forEach((b) =>
+      b.addEventListener("click", () => {
+        this.mode = b.dataset.mode;
+        this.renderBar();
+        this.draw();
+      }),
+    );
+    this.bar.querySelector("button[data-act=recenter]").addEventListener("click", () => {
+      this.userMoved = false;
+      this.fitView(true);
+      this.draw();
+    });
+  }
+
+  // ------------------------------------------------------------------ drawing
+  pt(lat, lon) {
+    const p = this.map.latLngToContainerPoint([lat, lon]);
+    return [p.x, p.y];
+  }
+
+  metersToPx(lat, lon, meters) {
+    const [lat2, lon2] = destination(lat, lon, 90, meters);
+    const a = this.pt(lat, lon);
+    const b = this.pt(lat2, lon2);
+    return Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+
+  pathFrom(ctx, ring) {
+    ring.forEach(([lat, lon], i) => {
+      const [x, y] = this.pt(lat, lon);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+  }
+
+  draw() {
+    if (!this.map) return;
+    const size = this.map.getSize();
+    const dpr = window.devicePixelRatio || 1;
+    const canvas = this.canvas;
+    if (canvas.width !== size.x * dpr || canvas.height !== size.y * dpr) {
+      canvas.width = size.x * dpr;
+      canvas.height = size.y * dpr;
+      canvas.style.width = `${size.x}px`;
+      canvas.style.height = `${size.y}px`;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size.x, size.y);
+    const d = this.data;
+    const level = (this.state && this.state.attributes.level) || "off";
+    const color = LEVEL_COLORS[level] || LEVEL_COLORS.off;
+    if (!this.tilesOk) this.drawGraticule(ctx, size);
+    if (!d) return;
+    if (this.mode !== "track") this.drawHeatmap(ctx);
+    if (this.mode !== "heatmap") this.drawTrack(ctx);
+    if (d.zone) this.drawZone(ctx, d.zone, color);
+    if (d.anchor) this.drawAnchor(ctx, d.anchor);
+    if (d.bow) this.drawBoat(ctx, d.bow, color);
+    if (d.wind_direction !== null && d.wind_direction !== undefined) this.drawWind(ctx, size, d.wind_direction);
+  }
+
+  drawGraticule(ctx, size) {
+    const c = this.map.getCenter();
+    const mpp = 100 / Math.max(1e-6, this.metersToPx(c.lat, c.lng, 100));
+    const target = mpp * 80;
+    const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+    const step = steps.find((s) => s >= target) || 10000;
+    const px = step / mpp;
+    ctx.save();
+    ctx.strokeStyle = "rgba(0,0,0,0.12)";
+    ctx.lineWidth = 1;
+    const [cx, cy] = this.pt(c.lat, c.lng);
+    for (let x = cx % px; x < size.x; x += px) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, size.y);
+      ctx.stroke();
+    }
+    for (let y = cy % px; y < size.y; y += px) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(size.x, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(`grid ${step} m`, 8, size.y - 8);
+    ctx.restore();
+  }
+
+  drawHeatmap(ctx) {
+    if (!this.samples.length) return;
+    const s0 = this.samples[0];
+    const radius = Math.max(3, this.metersToPx(s0[2], s0[3], HEAT_RADIUS_M));
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    for (const s of this.samples) {
+      const [x, y] = this.pt(s[2], s[3]);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      g.addColorStop(0, "rgba(255,120,0,0.28)");
+      g.addColorStop(1, "rgba(255,120,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawTrack(ctx) {
+    if (this.samples.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = "rgba(25,113,194,0.85)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    this.samples.forEach((s, i) => {
+      const [x, y] = this.pt(s[2], s[3]);
+      if (i === 0 || s[5].includes("b")) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawZone(ctx, zone, color) {
+    const outline = zoneOutline(zone);
+    const disk = innerDisk(zone);
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    this.pathFrom(ctx, outline);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    // Warning band: exterior stroke clipped to the zone, minus the protected inner disk.
+    const w = this.metersToPx(zone.latitude, zone.longitude, zone.warning_distance || 0);
+    const fullyProtected = zone.shape === "wind_shaped" && zone.inner_radius >= zone.radius;
+    if (w > 0.5 && !fullyProtected) {
+      ctx.save();
+      ctx.beginPath();
+      this.pathFrom(ctx, outline);
+      if (disk) this.pathFrom(ctx, disk);
+      ctx.clip("evenodd");
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 2 * w;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      this.pathFrom(ctx, outline);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    this.pathFrom(ctx, outline);
+    ctx.stroke();
+    if (disk) {
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      this.pathFrom(ctx, disk);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  drawAnchor(ctx, anchor) {
+    const [x, y] = this.pt(anchor.latitude, anchor.longitude);
+    ctx.save();
+    ctx.font = "20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#1c1c1c";
+    ctx.fillText("⚓", x, y);
+    ctx.restore();
+  }
+
+  drawBoat(ctx, bow, color) {
+    const [x, y] = this.pt(bow.latitude, bow.longitude);
+    ctx.save();
+    if (bow.heading !== null && bow.heading !== undefined && !bow.last_known) {
+      const r = ((bow.heading - 90) * Math.PI) / 180;
+      ctx.translate(x, y);
+      ctx.rotate(r);
+      ctx.fillStyle = "#1864ab";
+      ctx.beginPath();
+      ctx.moveTo(26, 0);
+      ctx.lineTo(10, -6);
+      ctx.lineTo(10, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(0, -1.5, 12, 3);
+      ctx.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fff";
+    ctx.fillStyle = bow.last_known ? "rgba(255,255,255,0.6)" : "#1864ab";
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    if (bow.last_known) {
+      ctx.fillStyle = "#333";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(t("lastKnown"), x + 12, y - 10);
+    }
+    ctx.restore();
+  }
+
+  drawWind(ctx, size, from) {
+    const cx = size.x - 34;
+    const cy = 34;
+    const r = ((from + 180 - 90) * Math.PI) / 180;
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(cx, cy);
+    ctx.rotate(r);
+    ctx.strokeStyle = "#5c2d91";
+    ctx.fillStyle = "#5c2d91";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(10, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(8, -5);
+    ctx.lineTo(8, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = "#333";
+    ctx.font = "10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`wind ${Math.round(from)}°`, cx, cy + 36);
+    ctx.restore();
+  }
+}
+

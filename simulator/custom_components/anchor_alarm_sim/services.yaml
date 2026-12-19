@@ -1,0 +1,100 @@
+sim_set_position:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm_sim
+    latitude:
+      required: true
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      required: true
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+sim_move:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm_sim
+    bearing:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 360
+          unit_of_measurement: "°"
+    meters:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1000
+          unit_of_measurement: m
+sim_set_sensor:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm_sim
+    key:
+      required: true
+      selector:
+        select:
+          options:
+            - depth
+            - wind_speed
+            - wind_dir
+            - awa
+            - sog
+            - heading
+            - variation
+            - accuracy
+            - gps_off
+            - heading_off
+    value:
+      required: true
+      selector:
+        text:
+sim_run_scenario:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm_sim
+    scenario:
+      required: true
+      selector:
+        select:
+          options:
+            - calm_swing
+            - wind_shift_swing
+            - slow_drag
+            - fast_drag
+            - gps_dropout
+            - gps_noise
+            - drop_and_set
+            - marina_drift
+    speed:
+      default: 1
+      selector:
+        select:
+          options:
+            - "1"
+            - "10"
+            - "60"
+sim_stop:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm_sim

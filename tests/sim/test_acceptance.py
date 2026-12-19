@@ -1,0 +1,208 @@
+"""Simulator acceptance: drive the real sim entities with the scenario engine and a virtual clock."""
+
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+from custom_components.anchor_alarm import const as c
+from custom_components.anchor_alarm.geometry import haversine
+from custom_components.anchor_alarm_sim.const import CONF_BOUND_ENTRY, DOMAIN as SIM
+from custom_components.anchor_alarm_sim.scenarios import ScenarioEngine
+
+from ..conftest import FakeClock
+
+ORIGIN = (36.0, -5.0)
+
+
+def _eid(hass: HomeAssistant, platform: str, domain: str, uid: str) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(platform, domain, uid)
+    assert entity_id, uid
+    return entity_id
+
+
+async def _setup(hass: HomeAssistant, options: dict | None = None):
+    await async_setup_component(hass, "http", {})
+    sim_entry = MockConfigEntry(domain=SIM, title="Sim", data={"latitude": ORIGIN[0], "longitude": ORIGIN[1]})
+    sim_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(sim_entry.entry_id)
+    await hass.async_block_till_done()
+    sim = sim_entry.runtime_data
+    for unsub in sim._unsubs:  # the test drives publishing itself
+        unsub()
+    sim._unsubs.clear()
+    sid = sim_entry.entry_id
+
+    def sensor(key: str) -> str:
+        return _eid(hass, "sensor", SIM, f"{sid}:{key}")
+
+    main = MockConfigEntry(
+        domain=c.DOMAIN,
+        title="Test boat",
+        data={c.CONF_BOAT_NAME: "Test boat", c.CONF_TRACKER: sim.tracker_entity_id},
+        options={
+            **c.DEFAULTS,
+            c.CONF_DEPTH: sensor("depth"),
+            c.CONF_WIND_SPEED: sensor("wind_speed"),
+            c.CONF_WIND_DIR: sensor("wind_dir"),
+            c.CONF_AWA: sensor("awa"),
+            c.CONF_SOG: sensor("sog"),
+            c.CONF_DIRECTION_MODE: c.DIRECTION_FOLLOW_WIND,
+            **(options or {}),
+        },
+    )
+    main.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(main.entry_id)
+    await hass.async_block_till_done()
+    hass.config_entries.async_update_entry(sim_entry, options={CONF_BOUND_ENTRY: main.entry_id})
+    await hass.async_block_till_done()
+    assert sim.bound_target()
+    return sim, main.runtime_data
+
+
+async def _run(hass: HomeAssistant, clock: FakeClock, sim, boat, scenario: str, speed: int = 1):
+    history = []
+    for frame in ScenarioEngine(scenario, ORIGIN, speed).frames():
+        clock.tick(1)
+        sim.apply_frame(frame)
+        sim.publish()
+        await hass.async_block_till_done()
+        await sim.async_run_actions(frame.actions)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        snap = boat.snapshot
+        history.append((frame.phase, snap.level, list(snap.reasons), snap))
+    return history
+
+
+def _levels(history, phase_prefix: str | None = None) -> set[str]:
+    return {lvl for phase, lvl, _r, _s in history if phase_prefix is None or phase.startswith(phase_prefix)}
+
+
+@pytest.mark.parametrize("speed", [1, 60])
+async def test_calm_swing_no_critical(hass: HomeAssistant, clock: FakeClock, speed: int) -> None:
+    sim, boat = await _setup(hass)
+    history = await _run(hass, clock, sim, boat, "calm_swing", speed)
+    assert boat.snapshot.mode == c.MODE_ANCHORED
+    assert c.LEVEL_CRITICAL not in _levels(history)
+
+
+@pytest.mark.parametrize("speed", [1, 60])
+async def test_slow_drag_warning_then_critical(hass: HomeAssistant, clock: FakeClock, speed: int) -> None:
+    sim, boat = await _setup(hass)
+    history = await _run(hass, clock, sim, boat, "slow_drag", speed)
+    levels = [lvl for _p, lvl, _r, _s in history]
+    assert c.LEVEL_WARNING in levels
+    assert levels[-1] == c.LEVEL_CRITICAL
+    assert levels.index(c.LEVEL_WARNING) < levels.index(c.LEVEL_CRITICAL)
+
+
+async def test_slow_drag_sector_critical_at_arc(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, boat = await _setup(hass, {c.CONF_ZONE_SHAPE: c.SHAPE_WIND_SHAPED})
+    history = await _run(hass, clock, sim, boat, "slow_drag", 10)
+    crit = [s for _p, lvl, _r, s in history if lvl == c.LEVEL_CRITICAL]
+    assert crit and crit[0].effective_shape == c.SHAPE_WIND_SHAPED
+    assert crit[0].distance > crit[0].radius
+
+
+async def test_fast_drag_combined_before_boundary(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, boat = await _setup(hass)
+    history = await _run(hass, clock, sim, boat, "fast_drag", 1)
+    reasons = [r for _p, _l, r, _s in history]
+    first_combined = next(i for i, r in enumerate(reasons) if c.REASON_COMBINED in r)
+    first_position = next((i for i, r in enumerate(reasons) if c.REASON_POSITION_CRITICAL in r), len(reasons))
+    assert first_combined < first_position
+    assert history[first_combined][1] == c.LEVEL_CRITICAL
+
+
+@pytest.mark.parametrize("speed", [1, 60])
+async def test_gps_dropout(hass: HomeAssistant, clock: FakeClock, speed: int) -> None:
+    sim, boat = await _setup(hass)
+    history = await _run(hass, clock, sim, boat, "gps_dropout", speed)
+    dropout = [lvl for p, lvl, _r, _s in history if p == "dropout"]
+    assert dropout[25] == c.LEVEL_OK
+    assert dropout[31] == c.LEVEL_WARNING
+    assert dropout[62] == c.LEVEL_CRITICAL
+    assert history[-1][1] == c.LEVEL_OK
+
+
+async def test_gps_noise_no_critical(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, boat = await _setup(hass)
+    history = await _run(hass, clock, sim, boat, "gps_noise", 1)
+    assert c.LEVEL_CRITICAL not in _levels(history)
+    assert any(s.low_accuracy for _p, _l, _r, s in history)
+
+
+async def test_wind_shift_swing_sector(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, boat = await _setup(hass, {c.CONF_ZONE_SHAPE: c.SHAPE_WIND_SHAPED})
+    history = await _run(hass, clock, sim, boat, "wind_shift_swing", 10)
+    assert c.LEVEL_CRITICAL not in _levels(history)
+    assert any(s.wind_shift_alarm for _p, _l, _r, s in history)
+    light = [s for p, _l, _r, s in history if p == "light_air"]
+    assert light[-1].effective_shape == c.SHAPE_CIRCLE and light[-1].fallback_reason == "low_wind"
+    assert history[-1][3].effective_shape == c.SHAPE_WIND_SHAPED
+
+
+async def test_drop_and_set_with_bow_offset(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, boat = await _setup(hass, {c.CONF_BOW_OFFSET: 5.0})
+    sid = sim.entry.entry_id
+    hass.config_entries.async_update_entry(
+        boat.entry,
+        options={
+            **boat.entry.options,
+            c.CONF_HEADING: _eid(hass, "sensor", SIM, f"{sid}:heading"),
+            c.CONF_VARIATION: _eid(hass, "sensor", SIM, f"{sid}:variation"),
+        },
+    )
+    await hass.async_block_till_done()
+    boat = boat.entry.runtime_data  # reloaded because inputs changed
+    history = await _run(hass, clock, sim, boat, "drop_and_set", 10)
+    session = boat.engine.session
+    assert haversine(ORIGIN[0], ORIGIN[1], session.anchor_lat, session.anchor_lon) == pytest.approx(
+        5, abs=0.2
+    )
+    assert session.anchor_lon > ORIGIN[1]
+    assert session.rode == pytest.approx(30.59, abs=0.3)
+    assert session.scope == pytest.approx(5.10, abs=0.05)
+    assert boat.snapshot.radius == pytest.approx(45.59, abs=0.3)
+    off = [s for p, _l, _r, s in history if p == "heading_off"]
+    assert off[-1].offset_unapplied
+    assert not history[-1][3].offset_unapplied
+    assert session.anchor_lat == boat.engine.session.anchor_lat
+
+
+async def test_marina_drift(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, boat = await _setup(hass)
+    history = await _run(hass, clock, sim, boat, "marina_drift", 10)
+    assert boat.snapshot.mode == c.MODE_MARINA
+    assert history[-1][1] == c.LEVEL_CRITICAL
+    assert not any(s.wind_shift_alarm or s.awa_alarm for _p, _l, _r, s in history)
+
+
+async def test_drop_and_set_requires_binding(hass: HomeAssistant, clock: FakeClock) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    sim, _boat = await _setup(hass)
+    hass.config_entries.async_update_entry(sim.entry, options={CONF_BOUND_ENTRY: ""})
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(SIM, "sim_run_scenario", {"scenario": "drop_and_set"}, blocking=True)
+
+
+async def test_sim_services_and_entities(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, _boat = await _setup(hass)
+    await hass.services.async_call(SIM, "sim_move", {"bearing": 0, "meters": 100}, blocking=True)
+    state = hass.states.get(sim.tracker_entity_id)
+    assert haversine(
+        ORIGIN[0], ORIGIN[1], state.attributes["latitude"], state.attributes["longitude"]
+    ) == pytest.approx(100, abs=0.5)
+    await hass.services.async_call(SIM, "sim_set_sensor", {"key": "depth", "value": 7.5}, blocking=True)
+    assert hass.states.get(_eid(hass, "sensor", SIM, f"{sim.entry.entry_id}:depth")).state == "7.5"
+    await hass.services.async_call(
+        SIM, "sim_run_scenario", {"scenario": "calm_swing", "speed": 60}, blocking=True
+    )
+    assert sim.running
+    await hass.services.async_call(SIM, "sim_stop", {}, blocking=True)
+    assert not sim.running

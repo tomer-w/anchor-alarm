@@ -1,0 +1,65 @@
+{
+  "services": {
+    "sim_set_position": {
+      "service": "mdi:map-marker"
+    },
+    "sim_move": {
+      "service": "mdi:arrow-all"
+    },
+    "sim_set_sensor": {
+      "service": "mdi:tune"
+    },
+    "sim_run_scenario": {
+      "service": "mdi:play"
+    },
+    "sim_stop": {
+      "service": "mdi:stop"
+    }
+  },
+  "entity": {
+    "button": {
+      "start": {
+        "default": "mdi:play"
+      },
+      "stop": {
+        "default": "mdi:stop"
+      },
+      "reset_position": {
+        "default": "mdi:home-map-marker"
+      },
+      "nudge_north": {
+        "default": "mdi:arrow-up"
+      },
+      "nudge_east": {
+        "default": "mdi:arrow-right"
+      },
+      "nudge_south": {
+        "default": "mdi:arrow-down"
+      },
+      "nudge_west": {
+        "default": "mdi:arrow-left"
+      }
+    },
+    "switch": {
+      "gps_off": {
+        "default": "mdi:crosshairs-off"
+      },
+      "heading_off": {
+        "default": "mdi:compass-off"
+      }
+    },
+    "select": {
+      "scenario": {
+        "default": "mdi:script-text-play"
+      },
+      "speed": {
+        "default": "mdi:fast-forward"
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:information-outline"
+      }
+    }
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add an anchor alarm simulator",
+        "description": "Creates a fake GPS tracker and boat instruments around the given origin. Use the simulator tracker in a separate test boat entry, never for real alarms.",
+        "data": {
+          "name": "Name",
+          "latitude": "Origin latitude",
+          "longitude": "Origin longitude"
+        }
+      }
+    },
+    "create_entry": {
+      "dashboard": "To add the dashboard, go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Alarm Simulator, then select Create. Reload the Home Assistant page if the option isn't listed yet. Then add a Smart Anchor Alarm test boat that uses this simulator's tracker and bind it in the simulator options to let scenarios press Drop/Set."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Bound test watch",
+        "description": "Scenarios may drop, set and lift only this watch, and only if it uses this simulator's tracker.",
+        "data": {
+          "bound_watch": "Test watch"
+        }
+      }
+    }
+  },
+  "entity": {
+    "device_tracker": {
+      "tracker": { "name": "GPS" }
+    },
+    "sensor": {
+      "depth": { "name": "Depth" },
+      "wind_speed": { "name": "Wind speed" },
+      "wind_dir": { "name": "True wind direction" },
+      "awa": { "name": "Apparent wind angle" },
+      "sog": { "name": "Speed over ground" },
+      "heading": { "name": "Magnetic heading" },
+      "variation": { "name": "Magnetic variation" },
+      "status": { "name": "Scenario status" }
+    },
+    "number": {
+      "set_depth": { "name": "Depth" },
+      "set_wind_speed": { "name": "Wind speed" },
+      "set_wind_dir": { "name": "Wind direction" },
+      "set_awa": { "name": "Apparent wind angle" },
+      "set_sog": { "name": "Speed over ground" },
+      "set_heading": { "name": "Magnetic heading" },
+      "set_variation": { "name": "Magnetic variation" },
+      "set_accuracy": { "name": "GPS accuracy" },
+      "nudge_distance": { "name": "Nudge distance" }
+    },
+    "select": {
+      "scenario": {
+        "name": "Scenario",
+        "state": {
+          "calm_swing": "Calm swing",
+          "wind_shift_swing": "Wind shift swing",
+          "slow_drag": "Slow drag",
+          "fast_drag": "Fast drag",
+          "gps_dropout": "GPS dropout",
+          "gps_noise": "GPS noise / jumps",
+          "drop_and_set": "Drop & set",
+          "marina_drift": "Marina drift"
+        }
+      },
+      "speed": { "name": "Speed" }
+    },
+    "button": {
+      "start": { "name": "Start scenario" },
+      "stop": { "name": "Stop scenario" },
+      "reset_position": { "name": "Back to origin" },
+      "nudge_north": { "name": "Nudge north" },
+      "nudge_east": { "name": "Nudge east" },
+      "nudge_south": { "name": "Nudge south" },
+      "nudge_west": { "name": "Nudge west" }
+    },
+    "switch": {
+      "gps_off": { "name": "GPS off" },
+      "heading_off": { "name": "Heading off" }
+    }
+  },
+  "exceptions": {
+    "binding_required": { "message": "This scenario needs a bound test watch that uses this simulator's tracker (simulator options)." },
+    "bad_scenario": { "message": "Unknown scenario or speed." },
+    "no_target": { "message": "Select one simulator." },
+    "unknown_key": { "message": "Unknown simulator value {key}." }
+  },
+  "services": {
+    "sim_set_position": {
+      "name": "Set position",
+      "description": "Move the simulated boat to coordinates.",
+      "fields": {
+        "device_id": { "name": "Simulator", "description": "Simulator device." },
+        "latitude": { "name": "Latitude", "description": "Latitude." },
+        "longitude": { "name": "Longitude", "description": "Longitude." }
+      }
+    },
+    "sim_move": {
+      "name": "Move",
+      "description": "Move the simulated boat by a bearing and distance.",
+      "fields": {
+        "device_id": { "name": "Simulator", "description": "Simulator device." },
+        "bearing": { "name": "Bearing", "description": "True bearing." },
+        "meters": { "name": "Meters", "description": "Distance in meters." }
+      }
+    },
+    "sim_set_sensor": {
+      "name": "Set instrument",
+      "description": "Set a simulated instrument value.",
+      "fields": {
+        "device_id": { "name": "Simulator", "description": "Simulator device." },
+        "key": { "name": "Instrument", "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off or heading_off." },
+        "value": { "name": "Value", "description": "New value." }
+      }
+    },
+    "sim_run_scenario": {
+      "name": "Run scenario",
+      "description": "Run a scripted scenario.",
+      "fields": {
+        "device_id": { "name": "Simulator", "description": "Simulator device." },
+        "scenario": { "name": "Scenario", "description": "Scenario name." },
+        "speed": { "name": "Speed", "description": "Motion acceleration: 1, 10 or 60 (alarm timers stay real-time)." }
+      }
+    },
+    "sim_stop": {
+      "name": "Stop",
+      "description": "Stop the running scenario.",
+      "fields": {
+        "device_id": { "name": "Simulator", "description": "Simulator device." }
+      }
+    }
+  }
+}
