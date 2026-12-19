@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Wind Sector - Swing Track Blue - Simulator</title>
+  <path d="M34 91 29 8a84 84 0 0 1 95 90z" fill="#416592"
+        stroke="#4977ad" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M50 23a68 68 0 0 1 59 57" fill="none" stroke="#75d9ff"
+        stroke-width="4" stroke-linecap="round"/>
+  <circle cx="35" cy="91" r="32" fill="#102d51" stroke="#4977ad" stroke-width="5"/>
+  <g transform="translate(-8 47) scale(.67)" stroke="#f5fbff" stroke-width="7"
+     fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="64" cy="44" r="7" stroke-width="5"/>
+  <path d="M64 52v40M50 62h28M42 75c0 10 10 17 22 17s22-7 22-17
+           M37 79l5-6 6 5m32 0 6-5 5 6"/>
+</g>
+  <circle cx="106" cy="105" r="20" fill="#111c2d" stroke="#f5ffff" stroke-width="3"/>
+  <path d="M102 97a1.4 1.4 0 0 0-2 1.2v13.6a1.4 1.4 0 0 0 2 1.2l11-6.8
+           a1.4 1.4 0 0 0 0-2.4z" fill="#72e8de"/>
+</svg>
