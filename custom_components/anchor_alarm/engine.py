@@ -146,6 +146,8 @@ class WatchEngine:
         latitude: float,
         longitude: float,
         accuracy: float | None = None,
+        *,
+        sog: float | None = None,
     ) -> bool:
         """Accept a GPS report. Returns False if invalid (treated as unavailable)."""
         if not valid_coordinate(latitude, longitude):
@@ -157,7 +159,7 @@ class WatchEngine:
         if prev is not None and (now - prev.mono > self.settings.stale_warn or self.gps_unavailable):
             self._sog_track.clear()
         self._fix_seq += 1
-        self.fix = Fix(float(latitude), float(longitude), accuracy, now, utc, self._fix_seq)
+        self.fix = Fix(float(latitude), float(longitude), accuracy, now, utc, self._fix_seq, sog=sog)
         self.gps_unavailable = False
         self._gps_base_mono = now
         self.session.last_fix_utc = _iso(utc)
@@ -741,6 +743,9 @@ class WatchEngine:
         if cfg.has_sog:
             sog = self._fresh("sog", now)
             snap.sog_source = "sensor"
+        elif fix is not None and fix.sog is not None:
+            sog = fix.sog
+            snap.sog_source = "tracker"
         else:
             sog = self._derived_sog if fix is not None else None
             snap.sog_source = "derived"

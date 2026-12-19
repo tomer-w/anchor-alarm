@@ -39,6 +39,22 @@ For the companion integration, follow the [simulator installation steps](#simula
 2. Give the watch a name, such as **My boat**, and choose its GPS tracker. Add any optional instruments and notification targets. Create a separate entry for each boat; change inputs and thresholds later under **Configure**.
 3. Add the [Anchor Watch dashboard](#dashboards) and run the **Test notification** action before relying on alerts.
 
+## Using with Victron GX
+
+Select the GPS receiver's **Location** `device_tracker` from Home Assistant's **Victron GX** (`victron_gx`) or the custom **Victron MQTT** (`victron_mqtt`) integration. Choose the entity for the boat's GPS, not the GX's connectivity sensor or an EV location tracker. Check that it has latitude and longitude with a valid fix. Neither integration reports measured horizontal accuracy; Home Assistant's `gps_accuracy: 0` is a default, not a zero-metre error. The alarm still uses its 5 m minimum clear margin.
+
+| Anchor Alarm input | Recommended entity |
+| --- | --- |
+| Speed over ground (SOG) | Leave unset to use Victron's GPS speed in m/s, converted to knots. If speed is absent from a fresh fix, Anchor Alarm derives SOG from successive positions. A configured SOG sensor takes precedence. |
+| Magnetic heading and variation | Use separate instruments. Victron GPS course is direction of motion in degrees, not the direction the bow is pointing. |
+| Depth and wind | Use separately integrated marine instruments for depth, wind speed, apparent wind angle, and true wind direction. GPS altitude is not depth. |
+
+**Check reporting with the boat stationary.** Both integrations can suppress identical updates. In **Developer tools → Template**, check `{{ states.device_tracker.your_gps.last_reported }}` over several minutes. Replace `your_gps` with your entity ID. An identical report refreshes that timestamp without changing `last_updated`. A healthy source should report more often than every 30 seconds; by default, silence warns at 30 seconds and escalates at 60. If yours doesn't, use a GPS source that reliably reports at rest.
+
+**Test fix loss as well as disconnects.** Core Victron GX clears the position on an explicit no-fix update. The examined custom Victron MQTT version (2026.12.5) can re-report its previous position when the receiver loses its fix. That looks like a fresh fix to Home Assistant and may mask GPS loss in Anchor Alarm. Prefer Core or another verified GPS source until the custom tracker clears its coordinates or marks itself unavailable on fix loss.
+
+Stationary reporting and the custom fix-loss behavior are being investigated upstream. Verify both on your installed version before relying on the tracker.
+
 ## Run a watch
 
 | Control | What it does |

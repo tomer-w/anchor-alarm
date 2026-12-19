@@ -8,7 +8,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
+from pytest_homeassistant_custom_component.common import (
+    async_capture_events,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.anchor_alarm import const as c
 from custom_components.anchor_alarm.geometry import destination
@@ -156,8 +160,6 @@ async def test_no_notify_targets_while_armed(hass: HomeAssistant, clock: FakeClo
 
 async def test_critical_repeat(hass: HomeAssistant, clock: FakeClock, freezer) -> None:
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
-
     calls = async_mock_service(hass, "notify", "mobile_app_phone")
     entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["mobile_app_phone"]})
     await anchor(hass, clock, entry)
@@ -189,8 +191,6 @@ async def test_critical_repeat(hass: HomeAssistant, clock: FakeClock, freezer) -
 
 async def test_gps_dropout_via_tick(hass: HomeAssistant, clock: FakeClock, freezer) -> None:
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
-
     entry = await setup_boat(hass)
     await anchor(hass, clock, entry)
     level = eid(hass, "sensor", "alarm_level", entry)
@@ -201,6 +201,100 @@ async def test_gps_dropout_via_tick(hass: HomeAssistant, clock: FakeClock, freez
         assert hass.states.get(level).state == expected
     await move(hass, clock, 270, 20)
     assert hass.states.get(level).state == c.LEVEL_OK
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_victron_stationary_tracker_and_sog(
+    hass: HomeAssistant, clock: FakeClock, victron_tracker
+) -> None:
+    tracker, attrs = victron_tracker
+    hass.states.async_set(tracker, "not_home", attrs)
+    entry = await setup_boat(hass, data={c.CONF_TRACKER: tracker})
+    rt = entry.runtime_data
+    await hass.services.async_call(
+        c.DOMAIN, "marina_mode", {"entity_id": eid(hass, "sensor", "alarm_level", entry)}, blocking=True
+    )
+    assert rt.snapshot.sog == pytest.approx(1.0, abs=0.001)
+    assert rt.snapshot.sog_source == "tracker"
+    assert rt.snapshot.true_heading is None
+    assert not rt.snapshot.low_accuracy
+    initial = hass.states.get(tracker).last_updated
+
+    for _ in range(3):
+        clock.tick(25)
+        hass.states.async_set(tracker, "not_home", attrs)
+        await hass.async_block_till_done()
+        state = hass.states.get(tracker)
+        assert state.last_updated == initial < state.last_reported
+        assert rt.snapshot.gps_status == "ok"
+        assert rt.snapshot.gps_age == 0
+    for seconds, expected in ((29, c.LEVEL_OK), (1, c.LEVEL_WARNING), (30, c.LEVEL_CRITICAL)):
+        clock.tick(seconds)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert rt.snapshot.level == expected
+        if expected != c.LEVEL_OK:
+            assert rt.snapshot.sog is None
+
+    hass.states.async_set(tracker, "not_home", {**attrs, "speed": 0})
+    await hass.async_block_till_done()
+    assert rt.snapshot.sog == 0
+    assert rt.snapshot.sog_source == "tracker"
+    # Core clears its coordinates on explicit fix loss; both platforms can go offline.
+    if er.async_get(hass).async_get(tracker).platform == "victron_gx":
+        hass.states.async_set(
+            tracker, "unknown", {"source_type": "gps", "altitude": None, "course": None, "speed": None}
+        )
+        await hass.async_block_till_done()
+        assert rt.snapshot.gps_status == "unavailable"
+        assert rt.snapshot.sog is None
+    hass.states.async_set(tracker, "unavailable")
+    await hass.async_block_till_done()
+    assert rt.snapshot.gps_status == "unavailable"
+    assert rt.snapshot.sog is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_victron_configured_sog_takes_precedence(
+    hass: HomeAssistant, clock: FakeClock, victron_tracker
+) -> None:
+    tracker, attrs = victron_tracker
+    hass.states.async_set(tracker, "not_home", attrs)
+    hass.states.async_set("sensor.sog", "2", {"unit_of_measurement": "kn"})
+    entry = await setup_boat(hass, options={c.CONF_SOG: "sensor.sog"}, data={c.CONF_TRACKER: tracker})
+    await hass.services.async_call(
+        c.DOMAIN, "marina_mode", {"entity_id": eid(hass, "sensor", "alarm_level", entry)}, blocking=True
+    )
+    assert entry.runtime_data.snapshot.sog == 2
+    assert entry.runtime_data.snapshot.sog_source == "sensor"
+    hass.states.async_set("sensor.sog", "unavailable")
+    await hass.async_block_till_done()
+    assert entry.runtime_data.snapshot.sog is None
+    assert entry.runtime_data.snapshot.sog_source == "sensor"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("platform", "speed"), [("victron_gx", -1), ("mobile_app", 5), (None, 5)])
+async def test_tracker_speed_falls_back_to_derived(
+    hass: HomeAssistant, clock: FakeClock, platform: str | None, speed: int
+) -> None:
+    tracker = (
+        er.async_get(hass).async_get_or_create("device_tracker", platform, "gps_location").entity_id
+        if platform
+        else "device_tracker.unregistered_gps"
+    )
+    attrs = {"latitude": LAT, "longitude": LON, "source_type": "gps", "speed": speed}
+    hass.states.async_set(tracker, "not_home", attrs)
+    entry = await setup_boat(hass, data={c.CONF_TRACKER: tracker})
+    await hass.services.async_call(
+        c.DOMAIN, "marina_mode", {"entity_id": eid(hass, "sensor", "alarm_level", entry)}, blocking=True
+    )
+    for _ in range(2):
+        clock.tick(5)
+        hass.states.async_set(tracker, "not_home", attrs)
+        await hass.async_block_till_done()
+    assert entry.runtime_data.snapshot.sog == 0
+    assert entry.runtime_data.snapshot.sog_source == "derived"
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

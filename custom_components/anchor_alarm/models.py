@@ -68,6 +68,7 @@ class Fix:
     mono: float
     utc: datetime
     seq: int = 0
+    sog: float | None = None
 
 
 @dataclass(slots=True)

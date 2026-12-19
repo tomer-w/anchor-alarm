@@ -7,6 +7,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 import pytest
 
@@ -58,6 +59,24 @@ def set_fix(hass: HomeAssistant, lat: float, lon: float, acc: float = 5.0) -> No
         {"latitude": lat, "longitude": lon, "gps_accuracy": acc, "source_type": "gps"},
         force_update=True,
     )
+
+
+@pytest.fixture(params=["victron_gx", "victron_mqtt"])
+def victron_tracker(hass: HomeAssistant, request: pytest.FixtureRequest) -> tuple[str, dict]:
+    """Register a Victron Location entity and model its HA state attributes."""
+    platform = request.param
+    entity = er.async_get(hass).async_get_or_create("device_tracker", platform, "gps_location")
+    attrs = {
+        "latitude": LAT,
+        "longitude": LON,
+        "gps_accuracy": 0,
+        "source_type": "gps",
+        "speed": 0.514444,
+        "course": 90.0,
+    }
+    if platform == "victron_gx":
+        attrs["altitude"] = None
+    return entity.entity_id, attrs
 
 
 async def setup_boat(hass: HomeAssistant, options: dict | None = None, data: dict | None = None):
