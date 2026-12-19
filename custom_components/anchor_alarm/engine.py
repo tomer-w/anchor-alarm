@@ -790,6 +790,17 @@ class WatchEngine:
         self.snapshot = snap
         return snap
 
+    def decision_progress(self, now: float) -> dict[str, int | float | None]:
+        """Return confirmation evidence without exposing a fix."""
+        return {
+            "pending_count": self._pending_count,
+            "pending_seconds": round(now - self._pending_since, 1)
+            if self._pending_since is not None
+            else None,
+            "clear_count": self._clear_count,
+            "clear_seconds": round(now - self._clear_since, 1) if self._clear_since is not None else None,
+        }
+
     def clone_settings(self, **changes: object) -> Settings:
         """Return a copy of settings with changes."""
         return replace(self.settings, **changes)

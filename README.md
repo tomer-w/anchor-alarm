@@ -109,7 +109,7 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
 
 ![Simulator dashboard with the simulated boat's track, scenario controls, nudge buttons, and instrument sliders](docs/images/simulator-dashboard.png)
 
-## Troubleshooting
+## Troubleshooting / reporting a bug
 
 | Symptom | Check |
 | --- | --- |
@@ -120,7 +120,18 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
 | GPS lost right after arming | The tracker reports too rarely. Make it report at least every 10–20 seconds, or raise the GPS stale and lost limits under **Configure** if you accept slower detection. |
 | Dashboard option is missing | Confirm the integration entry is loaded, then refresh the browser and reopen the Community dashboards picker. |
 
-To report a bug, open the boat's integration entry, choose **Download diagnostics** from its menu, and attach the file to a [GitHub issue](https://github.com/tomer-w/anchor-alarm/issues). Diagnostics redact coordinates, bearings, names, entity IDs, and notification targets.
+1. In Home Assistant, open **Settings > Devices & services > Integrations > Smart Anchor Alarm**. Choose **Enable debug logging** from the integration's menu, reproduce the issue, then choose **Disable debug logging** to download the log. To capture startup or restore, merge the following into `configuration.yaml` and restart Home Assistant with it enabled:
+
+   ```yaml
+   logger:
+     logs:
+       custom_components.anchor_alarm: debug
+   ```
+
+2. Choose **Download diagnostics** from the affected boat's entry menu. For a map issue, open the browser's developer console, enable **Debug** or **Verbose** messages, then reproduce the issue. Copy only the `[anchor_alarm]` lines; don't attach a network capture.
+3. Attach the log and diagnostics to a [GitHub issue](https://github.com/tomer-w/anchor-alarm/issues), along with your Home Assistant and integration versions, reproduction steps, the approximate time and time zone, and what you expected to happen.
+
+The integration's traces include GPS age and accuracy, relative distances and angles, zone and alarm decisions, notification service outcomes, and persistence status. They omit exact positions, absolute bearings, notification target names, and tokens. A notify service accepting a call does not prove delivery to a device. Diagnostics include a short, redacted decision history from the current run; it resets on reload or restart. Review any files before sharing: logs from other integrations and browser/network captures can contain sensitive data.
 
 ## Development
 

@@ -37,7 +37,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
             # The manifest version busts the long-lived cache; nested modules inherit ?v=.
             version = (await async_get_integration(hass, DOMAIN)).version
             add_extra_js_url(hass, f"{STATIC_URL}/anchor-alarm.js?v={version}")
-    except Exception:
-        _LOGGER.warning("Anchor Watch dashboard assets could not be registered", exc_info=True)
+    except Exception as err:
+        _LOGGER.warning("Anchor Watch dashboard assets could not be registered (%s)", type(err).__name__)
         return
     hass.data[DATA_REGISTERED] = True

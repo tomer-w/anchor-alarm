@@ -60,14 +60,17 @@ class AnchorAlarmMapCardLoader extends HTMLElement {
       return;
     }
     if (!this._loading) {
+      const started = performance.now();
       this._loading = import(`./map-card.js${VERSION_QUERY}`)
         .then((mod) => {
           this._impl = new mod.AnchorZoneMap(this);
           this._impl.setConfig(this._config);
           this._impl.hass = this._hass;
           if (this.isConnected) this._impl.connected();
+          console.debug("[anchor_alarm] Map module ready", { ms: Math.round(performance.now() - started) });
         })
         .catch((err) => {
+          console.debug("[anchor_alarm] Map module failed", { ms: Math.round(performance.now() - started) });
           const ph = this.shadowRoot.querySelector(".ph");
           if (ph) {
             ph.className = "ph err";

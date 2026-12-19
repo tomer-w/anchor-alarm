@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-import re
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -12,9 +11,6 @@ from homeassistant.core import HomeAssistant
 from . import const as c, dashboard
 from .runtime import AnchorConfigEntry
 from .storage import SAMPLES_VERSION, SESSION_VERSION
-
-# Entity IDs and notify service names can contain boat or person names.
-_ENTITY_ID = re.compile(r"\b([a-z_]+)\.[a-z0-9_]+\b")
 
 TO_REDACT = {
     *c.INPUT_KEYS,
@@ -31,18 +27,14 @@ TO_REDACT = {
     "fixed_bearing",
     "sector_axis",
     "axis",
+    "true_heading",
+    "wind_dir",
+    "wind_ref",
     "name",
     "tracker",
     "notify_targets",
     "session_id",
 }
-
-
-def _scrub(text: str | None) -> str | None:
-    """Replace entity IDs and service names in free text."""
-    if text is None:
-        return None
-    return _ENTITY_ID.sub(lambda m: f"{m.group(1)}.**REDACTED**", text)
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AnchorConfigEntry) -> dict[str, Any]:
@@ -57,6 +49,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AnchorC
             "settings": asdict(engine.settings),
             "session": engine.session.as_dict(),
             "snapshot": snap,
+            "recent_decisions": runtime.recent_decisions(),
             "inputs": {
                 key: {"age": round(now - reading.mono, 1)} for key, reading in engine.readings.items()
             },
@@ -66,13 +59,13 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AnchorC
                 "targets": len(runtime.notifier.targets),
                 "failed": len(runtime.notifier.failed),
                 "missing": len(runtime.notifier.missing),
-                "last_error": _scrub(runtime.notifier.last_error),
+                "last_error": runtime.notifier.last_error,
             },
             "samples": {
                 "count": len(runtime.samples.samples),
-                "fault": _scrub(runtime.samples_fault),
+                "fault": runtime.samples_fault,
             },
-            "store_fault": _scrub(runtime.store_fault),
+            "store_fault": runtime.store_fault,
             "storage_versions": {"session": SESSION_VERSION, "samples": SAMPLES_VERSION},
             "frontend_registered": dashboard.is_registered(hass),
         },
