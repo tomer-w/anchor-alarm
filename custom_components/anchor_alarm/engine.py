@@ -78,6 +78,10 @@ class WatchEngine:
         self._counted_seq = -1
         self._pending_since: float | None = None
         self._pending_count = 0
+        self._clear_since: float | None = None
+        self._clear_count = 0
+        self._warning_latched = False
+        self._sustain_warning_clear = Sustain()
         self._armed_mono: float | None = None
         self._gps_base_mono: float | None = None
         self._last_depth: Reading | None = None
@@ -121,11 +125,19 @@ class WatchEngine:
         self.geometry_changed()
 
     def geometry_changed(self) -> None:
-        """Invalidate pending outside evidence for the old boundary."""
-        self._pending_since = None
-        self._pending_count = 0
-        self._counted_seq = -1
+        """The user changed the boundary: re-evaluate warning and clearing against it.
+
+        Pending outside evidence is kept; the next evaluation drops it if the boat is
+        inside the new boundary.
+        """
+        self._reset_clear()
+        self._warning_latched = False
+        self._sustain_warning_clear.reset()
         self.revision += 1
+
+    def _reset_clear(self) -> None:
+        self._clear_since = None
+        self._clear_count = 0
 
     def on_fix(
         self,
@@ -292,6 +304,9 @@ class WatchEngine:
         self._pending_since = None
         self._pending_count = 0
         self._counted_seq = -1
+        self._reset_clear()
+        self._warning_latched = False
+        self._sustain_warning_clear.reset()
         self._sustain_drag.reset()
         self._sustain_awa.reset()
         self._sustain_shift.reset()
@@ -515,7 +530,10 @@ class WatchEngine:
                     f"speed_{'stale' if sstate == 'stale' else 'unavailable'}",
                     None,
                 )
-            if self.readings["wind_speed"].value < cfg.min_wind:
+            min_wind = cfg.min_wind
+            if self._last_effective is not None and self._last_effective[0] == c.SHAPE_WIND_SHAPED:
+                min_wind = max(0.0, min_wind - c.MIN_WIND_HYSTERESIS_KN)
+            if self.readings["wind_speed"].value < min_wind:
                 return circle, c.SHAPE_CIRCLE, mode, "low_wind", None
             axis = normalize_bearing(self._smoother.value(now) + 180.0)
         inner = cfg.inner_radius if cfg.inner_radius > 0 else self.auto_inner_radius(radius)
@@ -533,6 +551,36 @@ class WatchEngine:
         return zone, c.SHAPE_WIND_SHAPED, mode, reason, axis
 
     # ------------------------------------------------------------------ evaluate
+    def _update_clear(self, boundary: float, fix: Fix, now: float, new_fix: bool) -> None:
+        """Collect inside evidence for clearing a confirmed position alarm."""
+        margin = max(c.CLEAR_MARGIN_M, fix.accuracy or 0.0)
+        if boundary < margin:
+            self._reset_clear()
+            return
+        if self._clear_since is None:
+            self._clear_since = now
+            self._clear_count = 1
+        elif new_fix:
+            self._clear_count += 1
+        if self._clear_count >= c.CONFIRM_FIXES and now - self._clear_since >= c.CONFIRM_SECONDS:
+            self.session.position_critical = False
+            self._reset_clear()
+
+    def _update_warning(
+        self, zone: ZoneDescriptor, rng: float, brg: float, boundary: float, now: float
+    ) -> None:
+        """Latch the position warning; release it after a sustained margin inside the warning line."""
+        if zone.in_warning(rng, brg) or self.session.position_critical:
+            self._warning_latched = True
+            self._sustain_warning_clear.reset()
+            return
+        if not self._warning_latched:
+            return
+        deep = rng <= zone.protected_radius or boundary > zone.warning_distance + c.WARNING_CLEAR_MARGIN_M
+        if self._sustain_warning_clear.update(deep, now, c.WARNING_CLEAR_S):
+            self._warning_latched = False
+            self._sustain_warning_clear.reset()
+
     def evaluate(self, now: float) -> Snapshot:
         """Evaluate all checks and return a fresh snapshot."""
         s, cfg = self.session, self.settings
@@ -631,7 +679,10 @@ class WatchEngine:
         zone, eff_shape, eff_mode, fallback, axis = self._resolve_zone(now, radius)
         key = (eff_shape, eff_mode)
         if self._last_effective is not None and self._last_effective != key:
-            self.geometry_changed()
+            # Automatic shape change: pending outside evidence and the warning latch stay;
+            # clearing evidence restarts against the new boundary.
+            self._reset_clear()
+            self.revision += 1
         self._last_effective = key
         snap.revision = self.revision
         snap.zone = zone
@@ -645,29 +696,38 @@ class WatchEngine:
             lat, lon = snap.bow_lat, snap.bow_lon
             _e, _n, rng, brg = to_local(zone.latitude, zone.longitude, lat, lon)
             inside = zone.contains(rng, brg)
-            snap.distance_to_boundary = zone.distance_to_boundary(rng, brg)
-            warning = zone.in_warning(rng, brg)
+            boundary = zone.distance_to_boundary(rng, brg)
+            snap.distance_to_boundary = boundary
             new_fix = fix.seq != self._counted_seq
             if inside:
                 self._pending_since = None
                 self._pending_count = 0
-                s.position_critical = False
-            elif not s.position_critical:
-                if self._pending_since is None:
-                    self._pending_since = now
-                    self._pending_count = 1
-                elif new_fix:
-                    self._pending_count += 1
-                if self._pending_count >= c.CONFIRM_FIXES or now - self._pending_since >= c.CONFIRM_SECONDS:
-                    s.position_critical = True
-                    self._pending_since = None
-                    self._pending_count = 0
+                if s.position_critical:
+                    self._update_clear(boundary, fix, now, new_fix)
+            else:
+                self._reset_clear()
+                if not s.position_critical:
+                    if self._pending_since is None:
+                        self._pending_since = now
+                        self._pending_count = 1
+                    elif new_fix:
+                        self._pending_count += 1
+                    if (
+                        self._pending_count >= c.CONFIRM_FIXES
+                        or now - self._pending_since >= c.CONFIRM_SECONDS
+                    ):
+                        s.position_critical = True
+                        self._pending_since = None
+                        self._pending_count = 0
             self._counted_seq = fix.seq
-            snap.position_warning = warning
+            self._update_warning(zone, rng, brg, boundary, now)
+            snap.position_warning = self._warning_latched
         else:
             self._pending_since = None
             self._pending_count = 0
-            snap.position_warning = self.snapshot.position_warning and self.snapshot.mode == s.mode
+            self._reset_clear()
+            self._sustain_warning_clear.reset()
+            snap.position_warning = self._warning_latched
         snap.position_pending = self._pending_since is not None
         snap.position_alarm = s.position_critical
         if snap.position_warning:

@@ -57,6 +57,23 @@ async def test_tracker_in_use_warning(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_slow_tracker_warning(hass: HomeAssistant, freezer) -> None:
+    from datetime import timedelta
+
+    set_fix(hass, 36, -5)
+    freezer.tick(timedelta(minutes=5))
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {c.CONF_BOAT_NAME: "Slow", c.CONF_TRACKER: TRACKER}
+    )
+    assert result["step_id"] == "tracker_slow"
+    assert result["description_placeholders"]["age"] == "300"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "inputs"
+
+
 async def test_options_flow(hass: HomeAssistant) -> None:
     entry = await setup_boat(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)

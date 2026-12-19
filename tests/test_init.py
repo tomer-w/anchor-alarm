@@ -80,14 +80,22 @@ async def test_full_watch_flow_with_notifications(hass: HomeAssistant, clock: Fa
     assert hass.states.get(eid(hass, "binary_sensor", "position_alarm", entry)).state == "on"
     critical = [call for call in calls if "CRITICAL" in call.data["message"]]
     assert len(critical) == 1
-    assert events[-1].data["level"] == c.LEVEL_CRITICAL
+    assert critical[0].data["data"]["channel"] == "alarm_stream"  # not only mobile_app targets
     assert "latitude" not in events[-1].data
+    assert events[-1].data["level"] == c.LEVEL_CRITICAL
 
-    # back inside -> all clear
+    # back inside: stays critical until the return is confirmed, then warning, then all clear
     await move(hass, clock, 270, 20)
+    assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_CRITICAL
+    for _ in range(5):
+        await move(hass, clock, 270, 20)
+    assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_WARNING
+    assert not any("All clear" in call.data["message"] for call in calls)
+    for _ in range(30):
+        await move(hass, clock, 270, 20)
     await hass.async_block_till_done()
     assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_OK
-    assert any("All clear" in call.data["message"] for call in calls)
+    assert sum("All clear" in call.data["message"] for call in calls) == 1
 
     # lift needs two presses
     lift = eid(hass, "button", "lift_anchor", entry)
@@ -97,6 +105,50 @@ async def test_full_watch_flow_with_notifications(hass: HomeAssistant, clock: Fa
     await hass.async_block_till_done()
     assert hass.states.get(eid(hass, "sensor", "anchor_watch_state", entry)).state == c.MODE_IDLE
     assert events[-1].data["cause"] == "session_ended"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_missing_notify_target_raises_fault_and_repair(hass: HomeAssistant, clock: FakeClock) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    calls = async_mock_service(hass, "notify", "phone")
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["phone", "notify.ghost"]})
+    fault = eid(hass, "binary_sensor", "notification_fault", entry)
+    issue_id = f"notify_targets_{entry.entry_id}"
+    assert hass.states.get(fault).state == "off"  # idle: not checked
+    await anchor(hass, clock, entry)
+    await hass.async_block_till_done()
+    state = hass.states.get(fault)
+    assert state.state == "on" and state.attributes["missing_targets"] == ["ghost"]
+    issue = ir.async_get(hass).async_get_issue(c.DOMAIN, issue_id)
+    assert issue and issue.translation_key == "notify_targets_missing"
+    assert any("notify.ghost" in call.data["message"] for call in calls)
+    async_mock_service(hass, "notify", "ghost")  # phone comes back
+    await hass.async_block_till_done()
+    assert hass.states.get(fault).state == "off"
+    assert ir.async_get(hass).async_get_issue(c.DOMAIN, issue_id) is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_no_notify_targets_while_armed(hass: HomeAssistant, clock: FakeClock) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    entry = await setup_boat(hass)
+    fault = eid(hass, "binary_sensor", "notification_fault", entry)
+    issue_id = f"notify_targets_{entry.entry_id}"
+    await anchor(hass, clock, entry)
+    assert hass.states.get(fault).state == "on"
+    issue = ir.async_get(hass).async_get_issue(c.DOMAIN, issue_id)
+    assert issue and issue.translation_key == "notify_targets_none"
+    await hass.services.async_call(
+        c.DOMAIN,
+        "lift",
+        {"entity_id": eid(hass, "sensor", "alarm_level", entry), "confirm": True},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(fault).state == "off"
+    assert ir.async_get(hass).async_get_issue(c.DOMAIN, issue_id) is None
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -221,6 +273,11 @@ async def test_zone_controls_and_samples_ws(hass: HomeAssistant, clock: FakeCloc
     )
     msg = await client.receive_json()
     assert msg["result"]["samples"] == [] and msg["result"]["replace"] is False
+    # Deleting the anchor sensor must not lock the map out; access then follows the tracker.
+    er.async_get(hass).async_remove(eid(hass, "sensor", "anchor_location", entry))
+    await client.send_json_auto_id({"type": f"{c.DOMAIN}/map_positions", "entry_id": entry.entry_id})
+    msg = await client.receive_json()
+    assert msg["success"]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -267,11 +324,22 @@ async def test_corrupt_store_raises_repair(hass: HomeAssistant, clock: FakeClock
 async def test_diagnostics_redacts(hass: HomeAssistant, clock: FakeClock) -> None:
     from custom_components.anchor_alarm.diagnostics import async_get_config_entry_diagnostics
 
-    entry = await setup_boat(hass)
+    hass.states.async_set("sensor.seabird_depth", "5")  # no unit: read as metres, flagged
+    entry = await setup_boat(
+        hass, options={c.CONF_DEPTH: "sensor.seabird_depth", c.CONF_NOTIFY_TARGETS: ["alice_phone"]}
+    )
     await anchor(hass, clock, entry)
+    await hass.async_block_till_done()
+    fault = hass.states.get(eid(hass, "binary_sensor", "watch_fault", entry))
+    assert fault.state == "off"
+    assert fault.attributes["unitless_inputs"] == {"depth": "sensor.seabird_depth"}
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["session"]["anchor_lat"] == "**REDACTED**"
     assert diag["snapshot"]["mode"] == c.MODE_ANCHORED
+    assert diag["entry"]["options"][c.CONF_DEPTH] == "**REDACTED**"
+    assert diag["unitless_inputs"] == ["depth"]
+    assert diag["notifications"]["last_error"] == "notify.**REDACTED** is not available"
+    assert "seabird" not in str(diag) and "alice" not in str(diag)
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

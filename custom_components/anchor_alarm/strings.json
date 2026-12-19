@@ -13,6 +13,10 @@
         "title": "Tracker already in use",
         "description": "{tracker} is already used by another boat. Two boats normally need two different trackers. Submit to continue anyway."
       },
+      "tracker_slow": {
+        "title": "Tracker updates too slowly",
+        "description": "{tracker} last reported {age} s ago. The watch warns when GPS is older than {stale} s and raises a critical alarm after {lost} s, so it needs a position at least every 10–20 s. Use a marine GPS (NMEA 0183/2000, Signal K or ESPHome) or a phone app set to high-accuracy, frequent location updates. You can raise both limits later under **Configure**. Submit to continue anyway."
+      },
       "inputs": {
         "title": "Optional instruments and notifications",
         "description": "All inputs are optional. Magnetic heading must describe where the bow points (not course over ground). Variation is east-positive, west-negative; if no variation sensor is selected, enter your local declination. With a non-zero bow offset and no usable heading, the GPS position is used as the bow.",
@@ -202,6 +206,14 @@
     "corrupt_store": {
       "title": "Anchor watch state for {boat} could not be loaded",
       "description": "The saved anchor watch could not be read ({error}). The watch is shown as idle with a fault. Check the boat's position and start a new watch; restore the file from a backup if you need the old session."
+    },
+    "notify_targets_missing": {
+      "title": "Alarms for {boat} cannot reach every phone",
+      "description": "The watch for {boat} is armed, but these notification targets do not exist: {targets}. A phone may have been renamed or removed. Update the notification targets in the boat's **Configure** options, then run the **Test notification** action."
+    },
+    "notify_targets_none": {
+      "title": "{boat} has no notification targets",
+      "description": "The watch for {boat} is armed, but no notification targets are configured, so alarms only show inside Home Assistant. Add notify services in the boat's **Configure** options, then run the **Test notification** action."
     }
   },
   "exceptions": {
@@ -234,6 +246,7 @@
     "notify_fallback": { "message": "The wind-shaped zone fell back to a circle ({reason})." },
     "notify_fallback_recovered": { "message": "The wind-shaped zone is active again." },
     "notify_anchor_set": { "message": "⚓ Anchor Watch Active — radius {radius} m, rode {rode} m, scope {scope}:1, zone {shape}." },
+    "notify_targets_missing_note": { "message": "⚠️ These notification targets do not exist and will not get alarms: {targets}." },
     "notify_offset_unapplied": { "message": "Bow offset was not applied (no usable heading); the GPS position was used as the bow." },
     "notify_marina_on": { "message": "Marina mode on — radius {radius} m." },
     "notify_marina_off": { "message": "Marina mode off; watch ended." },

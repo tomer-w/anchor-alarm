@@ -14,8 +14,8 @@ Smart Anchor Alarm is a local Home Assistant safety aid that monitors a boat at 
 ## Alerts and visibility
 
 - Report **Off**, **OK**, **Warning**, or **Critical**, with reasons. Use warnings for the approach band, an unconfirmed boundary breach, sustained drag or wind conditions, and stale or unavailable GPS. Treat a confirmed boundary breach, sustained drag combined with an active wind alarm, and GPS loss as critical.
-- Confirm a boundary breach before escalating. Distinguish stale or unavailable fixes from low reported accuracy, which is flagged rather than used to reject an otherwise valid fix. Never assume missing optional instruments mean normal readings.
-- Send configured warnings once per episode and repeat critical notifications at the configured interval unless disabled. Support Companion App critical payloads and a test-notification action. Expose alarm transitions for Home Assistant automations.
+- Confirm a boundary breach before escalating, and confirm the return inside before clearing it. Do not let GPS noise at a boundary flap the warning or alarm. Distinguish stale or unavailable fixes from low reported accuracy, which is flagged rather than used to reject an otherwise valid fix. Never assume missing optional instruments mean normal readings.
+- Send configured warnings once per episode and repeat critical notifications at the configured interval unless disabled. Deliver Companion App critical payloads, including through notify groups, and provide a test-notification action. Flag an armed watch with no reachable notification targets. Expose alarm transitions for Home Assistant automations.
 - Restore watch session state across restarts. Surface storage and delivery faults rather than treating them as normal operation.
 - Provide a user-added **Anchor Watch** dashboard with one view per boat, watch controls, the effective zone and position, and a session track or heatmap. Expose entities and actions independently of the dashboard.
 

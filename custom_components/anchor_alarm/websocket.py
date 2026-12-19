@@ -42,8 +42,9 @@ def ws_map_positions(
         "sensor", DOMAIN, f"{entry.entry_id}:anchor_location"
     )
     user = connection.user
+    # The tracker is always checked; the anchor sensor too unless it was deleted from the registry.
     for entity_id in (anchor_entity, runtime.tracker):
-        if entity_id is None or not user.permissions.check_entity(entity_id, POLICY_READ):
+        if entity_id is not None and not user.permissions.check_entity(entity_id, POLICY_READ):
             connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Unauthorized")
             return
     snap = runtime.snapshot

@@ -89,6 +89,13 @@ def numeric_reading(key: str, state: State | None) -> float | None:
         return None
 
 
+def is_unitless(key: str, state: State | None) -> bool:
+    """True when a length or speed input has a numeric state but no unit (assumed m or kn)."""
+    if UNIT_KIND[key] == "angle" or is_missing(state):
+        return False
+    return state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) in (None, "")
+
+
 def tracker_position(state: State | None) -> tuple[float, float, float | None] | None:
     """Return (lat, lon, accuracy) from a device tracker state, or None."""
     if is_missing(state):

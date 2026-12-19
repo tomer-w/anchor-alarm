@@ -2,6 +2,7 @@
   "domain": "anchor_alarm_sim",
   "name": "Smart Anchor Alarm Simulator",
   "after_dependencies": ["frontend"],
+  "categories": ["helpers"],
   "codeowners": ["@tomer-w"],
   "config_flow": true,
   "dependencies": ["http"],

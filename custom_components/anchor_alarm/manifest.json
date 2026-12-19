@@ -2,6 +2,7 @@
   "domain": "anchor_alarm",
   "name": "Smart Anchor Alarm",
   "after_dependencies": ["frontend", "notify"],
+  "categories": ["security_safety", "vehicles_transport", "presence_location"],
   "codeowners": ["@tomer-w"],
   "config_flow": true,
   "dependencies": ["http", "websocket_api"],

@@ -2,10 +2,12 @@
 // from the backend's parametric descriptor, plus boat/heading, track and heatmap.
 // Imports reuse this module's ?v= query so every asset is cached per release.
 const VERSION_QUERY = new URL(import.meta.url).search;
-const [L, { LEVEL_COLORS, destination, gridSpacing, innerDisk, metersPerPixel, zoneOutline }] = await Promise.all([
-  import(`./leaflet/leaflet.esm.min.js${VERSION_QUERY}`),
-  import(`./geo.js${VERSION_QUERY}`),
-]);
+const [L, { LEVEL_COLORS, destination, gridSpacing, innerDisk, metersPerPixel, zoneOutline }, { language, translate }] =
+  await Promise.all([
+    import(`./leaflet/leaflet.esm.min.js${VERSION_QUERY}`),
+    import(`./geo.js${VERSION_QUERY}`),
+    import(`./i18n.js${VERSION_QUERY}`),
+  ]);
 
 const CSS_URL = new URL(`./leaflet/leaflet.css${VERSION_QUERY}`, import.meta.url).href;
 const FETCH_MIN_INTERVAL_MS = 1000;
@@ -35,25 +37,13 @@ const STYLE = `
   .loading.done { opacity: 0; }
 `;
 
-const t = (key) =>
-  ({
-    heatmap: "Heatmap",
-    track: "Track",
-    both: "Both",
-    recenter: "Recenter",
-    basemap: "Basemap unavailable",
-    noAnchor: "No active watch",
-    lastKnown: "last known",
-    gpsAsBow: "Using GPS position instead of bow",
-  })[key] || key;
-
 export class AnchorZoneMap {
   constructor(host) {
     this.host = host;
     this.root = host.shadowRoot || host.attachShadow({ mode: "open" });
     this.root.innerHTML = `<link rel="stylesheet" href="${CSS_URL}"><style>${STYLE}</style>
       <ha-card><div class="head"><span class="title"></span><span class="badge"></span></div>
-      <div class="map"><canvas class="overlay"></canvas><div class="loading">Loading map…</div></div>
+      <div class="map"><canvas class="overlay"></canvas><div class="loading"></div></div>
       <div class="bar"></div></ha-card>`;
     this.mapEl = this.root.querySelector(".map");
     this.canvas = this.root.querySelector(".overlay");
@@ -61,6 +51,8 @@ export class AnchorZoneMap {
     this.titleEl = this.root.querySelector(".title");
     this.badgeEl = this.root.querySelector(".badge");
     this.loadingEl = this.root.querySelector(".loading");
+    this.lang = "en";
+    this.loadingEl.textContent = this.t("loading");
     this.mode = "both";
     this.samples = [];
     this.data = null;
@@ -71,6 +63,10 @@ export class AnchorZoneMap {
     this.renderBar();
   }
 
+  t(key, vars) {
+    return translate(this.lang, key, vars);
+  }
+
   setConfig(config) {
     this.config = config;
     if (config.history_mode && MODES.includes(config.history_mode)) this.mode = config.history_mode;
@@ -79,9 +75,18 @@ export class AnchorZoneMap {
 
   set hass(hass) {
     this._hass = hass;
+    const lang = language(hass);
+    if (lang !== this.lang) {
+      this.lang = lang;
+      this.loadingEl.textContent = this.t("loading");
+      this.renderBar();
+    }
     const state = hass.states[this.config.entity];
     if (!state) {
-      this.mapEl.innerHTML = `<div class="err">Entity ${this.config.entity} not found</div>`;
+      const err = document.createElement("div");
+      err.className = "err";
+      err.textContent = this.t("entityNotFound", { entity: this.config.entity });
+      this.mapEl.replaceChildren(err);
       return;
     }
     this.state = state;
@@ -271,36 +276,51 @@ export class AnchorZoneMap {
   }
 
   renderBar() {
-    const buttons = MODES.map(
-      (m) => `<button data-mode="${m}" class="${m === this.mode ? "on" : ""}">${t(m)}</button>`,
-    ).join("");
-    const d = this.data;
-    const info = [];
-    if (d && d.effective_shape) {
-      info.push(d.effective_shape === "wind_shaped" ? "Sector" : "Circle");
-      if (d.fallback_reason) info.push(`(${d.fallback_reason.replace(/_/g, " ")})`);
-    } else if (d && !d.zone) {
-      info.push(t("noAnchor"));
-    }
-    if (this.samples.length) {
-      const span = (this.samples[this.samples.length - 1][1] - this.samples[0][1]) / 3600;
-      info.push(`${this.samples.length} pts · ${span.toFixed(1)} h`);
-    }
-    if (d && d.bow && d.bow.offset_unapplied) info.push(`<span class="warn">${t("gpsAsBow")}</span>`);
-    if (this.tilesFailed) info.push(`<span class="warn">${t("basemap")}</span>`);
-    this.bar.innerHTML = `${buttons}<button data-act="recenter">${t("recenter")}</button><span class="info">${info.join(" ")}</span>`;
-    this.bar.querySelectorAll("button[data-mode]").forEach((b) =>
+    // Built with DOM nodes and textContent: no state or config text is parsed as HTML.
+    const el = (tag, text, className) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    };
+    const nodes = MODES.map((m) => {
+      const b = el("button", this.t(m), m === this.mode ? "on" : "");
+      b.dataset.mode = m;
       b.addEventListener("click", () => {
-        this.mode = b.dataset.mode;
+        this.mode = m;
         this.renderBar();
         this.draw();
-      }),
-    );
-    this.bar.querySelector("button[data-act=recenter]").addEventListener("click", () => {
+      });
+      return b;
+    });
+    const recenter = el("button", this.t("recenter"));
+    recenter.dataset.act = "recenter";
+    recenter.addEventListener("click", () => {
       this.userMoved = false;
       this.fitView(true);
       this.draw();
     });
+    nodes.push(recenter);
+    const d = this.data;
+    const info = el("span", "", "info");
+    const add = (text, className) => {
+      if (info.childNodes.length) info.append(" ");
+      info.append(className ? el("span", text, className) : text);
+    };
+    if (d && d.effective_shape) {
+      add(this.t(d.effective_shape === "wind_shaped" ? "sector" : "circle"));
+      if (d.fallback_reason) add(`(${this.t(`fallback_${d.fallback_reason}`)})`);
+    } else if (d && !d.zone) {
+      add(this.t("noAnchor"));
+    }
+    if (this.samples.length) {
+      const span = (this.samples[this.samples.length - 1][1] - this.samples[0][1]) / 3600;
+      add(this.t("samples", { count: this.samples.length, hours: span.toFixed(1) }));
+    }
+    if (d && d.bow && d.bow.offset_unapplied) add(this.t("gpsAsBow"), "warn");
+    if (this.tilesFailed) add(this.t("basemap"), "warn");
+    nodes.push(info);
+    this.bar.replaceChildren(...nodes);
   }
 
   // ------------------------------------------------------------------ drawing
@@ -513,7 +533,7 @@ export class AnchorZoneMap {
     if (bow.last_known) {
       ctx.fillStyle = "#333";
       ctx.font = "11px sans-serif";
-      ctx.fillText(t("lastKnown"), x + 12, y - 10);
+      ctx.fillText(this.t("lastKnown"), x + 12, y - 10);
     }
     ctx.restore();
   }
