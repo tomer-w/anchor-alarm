@@ -2,7 +2,7 @@
 // from the backend's parametric descriptor, plus boat/heading, track and heatmap.
 // Imports reuse this module's ?v= query so every asset is cached per release.
 const VERSION_QUERY = new URL(import.meta.url).search;
-const [L, { LEVEL_COLORS, destination, innerDisk, zoneOutline }] = await Promise.all([
+const [L, { LEVEL_COLORS, destination, gridSpacing, innerDisk, metersPerPixel, zoneOutline }] = await Promise.all([
   import(`./leaflet/leaflet.esm.min.js${VERSION_QUERY}`),
   import(`./geo.js${VERSION_QUERY}`),
 ]);
@@ -87,8 +87,9 @@ export class AnchorZoneMap {
     this.state = state;
     const attrs = state.attributes;
     if (!this.map) {
-      this.initMap();
-      // Center on the zone/anchor from the entity right away instead of a world view.
+      // Start centred on the zone/anchor from the entity, never on a world view.
+      const hasPos = attrs.latitude !== undefined && attrs.longitude !== undefined && attrs.latitude !== null;
+      this.initMap(hasPos ? [attrs.latitude, attrs.longitude] : null);
       if (attrs.zone) {
         // Provisional data until the first map_positions response replaces it.
         this.data = {
@@ -100,8 +101,6 @@ export class AnchorZoneMap {
         this.fitted = null;
         this.renderBar();
         this.draw();
-      } else if (attrs.latitude !== undefined && attrs.longitude !== undefined) {
-        this.map.setView([attrs.latitude, attrs.longitude], 17);
       }
     }
     const level = attrs.level || "off";
@@ -130,16 +129,19 @@ export class AnchorZoneMap {
     if (!this.poll) this.poll = setInterval(() => this.scheduleFetch(true), POLL_MS);
   }
 
-  initMap() {
+  initMap(center) {
     this.mapEl.querySelectorAll(".err").forEach((e) => e.remove());
     this.map = L.map(this.mapEl, { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
-    this.map.setView([0, 0], 2);
+    this.map.setView(center || [0, 0], center ? 17 : 2);
     this.map.on("move zoom resize viewreset", () => this.draw());
     this.map.on("dragstart zoomstart", (ev) => {
       if (ev && ev.originalEvent) this.userMoved = true;
     });
     new ResizeObserver(() => {
       this.map.invalidateSize();
+      // The card may get its real size after the first fit (fitBounds on a 0×0 map
+      // lands on zoom 0), so refit unless the user has panned/zoomed.
+      if (!this.userMoved) this.fitView(true);
       this.draw();
     }).observe(this.mapEl);
     // Never hide the zone behind a slow basemap/token request for long.
@@ -307,11 +309,8 @@ export class AnchorZoneMap {
     return [p.x, p.y];
   }
 
-  metersToPx(lat, lon, meters) {
-    const [lat2, lon2] = destination(lat, lon, 90, meters);
-    const a = this.pt(lat, lon);
-    const b = this.pt(lat2, lon2);
-    return Math.hypot(b[0] - a[0], b[1] - a[1]);
+  metersToPx(lat, _lon, meters) {
+    return meters / metersPerPixel(lat, this.map.getZoom());
   }
 
   pathFrom(ctx, ring) {
@@ -323,7 +322,16 @@ export class AnchorZoneMap {
     ctx.closePath();
   }
 
+  // Coalesce redraws (map move/zoom fire many events) into one per animation frame.
   draw() {
+    if (!this.map || this.rafId) return;
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = null;
+      this.drawNow();
+    });
+  }
+
+  drawNow() {
     if (!this.map) return;
     const size = this.map.getSize();
     const dpr = window.devicePixelRatio || 1;
@@ -352,50 +360,54 @@ export class AnchorZoneMap {
 
   drawGraticule(ctx, size) {
     const c = this.map.getCenter();
-    const mpp = 100 / Math.max(1e-6, this.metersToPx(c.lat, c.lng, 100));
-    const target = mpp * 80;
-    const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
-    const step = steps.find((s) => s >= target) || 10000;
-    const px = step / mpp;
+    const grid = gridSpacing(metersPerPixel(c.lat, this.map.getZoom()));
+    if (!grid) return;
+    const { step, px } = grid;
     ctx.save();
     ctx.strokeStyle = "rgba(0,0,0,0.12)";
     ctx.lineWidth = 1;
     const [cx, cy] = this.pt(c.lat, c.lng);
-    for (let x = cx % px; x < size.x; x += px) {
-      ctx.beginPath();
+    ctx.beginPath();
+    for (let x = ((cx % px) + px) % px; x < size.x; x += px) {
       ctx.moveTo(x, 0);
       ctx.lineTo(x, size.y);
-      ctx.stroke();
     }
-    for (let y = cy % px; y < size.y; y += px) {
-      ctx.beginPath();
+    for (let y = ((cy % px) + px) % px; y < size.y; y += px) {
       ctx.moveTo(0, y);
       ctx.lineTo(size.x, y);
-      ctx.stroke();
     }
+    ctx.stroke();
     ctx.fillStyle = "rgba(0,0,0,0.55)";
     ctx.font = "11px sans-serif";
     ctx.fillText(`grid ${step} m`, 8, size.y - 8);
     ctx.restore();
   }
 
+  heatSprite(radius) {
+    const r = Math.max(3, Math.round(radius));
+    if (this.sprite && this.sprite.r === r) return this.sprite;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 2 * r;
+    const ctx = canvas.getContext("2d");
+    const g = ctx.createRadialGradient(r, r, 0, r, r, r);
+    g.addColorStop(0, "rgba(255,120,0,0.28)");
+    g.addColorStop(1, "rgba(255,120,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 2 * r, 2 * r);
+    this.sprite = { r, canvas };
+    return this.sprite;
+  }
+
   drawHeatmap(ctx) {
     if (!this.samples.length) return;
     const s0 = this.samples[0];
-    const radius = Math.max(3, this.metersToPx(s0[2], s0[3], HEAT_RADIUS_M));
-    ctx.save();
-    ctx.globalCompositeOperation = "source-over";
+    const { r, canvas } = this.heatSprite(this.metersToPx(s0[2], s0[3], HEAT_RADIUS_M));
+    const size = this.map.getSize();
     for (const s of this.samples) {
       const [x, y] = this.pt(s[2], s[3]);
-      const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      g.addColorStop(0, "rgba(255,120,0,0.28)");
-      g.addColorStop(1, "rgba(255,120,0,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
+      if (x < -r || y < -r || x > size.x + r || y > size.y + r) continue;
+      ctx.drawImage(canvas, x - r, y - r);
     }
-    ctx.restore();
   }
 
   drawTrack(ctx) {
