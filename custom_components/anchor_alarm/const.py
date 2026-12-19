@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "anchor_alarm"
 NAME = "Smart Anchor Alarm"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 # Config entry data
 CONF_BOAT_NAME = "name"

@@ -94,6 +94,25 @@ export function contains(zone, lat, lon) {
   return angleDiff(brg, zone.axis) <= zone.half_angle;
 }
 
+// Web Mercator ground resolution (metres per CSS pixel) at a latitude and zoom.
+// Analytic on purpose: Leaflet's latLngToContainerPoint rounds to whole pixels, which
+// collapses short distances to 0 px at low zoom.
+export function metersPerPixel(lat, zoom) {
+  return (40075016.686 * Math.max(0.01, Math.cos(lat * RAD))) / (256 * 2 ** zoom);
+}
+
+const GRID_STEPS_M = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const MIN_GRID_PX = 24;
+
+// Grid spacing for the no-basemap graticule: {step (m), px}, or null when even the largest
+// step would be denser than MIN_GRID_PX (so the line count is always bounded by size/24).
+export function gridSpacing(mpp, targetPx = 80) {
+  if (!(mpp > 0) || !Number.isFinite(mpp)) return null;
+  const step = GRID_STEPS_M.find((s) => s / mpp >= targetPx) || GRID_STEPS_M[GRID_STEPS_M.length - 1];
+  const px = step / mpp;
+  return px >= MIN_GRID_PX ? { step, px } : null;
+}
+
 export const LEVEL_COLORS = {
   off: "#808080",
   ok: "#2e9e44",

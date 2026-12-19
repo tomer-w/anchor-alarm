@@ -5,9 +5,11 @@ import { test } from "node:test";
 
 import {
   contains,
+  gridSpacing,
   haversine,
   innerDisk,
   isSector,
+  metersPerPixel,
   zoneOutline,
 } from "../../custom_components/anchor_alarm/frontend/geo.js";
 import { findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
@@ -37,6 +39,16 @@ test("inner disk only in sector mode", () => {
   assert.equal(innerDisk(cases[0].zone), null);
   assert.ok(innerDisk(cases[1].zone).length > 10);
   assert.equal(innerDisk(cases[2].zone), null); // inner radius 0
+});
+
+test("graticule spacing stays bounded at world zoom (no main-thread freeze)", () => {
+  // Zoom 0-2 at 36°N: previously ~1e-4 px spacing -> millions of strokes.
+  for (const zoom of [0, 1, 2, 5]) assert.equal(gridSpacing(metersPerPixel(36.13, zoom)), null);
+  assert.equal(gridSpacing(0), null);
+  assert.equal(gridSpacing(Number.NaN), null);
+  const g = gridSpacing(metersPerPixel(36.13, 18));
+  assert.ok(g.px >= 24 && [10, 20, 50].includes(g.step), JSON.stringify(g));
+  assert.ok(Math.abs(metersPerPixel(0, 0) - 156543.03) < 0.1);
 });
 
 const fakeHass = () => {
