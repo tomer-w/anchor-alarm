@@ -1,6 +1,4 @@
-# Smart Anchor Alarm for Home Assistant
-
-<img src="custom_components/anchor_alarm/brand/icon.png" alt="Smart Anchor Alarm icon" width="96">
+<h1><img src="custom_components/anchor_alarm/brand/icon.png" alt="" width="48" height="48"> Smart Anchor Alarm for Home Assistant</h1>
 
 **See where your boat is swinging, and get an alert when it strays.**
 
@@ -54,6 +52,14 @@ For the companion integration, follow the [simulator installation steps](#simula
 
 Open **Settings → Dashboards → Add dashboard → Community dashboards → Anchor Watch**. The generated dashboard gives each configured boat a view with watch controls, alerts, and the **Anchor zone map**. The map shows the effective zone and can switch between the track and heatmap and between map layers. The dashboard is not created automatically. Use **Take control** in the dashboard editor if you want to maintain your own layout.
 
+| Wind-shaped sector | Circle zone |
+| --- | --- |
+| [![Anchor Watch showing a wind-shaped sector and a wind-shift warning](docs/images/anchor-watch-sector.png)](docs/images/anchor-watch-sector.png) | [![Anchor Watch showing a circular safe zone and the boat track](docs/images/anchor-watch-circle.png)](docs/images/anchor-watch-circle.png) |
+
+On a phone, the map and watch status stack vertically:
+
+<img src="docs/images/anchor-watch-mobile.png" alt="Mobile Anchor Watch dashboard showing a critical alert during simulated GPS loss" width="360">
+
 ## Configuration reference
 
 | Setting | What to know |
@@ -79,6 +85,8 @@ Use a dedicated **Test Boat** to practice the drop/set workflow, check alerts, o
 4. Add **Anchor Alarm Simulator** from the **Community dashboards** picker. Choose a scenario and speed (1×, 10×, or 60×), then press **Start scenario**.
 
 Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps, drop and set, or marina drift. Faster playback speeds up simulated motion, not the watch's confirmation or staleness timers. For manual testing, use the sliders, nudge buttons, GPS-off and heading-off switches, or the `anchor_alarm_sim.sim_set_position`, `anchor_alarm_sim.sim_move`, `anchor_alarm_sim.sim_set_sensor`, `anchor_alarm_sim.sim_run_scenario`, and `anchor_alarm_sim.sim_stop` actions.
+
+![Simulator dashboard controls for scenarios, boat movement, and simulated instruments](docs/images/simulator-dashboard.png)
 
 ## Troubleshooting
 
