@@ -15,16 +15,29 @@ Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anch
 
 ## Quick start
 
-**You need:** Home Assistant **2026.12 or newer**, access to this repository, and a `device_tracker` with latitude and longitude.
+**You need:** Home Assistant **2026.12 or newer** and a `device_tracker` with latitude and longitude.
 
-### Install manually
+<!-- ha-marketplace:exclude-start -->
 
-Home Assistant Marketplace [only installs from public GitHub repositories](https://contributors.home-assistant.io/marketplace/reference/repository-structure/). This repository is private, so install it manually:
+### Install through Home Assistant Marketplace
+
+1. [Open Smart Anchor Alarm in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tomer-w&repository=anchor-alarm&category=integration).
+2. If prompted, add it as a custom repository. Select **Install** to start the integration setup.
+
+### Manual installation (alternative)
 
 1. Copy [`custom_components/anchor_alarm`](custom_components/anchor_alarm) into `custom_components` inside your Home Assistant configuration directory. The resulting path should be `config/custom_components/anchor_alarm/manifest.json`.
-2. Restart Home Assistant. Open **Settings → Devices & services → Add integration** and choose **Smart Anchor Alarm**.
-3. Give the watch a name, such as **My boat**, and choose its GPS tracker. Add any optional instruments and notification targets. Create a separate entry for each boat; change inputs and thresholds later under **Configure**.
-4. Add the [Anchor Watch dashboard](#dashboards) and run the **Test notification** action before relying on alerts.
+2. Restart Home Assistant.
+
+For the companion integration, follow the [simulator installation steps](#simulator) to use the release ZIP or copy its folder.
+
+<!-- ha-marketplace:exclude-end -->
+
+### Configure your watch
+
+1. If the setup form hasn't opened, go to **Settings → Devices & services → Add integration** and choose **Smart Anchor Alarm**.
+2. Give the watch a name, such as **My boat**, and choose its GPS tracker. Add any optional instruments and notification targets. Create a separate entry for each boat; change inputs and thresholds later under **Configure**.
+3. Add the [Anchor Watch dashboard](#dashboards) and run the **Test notification** action before relying on alerts.
 
 ## Run a watch
 
@@ -58,7 +71,7 @@ The integration exposes watch and alarm state, anchor coordinates, range and bea
 
 Use a dedicated **Test Boat** to practice the drop/set workflow, check alerts, or see what a GPS outage looks like.
 
-1. Copy [`simulator/custom_components/anchor_alarm_sim`](simulator/custom_components/anchor_alarm_sim) into `config/custom_components`. If an accessible [GitHub release](https://github.com/tomer-w/anchor-alarm/releases) includes `anchor_alarm_sim.zip`, you can instead extract it into the Home Assistant configuration directory. Either way, the result is `config/custom_components/anchor_alarm_sim/manifest.json`.
+1. Download `anchor_alarm_sim.zip` from [Releases](https://github.com/tomer-w/anchor-alarm/releases) and extract it into your Home Assistant configuration directory. From a checkout, you can instead copy [`simulator/custom_components/anchor_alarm_sim`](simulator/custom_components/anchor_alarm_sim) into `config/custom_components`. Either way, the result is `config/custom_components/anchor_alarm_sim/manifest.json`.
 2. Restart Home Assistant. Add **Smart Anchor Alarm Simulator** and choose a starting position. Add a separate Smart Anchor Alarm entry using the simulator's tracker and any desired simulated instruments.
 3. In the simulator's **Configure** options, choose that entry as the **Test watch**. Scenarios only control a bound watch that uses the simulator's tracker.
 4. Add **Anchor Alarm Simulator** from the **Community dashboards** picker. Choose a scenario and speed (1×, 10×, or 60×), then press **Start scenario**.
@@ -69,7 +82,7 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
 
 | Symptom | Check |
 | --- | --- |
-| Integration does not appear | Check that `manifest.json` is directly inside the copied integration folder, then restart Home Assistant. |
+| Integration does not appear after a manual install | Check that `manifest.json` is directly inside the copied integration folder, then restart Home Assistant. |
 | Drop or Set fails | Check the watch mode and confirm that the assigned tracker has a fresh fix with usable coordinates. If its entity ID changed, update the boat's configuration. |
 | Wind-shaped zone displays as a circle | Follow wind needs fresh direction and wind speed at or above the configured minimum. In Fixed bearing mode, set a bearing or use the drop-to-set bearing. Marina always uses a circle. |
 | Phone stays silent | Run `anchor_alarm.test_notification` for the watch to check ordinary delivery. Confirm the target exists and the phone allows Companion App notifications and critical alerts where supported. |
