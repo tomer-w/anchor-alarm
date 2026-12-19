@@ -112,6 +112,12 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
 
 To report a bug, open the boat's integration entry, choose **Download diagnostics** from its menu, and attach the file to a [GitHub issue](https://github.com/tomer-w/anchor-alarm/issues). Diagnostics redact coordinates, bearings, names, entity IDs, and notification targets.
 
+## Languages
+
+The integration, simulator, notifications, and dashboards are available in English, German, French, and Dutch. Notifications use the Home Assistant system language; the dashboards and map card follow each user's language. Other languages fall back to English.
+
+To add a language, copy `translations/en.json` in both integrations and the `en` tables in `frontend/i18n.js` and the simulator's `frontend/anchor-alarm-sim.js`. Translate the values and keep every key and `{placeholder}` unchanged. Edit English text in `strings.json`, then copy it to `translations/en.json`. The tests check that every language has the same keys and placeholders as English.
+
 ## Development
 
 See [product requirements](docs/requirements.md) and [implementation design](docs/design.md).

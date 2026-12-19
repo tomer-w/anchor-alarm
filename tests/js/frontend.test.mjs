@@ -14,6 +14,28 @@ import {
 } from "../../custom_components/anchor_alarm/frontend/geo.js";
 import { findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
 import { STRINGS, language, translate } from "../../custom_components/anchor_alarm/frontend/i18n.js";
+import { STRINGS as SIM_STRINGS } from "../../simulator/custom_components/anchor_alarm_sim/frontend/anchor-alarm-sim.js";
+
+const LANGUAGES = ["de", "fr", "nl"];
+const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort().join(",");
+
+for (const [name, table] of [["card", STRINGS], ["simulator", SIM_STRINGS]]) {
+  test(`${name} strings: every language has every key and placeholder`, () => {
+    for (const lang of LANGUAGES) {
+      assert.ok(table[lang], `missing ${lang}`);
+      assert.deepEqual(Object.keys(table[lang]).sort(), Object.keys(table.en).sort(), lang);
+      for (const [key, text] of Object.entries(table.en)) {
+        assert.equal(placeholders(table[lang][key]), placeholders(text), `${lang}.${key}`);
+      }
+    }
+  });
+}
+
+test("strategy follows the user's language", () => {
+  const dash = generateDashboard({ entities: {}, states: {}, devices: {}, locale: { language: "de" } });
+  assert.equal(dash.title, STRINGS.de.dashboardTitle);
+  assert.equal(dash.views[0].cards[0].content, STRINGS.de.noBoats);
+});
 
 test("card strings: language pick, fallback and placeholders", () => {
   assert.equal(language({ locale: { language: "en-GB" } }), "en");
