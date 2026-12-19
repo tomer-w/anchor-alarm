@@ -1,0 +1,995 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Boot toevoegen",
+        "description": "Kies de GPS-device-tracker die de positie van je boot doorgeeft. Elke `device_tracker` met breedte- en lengtegraad werkt (telefoon-app, router, NMEA-bridge of de optionele simulator). Het alarm behandelt elke geslaagde statusmelding als een nieuwe fix.",
+        "data": {
+          "name": "Naam van de boot",
+          "tracker": "GPS-tracker"
+        }
+      },
+      "tracker_in_use": {
+        "title": "Tracker al in gebruik",
+        "description": "{tracker} wordt al door een andere boot gebruikt. Twee boten hebben normaal gesproken twee verschillende trackers nodig. Verstuur om toch door te gaan."
+      },
+      "tracker_slow": {
+        "title": "Tracker werkt te traag bij",
+        "description": "{tracker} meldde zich {age} s geleden voor het laatst. De ankerwacht waarschuwt wanneer de GPS ouder is dan {stale} s en geeft na {lost} s een kritiek alarm, dus er is minstens elke 10–20 s een positie nodig. Gebruik een scheeps-GPS (NMEA 0183/2000, Signal K of ESPHome) of een telefoon-app die is ingesteld op nauwkeurige, frequente locatie-updates. Je kunt beide limieten later verhogen onder **Configureren**. Verstuur om toch door te gaan."
+      },
+      "inputs": {
+        "title": "Optionele instrumenten en meldingen",
+        "description": "Alle invoer is optioneel. Laat een sensor leeg als de boot die niet heeft.",
+        "data": {
+          "depth_entity": "Waterdiepte",
+          "wind_speed_entity": "Windsnelheid",
+          "awa_entity": "Schijnbare windhoek",
+          "wind_direction_entity": "Ware windrichting",
+          "sog_entity": "Snelheid over de grond",
+          "heading_entity": "Magnetische koers",
+          "variation_entity": "Miswijzingssensor",
+          "roller_height": "Hoogte boegrol boven water",
+          "bow_offset": "Afstand GPS tot boeg",
+          "manual_declination": "Miswijzing (°, oost +, west −)",
+          "notify_targets": "Meldingsdoelen"
+        },
+        "data_description": {
+          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt met de miswijzing omgerekend naar ware koers. De ankerwacht gebruikt hem alleen als de afstand GPS tot boeg groter is dan 0, om de positie bij ankeren en ingraven naar de boeg te verplaatsen. De kaart tekent er ook de boot mee.",
+          "variation_entity": "Sensor die de lokale miswijzing in graden meldt, oost positief. Heeft hij geen actuele waarde, dan wordt de handmatige miswijzing gebruikt.",
+          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers (magnetische koers plus bekende miswijzing) geldt de GPS-positie als boeg.",
+          "manual_declination": "Wordt gebruikt om de magnetische koers om te rekenen naar ware koers als er geen miswijzingssensor is gekozen of die geen actuele waarde heeft. Je vindt de waarde op je zeekaart of met een online calculator voor magnetische declinatie. Weet je het niet, vul dan 0 in: een paar graden verschil verschuift de boegpositie minder dan een meter. Blijft het veld leeg zonder miswijzingssensor, dan kan de koers niet worden gebruikt en geldt de GPS-positie als boeg."
+        }
+      },
+      "reconfigure": {
+        "title": "Boot opnieuw configureren",
+        "data": {
+          "name": "Naam van de boot",
+          "tracker": "GPS-tracker"
+        }
+      }
+    },
+    "error": {
+      "not_gps": "Deze tracker geeft geen breedte- en lengtegraad door.",
+      "lift_first": "Licht het anker (beëindig de ankerwacht) voordat je de tracker wijzigt."
+    },
+    "abort": {
+      "reconfigure_successful": "De boot is opnieuw geconfigureerd."
+    },
+    "create_entry": {
+      "dashboard": "Om het dashboard toe te voegen, ga je naar Instellingen → Dashboards → Dashboard toevoegen → Community-dashboards → Ankerwacht en kies je Aanmaken. Herlaad de Home Assistant-pagina als de optie nog niet in de lijst staat."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instrumenten en meldingen",
+        "description": "Alle invoer is optioneel. Laat een sensor leeg als de boot die niet heeft.",
+        "data": {
+          "depth_entity": "Waterdiepte",
+          "wind_speed_entity": "Windsnelheid",
+          "awa_entity": "Schijnbare windhoek",
+          "wind_direction_entity": "Ware windrichting",
+          "sog_entity": "Snelheid over de grond",
+          "heading_entity": "Magnetische koers",
+          "variation_entity": "Miswijzingssensor",
+          "roller_height": "Hoogte boegrol boven water",
+          "bow_offset": "Afstand GPS tot boeg",
+          "manual_declination": "Miswijzing (°, oost +, west −)",
+          "notify_targets": "Meldingsdoelen"
+        },
+        "data_description": {
+          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt met de miswijzing omgerekend naar ware koers. De ankerwacht gebruikt hem alleen als de afstand GPS tot boeg groter is dan 0, om de positie bij ankeren en ingraven naar de boeg te verplaatsen. De kaart tekent er ook de boot mee.",
+          "variation_entity": "Sensor die de lokale miswijzing in graden meldt, oost positief. Heeft hij geen actuele waarde, dan wordt de handmatige miswijzing gebruikt.",
+          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers (magnetische koers plus bekende miswijzing) geldt de GPS-positie als boeg.",
+          "manual_declination": "Wordt gebruikt om de magnetische koers om te rekenen naar ware koers als er geen miswijzingssensor is gekozen of die geen actuele waarde heeft. Je vindt de waarde op je zeekaart of met een online calculator voor magnetische declinatie. Weet je het niet, vul dan 0 in: een paar graden verschil verschuift de boegpositie minder dan een meter. Blijft het veld leeg zonder miswijzingssensor, dan kan de koers niet worden gebruikt en geldt de GPS-positie als boeg."
+        }
+      },
+      "thresholds": {
+        "title": "Alarmdrempels",
+        "data": {
+          "warning_margin": "Waarschuwingsmarge (waarschuwingsgrens = ankerlijn + marge)",
+          "critical_margin": "Kritieke marge (alarmradius = ankerlijn + marge)",
+          "target_scope": "Gewenste scope voor aanbevolen ankerlijn",
+          "marina_radius": "Jachthavenradius",
+          "sog_threshold": "Snelheidsdrempel voor krabben",
+          "awa_limit": "Venster schijnbare windhoek (±)",
+          "wind_shift_limit": "Drempel voor windshift",
+          "min_wind": "Minimale windsnelheid voor windcontroles",
+          "sustain": "Aanhoudtijd voor vroege waarschuwingen",
+          "accuracy_limit": "Lage GPS-nauwkeurigheid boven",
+          "stale_warn": "Waarschuwing verouderde GPS na",
+          "stale_crit": "Kritiek verouderde GPS na",
+          "critical_repeat": "Herhaalinterval kritiek (0 = eenmalig)",
+          "heartbeat_time": "Tijd dagelijks statusbericht (stuurt je positie)"
+        }
+      },
+      "zone": {
+        "title": "Veilige zone",
+        "data": {
+          "zone_shape": "Vorm van de zone",
+          "sector_direction_mode": "Sectorrichting",
+          "sector_half_angle": "Halve sectorhoek",
+          "wind_smoothing": "Afvlakvenster wind",
+          "inner_safe_radius": "Binnenste veilige radius (0 = automatisch)"
+        }
+      }
+    },
+    "error": {
+      "stale_order": "De kritieke tijd moet langer zijn dan de waarschuwingstijd.",
+      "margin_order": "De kritieke marge moet groter zijn dan de waarschuwingsmarge."
+    }
+  },
+  "selector": {
+    "zone_shape": {
+      "options": {
+        "circle": "Cirkel",
+        "wind_shaped": "Windgevormde sector"
+      }
+    },
+    "sector_direction_mode": {
+      "options": {
+        "follow_wind": "Wind volgen",
+        "fixed_bearing": "Vaste peiling"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "anchor_watch_state": {
+        "name": "Ankerwacht",
+        "state": {
+          "idle": "Inactief",
+          "dropped": "Anker gevallen",
+          "anchored": "Voor anker",
+          "marina": "Jachthaven"
+        },
+        "state_attributes": {
+          "lift_armed": {
+            "name": "Lichten gereed"
+          },
+          "session_id": {
+            "name": "Sessie-ID"
+          },
+          "drop_time": {
+            "name": "Tijd van ankeren"
+          },
+          "set_time": {
+            "name": "Tijd van vastzetten"
+          },
+          "depth_source": {
+            "name": "Bron diepte bij ankeren",
+            "state": {
+              "explicit": "Ingevoerd",
+              "live": "Live sensor",
+              "last_known": "Laatst bekend"
+            }
+          },
+          "drop_method": {
+            "name": "Ankerpositie",
+            "state": {
+              "bow": "Boeg (GPS plus afstand)",
+              "gps": "GPS-positie",
+              "manual": "Handmatig"
+            }
+          },
+          "set_method": {
+            "name": "Positie bij vastzetten",
+            "state": {
+              "bow": "Boeg (GPS plus afstand)",
+              "gps": "GPS-positie"
+            }
+          },
+          "center_overridden": {
+            "name": "Anker handmatig verplaatst"
+          },
+          "tracker": {
+            "name": "GPS-tracker"
+          }
+        }
+      },
+      "alarm_level": {
+        "name": "Alarmniveau",
+        "state": {
+          "off": "Uit",
+          "ok": "OK",
+          "warning": "Waarschuwing",
+          "critical": "Kritiek"
+        },
+        "state_attributes": {
+          "active_reasons": {
+            "name": "Actieve oorzaken"
+          },
+          "gps_status": {
+            "name": "GPS-status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Wacht op eerste fix",
+              "stale": "Verouderd",
+              "unavailable": "Niet beschikbaar"
+            }
+          },
+          "low_accuracy": {
+            "name": "Lage GPS-nauwkeurigheid"
+          },
+          "last_known": {
+            "name": "Laatst bekende positie"
+          },
+          "position_pending": {
+            "name": "Overschrijding wordt bevestigd"
+          },
+          "unavailable_inputs": {
+            "name": "Niet-beschikbare invoer"
+          },
+          "wind_gate_open": {
+            "name": "Wind boven minimum"
+          }
+        }
+      },
+      "distance_to_anchor": {
+        "name": "Afstand tot anker",
+        "state_attributes": {
+          "distance_to_boundary": {
+            "name": "Afstand tot grens"
+          },
+          "true_heading": {
+            "name": "Ware koers"
+          },
+          "variation_source": {
+            "name": "Bron miswijzing",
+            "state": {
+              "sensor": "Sensor",
+              "manual": "Handmatige miswijzing",
+              "unknown": "Onbekend"
+            }
+          },
+          "offset_unapplied": {
+            "name": "Boegafstand niet toegepast"
+          },
+          "offset_reason": {
+            "name": "Boegafstand niet toegepast omdat",
+            "state": {
+              "no_heading_sensor": "Geen koerssensor",
+              "heading_unavailable": "Koers niet beschikbaar",
+              "variation_unknown": "Miswijzing onbekend"
+            }
+          },
+          "accuracy": {
+            "name": "GPS-nauwkeurigheid"
+          },
+          "low_accuracy": {
+            "name": "Lage GPS-nauwkeurigheid"
+          },
+          "last_known": {
+            "name": "Laatst bekende positie"
+          }
+        }
+      },
+      "bearing_to_anchor": {
+        "name": "Peiling naar anker"
+      },
+      "alarm_radius": {
+        "name": "Alarmradius"
+      },
+      "rode_length": {
+        "name": "Lengte ankerlijn"
+      },
+      "scope": {
+        "name": "Scope"
+      },
+      "depth_at_drop": {
+        "name": "Diepte bij ankeren"
+      },
+      "suggested_rode": {
+        "name": "Aanbevolen ankerlijn",
+        "state_attributes": {
+          "depth_used": {
+            "name": "Gebruikte diepte"
+          },
+          "depth_source": {
+            "name": "Bron diepte",
+            "state": {
+              "live": "Live sensor",
+              "at_drop": "Bij ankeren",
+              "last_known": "Laatst bekend"
+            }
+          },
+          "target_scope": {
+            "name": "Gewenste scope"
+          }
+        }
+      },
+      "sog": {
+        "name": "Snelheid over de grond",
+        "state_attributes": {
+          "source": {
+            "name": "Bron",
+            "state": {
+              "sensor": "Sensor",
+              "derived": "Afgeleid van GPS"
+            }
+          }
+        }
+      },
+      "wind_shift_delta": {
+        "name": "Windshift",
+        "state_attributes": {
+          "reference": {
+            "name": "Referentierichting"
+          }
+        }
+      },
+      "gps_age": {
+        "name": "GPS-leeftijd",
+        "state_attributes": {
+          "gps_status": {
+            "name": "GPS-status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Wacht op eerste fix",
+              "stale": "Verouderd",
+              "unavailable": "Niet beschikbaar"
+            }
+          }
+        }
+      },
+      "anchor_location": {
+        "name": "Ankerlocatie",
+        "state": {
+          "set": "Ingesteld"
+        },
+        "state_attributes": {
+          "requested_shape": {
+            "name": "Gevraagde zonevorm",
+            "state": {
+              "circle": "Cirkel",
+              "wind_shaped": "Windgevormde sector"
+            }
+          },
+          "effective_shape": {
+            "name": "Gebruikte zonevorm",
+            "state": {
+              "circle": "Cirkel",
+              "wind_shaped": "Windgevormde sector"
+            }
+          },
+          "requested_direction_mode": {
+            "name": "Gevraagde sectorrichting",
+            "state": {
+              "follow_wind": "Wind volgen",
+              "fixed_bearing": "Vaste peiling"
+            }
+          },
+          "effective_direction_mode": {
+            "name": "Gebruikte sectorrichting",
+            "state": {
+              "follow_wind": "Wind volgen",
+              "fixed_bearing": "Vaste peiling"
+            }
+          },
+          "fallback_reason": {
+            "name": "Reden terugval naar cirkel",
+            "state": {
+              "no_wind_sensor": "Geen windrichtingsensor",
+              "fixed_bearing_unknown": "Vaste peiling onbekend",
+              "direction_unavailable": "Windrichting niet beschikbaar",
+              "direction_stale": "Windrichting verouderd",
+              "speed_unavailable": "Windsnelheid niet beschikbaar",
+              "speed_stale": "Windsnelheid verouderd",
+              "low_wind": "Wind onder minimum"
+            }
+          },
+          "revision": {
+            "name": "Revisie"
+          },
+          "session_id": {
+            "name": "Sessie-ID"
+          },
+          "level": {
+            "name": "Alarmniveau",
+            "state": {
+              "off": "Uit",
+              "ok": "OK",
+              "warning": "Waarschuwing",
+              "critical": "Kritiek"
+            }
+          },
+          "entry_id": {
+            "name": "Configuratie-item-ID"
+          },
+          "fixed_bearing": {
+            "name": "Vaste sectorpeiling"
+          },
+          "inner_radius_auto": {
+            "name": "Automatische binnenradius"
+          },
+          "wind_direction": {
+            "name": "Windrichting"
+          },
+          "wind_speed": {
+            "name": "Windsnelheid"
+          },
+          "radius": {
+            "name": "Alarmradius"
+          },
+          "zone": {
+            "name": "Zone"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "position_warning": {
+        "name": "Positiewaarschuwing",
+        "state_attributes": {
+          "pending_confirmation": {
+            "name": "Overschrijding wordt bevestigd"
+          }
+        }
+      },
+      "position_alarm": {
+        "name": "Positiealarm"
+      },
+      "drag": {
+        "name": "Anker krabt",
+        "state_attributes": {
+          "source": {
+            "name": "Bron snelheid",
+            "state": {
+              "sensor": "Sensor",
+              "derived": "Afgeleid van GPS"
+            }
+          }
+        }
+      },
+      "awa_out_of_window": {
+        "name": "Windhoek buiten venster",
+        "state_attributes": {
+          "enabled": {
+            "name": "Windsensor geconfigureerd"
+          },
+          "wind_gate_open": {
+            "name": "Wind boven minimum"
+          }
+        }
+      },
+      "wind_shift": {
+        "name": "Windshift",
+        "state_attributes": {
+          "enabled": {
+            "name": "Windsensor geconfigureerd"
+          },
+          "wind_gate_open": {
+            "name": "Wind boven minimum"
+          }
+        }
+      },
+      "gps_stale": {
+        "name": "GPS verouderd",
+        "state_attributes": {
+          "gps_status": {
+            "name": "GPS-status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Wacht op eerste fix",
+              "stale": "Verouderd",
+              "unavailable": "Niet beschikbaar"
+            }
+          }
+        }
+      },
+      "watch_fault": {
+        "name": "Storing ankerwacht",
+        "state_attributes": {
+          "store_fault": {
+            "name": "Opslagfout"
+          },
+          "samples_fault": {
+            "name": "Fout bij opslaan track"
+          },
+          "unavailable_inputs": {
+            "name": "Niet-beschikbare invoer"
+          },
+          "unitless_inputs": {
+            "name": "Invoer zonder eenheid"
+          }
+        }
+      },
+      "notification_fault": {
+        "name": "Meldingsstoring",
+        "state_attributes": {
+          "configured_targets": {
+            "name": "Geconfigureerde doelen"
+          },
+          "failed_targets": {
+            "name": "Falende doelen"
+          },
+          "missing_targets": {
+            "name": "Ontbrekende doelen"
+          },
+          "no_targets": {
+            "name": "Geen doelen terwijl actief"
+          }
+        }
+      }
+    },
+    "button": {
+      "drop_anchor": {
+        "name": "Anker laten vallen"
+      },
+      "anchor_set": {
+        "name": "Anker vast"
+      },
+      "lift_anchor": {
+        "name": "Anker lichten (2× drukken)",
+        "state_attributes": {
+          "confirm_pending": {
+            "name": "Druk nogmaals om te lichten"
+          }
+        }
+      },
+      "marina_mode": {
+        "name": "Jachthavenmodus"
+      },
+      "rebaseline_wind": {
+        "name": "Windreferentie resetten"
+      },
+      "reset_sector_bearing": {
+        "name": "Sectorpeiling resetten"
+      }
+    },
+    "select": {
+      "zone_shape": {
+        "name": "Vorm van de zone",
+        "state": {
+          "circle": "Cirkel",
+          "wind_shaped": "Windgevormde sector"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "In gebruik",
+            "state": {
+              "circle": "Cirkel",
+              "wind_shaped": "Windgevormde sector"
+            }
+          },
+          "fallback_reason": {
+            "name": "Reden terugval naar cirkel",
+            "state": {
+              "no_wind_sensor": "Geen windrichtingsensor",
+              "fixed_bearing_unknown": "Vaste peiling onbekend",
+              "direction_unavailable": "Windrichting niet beschikbaar",
+              "direction_stale": "Windrichting verouderd",
+              "speed_unavailable": "Windsnelheid niet beschikbaar",
+              "speed_stale": "Windsnelheid verouderd",
+              "low_wind": "Wind onder minimum"
+            }
+          }
+        }
+      },
+      "sector_direction_mode": {
+        "name": "Sectorrichting",
+        "state": {
+          "follow_wind": "Wind volgen",
+          "fixed_bearing": "Vaste peiling"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "In gebruik",
+            "state": {
+              "follow_wind": "Wind volgen",
+              "fixed_bearing": "Vaste peiling"
+            }
+          },
+          "fallback_reason": {
+            "name": "Reden terugval naar cirkel",
+            "state": {
+              "no_wind_sensor": "Geen windrichtingsensor",
+              "fixed_bearing_unknown": "Vaste peiling onbekend",
+              "direction_unavailable": "Windrichting niet beschikbaar",
+              "direction_stale": "Windrichting verouderd",
+              "speed_unavailable": "Windsnelheid niet beschikbaar",
+              "speed_stale": "Windsnelheid verouderd",
+              "low_wind": "Wind onder minimum"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "alarm_radius_override": {
+        "name": "Alarmradius overschrijven",
+        "state_attributes": {
+          "calculated_radius": {
+            "name": "Berekende radius"
+          }
+        }
+      },
+      "warning_margin": {
+        "name": "Waarschuwingsmarge"
+      },
+      "critical_margin": {
+        "name": "Kritieke marge"
+      },
+      "target_scope": {
+        "name": "Gewenste scope"
+      },
+      "sector_half_angle": {
+        "name": "Halve sectorhoek"
+      },
+      "inner_safe_radius": {
+        "name": "Binnenste veilige radius",
+        "state_attributes": {
+          "automatic_radius": {
+            "name": "Automatische radius"
+          },
+          "applied_radius": {
+            "name": "Gebruikte radius"
+          }
+        }
+      },
+      "fixed_sector_bearing": {
+        "name": "Vaste sectorpeiling",
+        "state_attributes": {
+          "explicit": {
+            "name": "Expliciet ingesteld"
+          },
+          "set_bearing": {
+            "name": "Peiling ankeren-tot-vastzetten"
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "corrupt_store": {
+      "title": "Status van de ankerwacht voor {boat} kon niet worden geladen",
+      "description": "De opgeslagen ankerwacht kon niet worden gelezen ({error}). De ankerwacht wordt als inactief met een storing weergegeven. Controleer de positie van de boot en start een nieuwe ankerwacht; zet het bestand terug vanuit een back-up als je de oude sessie nodig hebt."
+    },
+    "notify_targets_missing": {
+      "title": "Alarmen voor {boat} bereiken niet elke telefoon",
+      "description": "De ankerwacht voor {boat} is actief, maar deze meldingsdoelen bestaan niet: {targets}. Een telefoon is mogelijk hernoemd of verwijderd. Werk de meldingsdoelen bij in de opties onder **Configureren** van de boot en voer daarna de actie **Testmelding** uit."
+    },
+    "notify_targets_none": {
+      "title": "{boat} heeft geen meldingsdoelen",
+      "description": "De ankerwacht voor {boat} is actief, maar er zijn geen meldingsdoelen geconfigureerd, dus alarmen verschijnen alleen in Home Assistant. Voeg notify-diensten toe in de opties onder **Configureren** van de boot en voer daarna de actie **Testmelding** uit."
+    }
+  },
+  "exceptions": {
+    "no_fix": {
+      "message": "Er is geen recente GPS-fix beschikbaar."
+    },
+    "invalid_mode": {
+      "message": "Deze actie is niet beschikbaar terwijl de ankerwacht {mode} is."
+    },
+    "invalid_depth": {
+      "message": "De diepte moet een niet-negatief getal zijn."
+    },
+    "mixed_coordinates": {
+      "message": "Geef óf breedte-/lengtegraad óf peiling/afstand op, niet beide."
+    },
+    "incomplete_coordinates": {
+      "message": "De coördinaten zijn onvolledig."
+    },
+    "invalid_coordinates": {
+      "message": "De coördinaten liggen buiten het bereik."
+    },
+    "invalid_distance": {
+      "message": "De afstand mag niet negatief zijn."
+    },
+    "invalid_radius": {
+      "message": "De radius moet een positief getal zijn."
+    },
+    "nothing_to_set": {
+      "message": "Niets in te stellen: geef een positie, een radius of reset_radius op."
+    },
+    "no_wind_direction": {
+      "message": "Er is geen actuele ware windrichting beschikbaar."
+    },
+    "persistence_failed": {
+      "message": "De status van de ankerwacht kon niet worden opgeslagen. Alarmen blijven werken, maar de wijziging kan bij een herstart verloren gaan."
+    },
+    "no_notify_targets": {
+      "message": "Er zijn geen meldingsdoelen geconfigureerd."
+    },
+    "notify_failed": {
+      "message": "Melding mislukt voor: {targets}."
+    },
+    "margin_order": {
+      "message": "De kritieke marge ({critical} m) moet groter zijn dan de waarschuwingsmarge ({warning} m)."
+    },
+    "inner_radius_too_large": {
+      "message": "De binnenradius mag niet groter zijn dan de alarmradius ({radius} m)."
+    },
+    "no_target": {
+      "message": "Selecteer één ankeralarmboot (apparaat of entiteit)."
+    },
+    "ambiguous_target": {
+      "message": "Het doel komt overeen met meer dan één boot; selecteer er precies één."
+    },
+    "confirm_required": {
+      "message": "Stel confirm: true in om het anker te lichten."
+    },
+    "notify_title": {
+      "message": "Ankeralarm – {boat}"
+    },
+    "notify_warning": {
+      "message": "⚠️ Waarschuwing: {reasons}. Afstand {distance} m, radius {radius} m."
+    },
+    "notify_critical": {
+      "message": "🚨 KRITIEK: {reasons}. Afstand {distance} m, radius {radius} m, GPS-nauwkeurigheid {accuracy} m."
+    },
+    "notify_critical_repeat": {
+      "message": "🚨 Nog steeds kritiek: {reasons}. Afstand {distance} m, radius {radius} m."
+    },
+    "notify_all_clear": {
+      "message": "✅ Alles veilig. Afstand {distance} m, radius {radius} m."
+    },
+    "notify_gps_stale": {
+      "message": "📡 GPS verouderd: al {age} s geen fix."
+    },
+    "notify_gps_recovered": {
+      "message": "📡 GPS-fixes komen weer binnen."
+    },
+    "notify_wind_shift": {
+      "message": "🌬️ De wind is {delta}° gedraaid ten opzichte van de referentie."
+    },
+    "notify_fallback": {
+      "message": "De windgevormde zone is teruggevallen op een cirkel ({reason})."
+    },
+    "notify_fallback_recovered": {
+      "message": "De windgevormde zone is weer actief."
+    },
+    "notify_anchor_set": {
+      "message": "⚓ Ankerwacht actief — radius {radius} m, ankerlijn {rode} m, scope {scope}:1, zone {shape}."
+    },
+    "notify_targets_missing_note": {
+      "message": "⚠️ Deze meldingsdoelen bestaan niet en ontvangen geen alarmen: {targets}."
+    },
+    "notify_offset_unapplied": {
+      "message": "De boegafstand is niet toegepast (geen bruikbare koers); de GPS-positie is als boeg gebruikt."
+    },
+    "notify_marina_on": {
+      "message": "Jachthavenmodus aan — radius {radius} m."
+    },
+    "notify_marina_off": {
+      "message": "Jachthavenmodus uit; ankerwacht beëindigd."
+    },
+    "notify_lifted": {
+      "message": "Anker gelicht; ankerwacht beëindigd."
+    },
+    "notify_restart": {
+      "message": "Home Assistant is herstart tijdens een actieve sessie ({mode}). GPS: {gps}. Niveau: {level}."
+    },
+    "notify_heartbeat": {
+      "message": "Ankerwacht actief: niveau {level}, afstand {distance} m van {radius} m, GPS-leeftijd {age} s, positie {lat}, {lon}."
+    },
+    "notify_test": {
+      "message": "Testmelding van Smart Anchor Alarm."
+    },
+    "mode_idle": {
+      "message": "inactief"
+    },
+    "mode_dropped": {
+      "message": "anker gevallen, niet actief"
+    },
+    "mode_anchored": {
+      "message": "voor anker"
+    },
+    "mode_marina": {
+      "message": "jachthaven"
+    },
+    "shape_circle": {
+      "message": "cirkel"
+    },
+    "shape_wind_shaped": {
+      "message": "windgevormde sector"
+    },
+    "reason_position_critical": {
+      "message": "buiten de veilige zone"
+    },
+    "reason_combined": {
+      "message": "anker krabt en wind staat scheef"
+    },
+    "reason_gps_lost": {
+      "message": "GPS kwijt"
+    },
+    "reason_position_pending": {
+      "message": "buiten, wordt bevestigd"
+    },
+    "reason_position_warning": {
+      "message": "dicht bij de rand"
+    },
+    "reason_drag": {
+      "message": "snelheid over de grond hoog"
+    },
+    "reason_awa_out_of_window": {
+      "message": "windhoek buiten venster"
+    },
+    "reason_wind_shift": {
+      "message": "windshift"
+    },
+    "reason_gps_unavailable": {
+      "message": "GPS niet beschikbaar"
+    },
+    "reason_gps_stale": {
+      "message": "GPS verouderd"
+    },
+    "level_off": {
+      "message": "uit"
+    },
+    "level_ok": {
+      "message": "OK"
+    },
+    "level_warning": {
+      "message": "waarschuwing"
+    },
+    "level_critical": {
+      "message": "kritiek"
+    },
+    "gps_ok": {
+      "message": "OK"
+    },
+    "gps_waiting": {
+      "message": "wacht op eerste fix"
+    },
+    "gps_stale": {
+      "message": "verouderd"
+    },
+    "gps_unavailable": {
+      "message": "niet beschikbaar"
+    },
+    "fallback_no_wind_sensor": {
+      "message": "geen windrichtingsensor"
+    },
+    "fallback_fixed_bearing_unknown": {
+      "message": "vaste peiling onbekend"
+    },
+    "fallback_direction_unavailable": {
+      "message": "windrichting niet beschikbaar"
+    },
+    "fallback_direction_stale": {
+      "message": "windrichting verouderd"
+    },
+    "fallback_speed_unavailable": {
+      "message": "windsnelheid niet beschikbaar"
+    },
+    "fallback_speed_stale": {
+      "message": "windsnelheid verouderd"
+    },
+    "fallback_low_wind": {
+      "message": "wind onder minimum"
+    }
+  },
+  "services": {
+    "drop_anchor": {
+      "name": "Anker laten vallen",
+      "description": "Legt het punt waar het anker valt vast op de huidige boegpositie.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        },
+        "depth_m": {
+          "name": "Diepte",
+          "description": "Waterdiepte in meters op het ankerpunt (overschrijft de dieptesensor)."
+        }
+      }
+    },
+    "anchor_set": {
+      "name": "Anker vast",
+      "description": "Activeert de ankerwacht nadat het anker achteruit is ingegraven.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        }
+      }
+    },
+    "marina_mode": {
+      "name": "Jachthavenmodus",
+      "description": "Bewaakt de huidige positie met de jachthavenradius.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        }
+      }
+    },
+    "lift": {
+      "name": "Anker lichten",
+      "description": "Beëindigt de huidige ankerwacht.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        },
+        "confirm": {
+          "name": "Bevestigen",
+          "description": "Moet true zijn."
+        }
+      }
+    },
+    "set_anchor": {
+      "name": "Anker handmatig instellen",
+      "description": "Stelt de ankerpositie in (absoluut, of als peiling en afstand vanaf de boot) en/of de alarmradius.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        },
+        "latitude": {
+          "name": "Breedtegraad",
+          "description": "Breedtegraad van het anker."
+        },
+        "longitude": {
+          "name": "Lengtegraad",
+          "description": "Lengtegraad van het anker."
+        },
+        "bearing": {
+          "name": "Peiling",
+          "description": "Ware peiling van de boot naar het anker."
+        },
+        "distance_m": {
+          "name": "Afstand",
+          "description": "Afstand in meters van de boot tot het anker."
+        },
+        "radius_m": {
+          "name": "Radius",
+          "description": "Overschreven alarmradius in meters."
+        },
+        "reset_radius": {
+          "name": "Radius resetten",
+          "description": "Wist de overschreven radius."
+        }
+      }
+    },
+    "rebaseline_wind": {
+      "name": "Windreferentie resetten",
+      "description": "Gebruikt de huidige ware windrichting als referentie voor windshifts.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        }
+      }
+    },
+    "test_notification": {
+      "name": "Testmelding",
+      "description": "Stuurt een testbericht naar de geconfigureerde doelen.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        }
+      }
+    }
+  }
+}

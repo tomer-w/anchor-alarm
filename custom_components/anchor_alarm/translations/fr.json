@@ -1,0 +1,995 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ajouter un bateau",
+        "description": "Choisissez le traceur GPS (device tracker) qui indique la position de votre bateau. Tout `device_tracker` fournissant une latitude et une longitude convient (application mobile, routeur, passerelle NMEA ou le simulateur optionnel). L'alarme considère chaque mise à jour d'état réussie comme un nouveau point GPS.",
+        "data": {
+          "name": "Nom du bateau",
+          "tracker": "Traceur GPS"
+        }
+      },
+      "tracker_in_use": {
+        "title": "Traceur déjà utilisé",
+        "description": "{tracker} est déjà utilisé par un autre bateau. Deux bateaux nécessitent normalement deux traceurs différents. Validez pour continuer quand même."
+      },
+      "tracker_slow": {
+        "title": "Le traceur se met à jour trop lentement",
+        "description": "{tracker} a envoyé sa dernière position il y a {age} s. La veille avertit lorsque le GPS date de plus de {stale} s et déclenche une alarme critique après {lost} s ; il lui faut donc une position au moins toutes les 10 à 20 s. Utilisez un GPS marin (NMEA 0183/2000, Signal K ou ESPHome) ou une application mobile réglée sur une localisation haute précision et fréquente. Vous pourrez augmenter ces deux limites plus tard dans **Configurer**. Validez pour continuer quand même."
+      },
+      "inputs": {
+        "title": "Instruments et notifications facultatifs",
+        "description": "Toutes les entrées sont facultatives. Laissez un capteur vide si le bateau n'en dispose pas.",
+        "data": {
+          "depth_entity": "Profondeur",
+          "wind_speed_entity": "Vitesse du vent",
+          "awa_entity": "Angle du vent apparent",
+          "wind_direction_entity": "Direction du vent réel",
+          "sog_entity": "Vitesse sur le fond",
+          "heading_entity": "Cap magnétique",
+          "variation_entity": "Capteur de variation magnétique",
+          "roller_height": "Hauteur du davier au-dessus de l'eau",
+          "bow_offset": "Distance GPS – étrave",
+          "manual_declination": "Variation magnétique (°, est +, ouest −)",
+          "notify_targets": "Destinataires des notifications"
+        },
+        "data_description": {
+          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Convertie en cap vrai avec la variation. La veille ne l'utilise pour placer les positions de mouillage et d'accroche à l'étrave que si la distance GPS – étrave est supérieure à 0. La carte l'utilise aussi pour dessiner le bateau.",
+          "variation_entity": "Capteur indiquant la variation magnétique locale en degrés, positive vers l'est. S'il n'a pas de valeur récente, la variation manuelle est utilisée.",
+          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable (cap magnétique et variation connue), la position GPS est considérée comme l'étrave.",
+          "manual_declination": "Sert à convertir le cap magnétique en cap vrai si aucun capteur de variation n'est sélectionné ou s'il n'a pas de valeur récente. Vous la trouverez sur votre carte marine ou avec un calculateur de déclinaison magnétique en ligne. Si vous ne la connaissez pas, saisissez 0 : quelques degrés d'écart déplacent la position de l'étrave de moins d'un mètre. Laissé vide sans capteur de variation, le cap ne peut pas être utilisé et la position GPS est considérée comme l'étrave."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer le bateau",
+        "data": {
+          "name": "Nom du bateau",
+          "tracker": "Traceur GPS"
+        }
+      }
+    },
+    "error": {
+      "not_gps": "Ce traceur ne fournit pas de latitude et de longitude.",
+      "lift_first": "Relevez l'ancre (terminez la veille) avant de changer de traceur."
+    },
+    "abort": {
+      "reconfigure_successful": "Le bateau a été reconfiguré."
+    },
+    "create_entry": {
+      "dashboard": "Pour ajouter le tableau de bord, allez dans Paramètres → Tableaux de bord → Ajouter un tableau de bord → Tableaux de bord de la communauté → Veille au mouillage, puis sélectionnez Créer. Rechargez la page de Home Assistant si l'option n'apparaît pas encore."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instruments et notifications",
+        "description": "Toutes les entrées sont facultatives. Laissez un capteur vide si le bateau n'en dispose pas.",
+        "data": {
+          "depth_entity": "Profondeur",
+          "wind_speed_entity": "Vitesse du vent",
+          "awa_entity": "Angle du vent apparent",
+          "wind_direction_entity": "Direction du vent réel",
+          "sog_entity": "Vitesse sur le fond",
+          "heading_entity": "Cap magnétique",
+          "variation_entity": "Capteur de variation magnétique",
+          "roller_height": "Hauteur du davier au-dessus de l'eau",
+          "bow_offset": "Distance GPS – étrave",
+          "manual_declination": "Variation magnétique (°, est +, ouest −)",
+          "notify_targets": "Destinataires des notifications"
+        },
+        "data_description": {
+          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Convertie en cap vrai avec la variation. La veille ne l'utilise pour placer les positions de mouillage et d'accroche à l'étrave que si la distance GPS – étrave est supérieure à 0. La carte l'utilise aussi pour dessiner le bateau.",
+          "variation_entity": "Capteur indiquant la variation magnétique locale en degrés, positive vers l'est. S'il n'a pas de valeur récente, la variation manuelle est utilisée.",
+          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable (cap magnétique et variation connue), la position GPS est considérée comme l'étrave.",
+          "manual_declination": "Sert à convertir le cap magnétique en cap vrai si aucun capteur de variation n'est sélectionné ou s'il n'a pas de valeur récente. Vous la trouverez sur votre carte marine ou avec un calculateur de déclinaison magnétique en ligne. Si vous ne la connaissez pas, saisissez 0 : quelques degrés d'écart déplacent la position de l'étrave de moins d'un mètre. Laissé vide sans capteur de variation, le cap ne peut pas être utilisé et la position GPS est considérée comme l'étrave."
+        }
+      },
+      "thresholds": {
+        "title": "Seuils d'alarme",
+        "data": {
+          "warning_margin": "Marge d'avertissement (limite d'avertissement = mouillage + marge)",
+          "critical_margin": "Marge critique (rayon d'alarme = mouillage + marge)",
+          "target_scope": "Touée cible pour la longueur de mouillage conseillée",
+          "marina_radius": "Rayon au port",
+          "sog_threshold": "Seuil de vitesse de chasse",
+          "awa_limit": "Plage d'angle du vent apparent (±)",
+          "wind_shift_limit": "Seuil de bascule du vent",
+          "min_wind": "Vitesse de vent minimale pour les contrôles de vent",
+          "sustain": "Durée de persistance des alertes précoces",
+          "accuracy_limit": "Précision GPS faible au-delà de",
+          "stale_warn": "Avertissement GPS obsolète après",
+          "stale_crit": "GPS obsolète critique après",
+          "critical_repeat": "Intervalle de répétition critique (0 = une fois)",
+          "heartbeat_time": "Heure du message quotidien (envoie votre position)"
+        }
+      },
+      "zone": {
+        "title": "Zone de sécurité",
+        "data": {
+          "zone_shape": "Forme de la zone",
+          "sector_direction_mode": "Orientation du secteur",
+          "sector_half_angle": "Demi-angle du secteur",
+          "wind_smoothing": "Fenêtre de lissage du vent",
+          "inner_safe_radius": "Rayon de sécurité intérieur (0 = automatique)"
+        }
+      }
+    },
+    "error": {
+      "stale_order": "La durée critique doit être plus longue que la durée d'avertissement.",
+      "margin_order": "La marge critique doit être supérieure à la marge d'avertissement."
+    }
+  },
+  "selector": {
+    "zone_shape": {
+      "options": {
+        "circle": "Cercle",
+        "wind_shaped": "Secteur orienté au vent"
+      }
+    },
+    "sector_direction_mode": {
+      "options": {
+        "follow_wind": "Suivre le vent",
+        "fixed_bearing": "Relèvement fixe"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "anchor_watch_state": {
+        "name": "Veille au mouillage",
+        "state": {
+          "idle": "Inactive",
+          "dropped": "Ancre mouillée",
+          "anchored": "Au mouillage",
+          "marina": "Au port"
+        },
+        "state_attributes": {
+          "lift_armed": {
+            "name": "Relevage armé"
+          },
+          "session_id": {
+            "name": "ID de session"
+          },
+          "drop_time": {
+            "name": "Heure de mouillage"
+          },
+          "set_time": {
+            "name": "Heure d'accrochage"
+          },
+          "depth_source": {
+            "name": "Source de la profondeur au mouillage",
+            "state": {
+              "explicit": "Saisie",
+              "live": "Capteur en direct",
+              "last_known": "Dernière connue"
+            }
+          },
+          "drop_method": {
+            "name": "Position de mouillage",
+            "state": {
+              "bow": "Étrave (GPS + décalage)",
+              "gps": "Position GPS",
+              "manual": "Manuelle"
+            }
+          },
+          "set_method": {
+            "name": "Position d'accrochage",
+            "state": {
+              "bow": "Étrave (GPS + décalage)",
+              "gps": "Position GPS"
+            }
+          },
+          "center_overridden": {
+            "name": "Ancre déplacée manuellement"
+          },
+          "tracker": {
+            "name": "Traceur GPS"
+          }
+        }
+      },
+      "alarm_level": {
+        "name": "Niveau d'alarme",
+        "state": {
+          "off": "Désactivé",
+          "ok": "OK",
+          "warning": "Avertissement",
+          "critical": "Critique"
+        },
+        "state_attributes": {
+          "active_reasons": {
+            "name": "Causes actives"
+          },
+          "gps_status": {
+            "name": "État du GPS",
+            "state": {
+              "ok": "OK",
+              "waiting": "En attente du premier point",
+              "stale": "Obsolète",
+              "unavailable": "Indisponible"
+            }
+          },
+          "low_accuracy": {
+            "name": "Précision GPS faible"
+          },
+          "last_known": {
+            "name": "Dernière position connue"
+          },
+          "position_pending": {
+            "name": "Sortie en cours de confirmation"
+          },
+          "unavailable_inputs": {
+            "name": "Entrées indisponibles"
+          },
+          "wind_gate_open": {
+            "name": "Vent au-dessus du minimum"
+          }
+        }
+      },
+      "distance_to_anchor": {
+        "name": "Distance à l'ancre",
+        "state_attributes": {
+          "distance_to_boundary": {
+            "name": "Distance à la limite"
+          },
+          "true_heading": {
+            "name": "Cap vrai"
+          },
+          "variation_source": {
+            "name": "Source de la variation",
+            "state": {
+              "sensor": "Capteur",
+              "manual": "Variation manuelle",
+              "unknown": "Inconnue"
+            }
+          },
+          "offset_unapplied": {
+            "name": "Décalage d'étrave non appliqué"
+          },
+          "offset_reason": {
+            "name": "Décalage d'étrave non appliqué car",
+            "state": {
+              "no_heading_sensor": "Aucun capteur de cap",
+              "heading_unavailable": "Cap indisponible",
+              "variation_unknown": "Variation inconnue"
+            }
+          },
+          "accuracy": {
+            "name": "Précision GPS"
+          },
+          "low_accuracy": {
+            "name": "Précision GPS faible"
+          },
+          "last_known": {
+            "name": "Dernière position connue"
+          }
+        }
+      },
+      "bearing_to_anchor": {
+        "name": "Relèvement de l'ancre"
+      },
+      "alarm_radius": {
+        "name": "Rayon d'alarme"
+      },
+      "rode_length": {
+        "name": "Longueur de mouillage"
+      },
+      "scope": {
+        "name": "Touée"
+      },
+      "depth_at_drop": {
+        "name": "Profondeur au mouillage"
+      },
+      "suggested_rode": {
+        "name": "Longueur de mouillage conseillée",
+        "state_attributes": {
+          "depth_used": {
+            "name": "Profondeur utilisée"
+          },
+          "depth_source": {
+            "name": "Source de la profondeur",
+            "state": {
+              "live": "Capteur en direct",
+              "at_drop": "Au mouillage",
+              "last_known": "Dernière connue"
+            }
+          },
+          "target_scope": {
+            "name": "Touée cible"
+          }
+        }
+      },
+      "sog": {
+        "name": "Vitesse sur le fond",
+        "state_attributes": {
+          "source": {
+            "name": "Source",
+            "state": {
+              "sensor": "Capteur",
+              "derived": "Calculée à partir du GPS"
+            }
+          }
+        }
+      },
+      "wind_shift_delta": {
+        "name": "Bascule du vent",
+        "state_attributes": {
+          "reference": {
+            "name": "Direction de référence"
+          }
+        }
+      },
+      "gps_age": {
+        "name": "Âge du GPS",
+        "state_attributes": {
+          "gps_status": {
+            "name": "État du GPS",
+            "state": {
+              "ok": "OK",
+              "waiting": "En attente du premier point",
+              "stale": "Obsolète",
+              "unavailable": "Indisponible"
+            }
+          }
+        }
+      },
+      "anchor_location": {
+        "name": "Position de l'ancre",
+        "state": {
+          "set": "Définie"
+        },
+        "state_attributes": {
+          "requested_shape": {
+            "name": "Forme de zone demandée",
+            "state": {
+              "circle": "Cercle",
+              "wind_shaped": "Secteur orienté au vent"
+            }
+          },
+          "effective_shape": {
+            "name": "Forme de zone utilisée",
+            "state": {
+              "circle": "Cercle",
+              "wind_shaped": "Secteur orienté au vent"
+            }
+          },
+          "requested_direction_mode": {
+            "name": "Orientation du secteur demandée",
+            "state": {
+              "follow_wind": "Suivre le vent",
+              "fixed_bearing": "Relèvement fixe"
+            }
+          },
+          "effective_direction_mode": {
+            "name": "Orientation du secteur utilisée",
+            "state": {
+              "follow_wind": "Suivre le vent",
+              "fixed_bearing": "Relèvement fixe"
+            }
+          },
+          "fallback_reason": {
+            "name": "Raison du repli sur le cercle",
+            "state": {
+              "no_wind_sensor": "Aucun capteur de direction du vent",
+              "fixed_bearing_unknown": "Relèvement fixe inconnu",
+              "direction_unavailable": "Direction du vent indisponible",
+              "direction_stale": "Direction du vent obsolète",
+              "speed_unavailable": "Vitesse du vent indisponible",
+              "speed_stale": "Vitesse du vent obsolète",
+              "low_wind": "Vent sous le minimum"
+            }
+          },
+          "revision": {
+            "name": "Révision"
+          },
+          "session_id": {
+            "name": "ID de session"
+          },
+          "level": {
+            "name": "Niveau d'alarme",
+            "state": {
+              "off": "Désactivé",
+              "ok": "OK",
+              "warning": "Avertissement",
+              "critical": "Critique"
+            }
+          },
+          "entry_id": {
+            "name": "ID de l'entrée de configuration"
+          },
+          "fixed_bearing": {
+            "name": "Relèvement fixe du secteur"
+          },
+          "inner_radius_auto": {
+            "name": "Rayon intérieur automatique"
+          },
+          "wind_direction": {
+            "name": "Direction du vent"
+          },
+          "wind_speed": {
+            "name": "Vitesse du vent"
+          },
+          "radius": {
+            "name": "Rayon d'alarme"
+          },
+          "zone": {
+            "name": "Zone"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "position_warning": {
+        "name": "Avertissement de position",
+        "state_attributes": {
+          "pending_confirmation": {
+            "name": "Sortie en cours de confirmation"
+          }
+        }
+      },
+      "position_alarm": {
+        "name": "Alarme de position"
+      },
+      "drag": {
+        "name": "Ancre qui chasse",
+        "state_attributes": {
+          "source": {
+            "name": "Source de la vitesse",
+            "state": {
+              "sensor": "Capteur",
+              "derived": "Calculée à partir du GPS"
+            }
+          }
+        }
+      },
+      "awa_out_of_window": {
+        "name": "Angle du vent hors plage",
+        "state_attributes": {
+          "enabled": {
+            "name": "Capteur de vent configuré"
+          },
+          "wind_gate_open": {
+            "name": "Vent au-dessus du minimum"
+          }
+        }
+      },
+      "wind_shift": {
+        "name": "Bascule du vent",
+        "state_attributes": {
+          "enabled": {
+            "name": "Capteur de vent configuré"
+          },
+          "wind_gate_open": {
+            "name": "Vent au-dessus du minimum"
+          }
+        }
+      },
+      "gps_stale": {
+        "name": "GPS obsolète",
+        "state_attributes": {
+          "gps_status": {
+            "name": "État du GPS",
+            "state": {
+              "ok": "OK",
+              "waiting": "En attente du premier point",
+              "stale": "Obsolète",
+              "unavailable": "Indisponible"
+            }
+          }
+        }
+      },
+      "watch_fault": {
+        "name": "Défaut de la veille",
+        "state_attributes": {
+          "store_fault": {
+            "name": "Défaut de stockage"
+          },
+          "samples_fault": {
+            "name": "Défaut de stockage de la trace"
+          },
+          "unavailable_inputs": {
+            "name": "Entrées indisponibles"
+          },
+          "unitless_inputs": {
+            "name": "Entrées sans unité"
+          }
+        }
+      },
+      "notification_fault": {
+        "name": "Défaut de notification",
+        "state_attributes": {
+          "configured_targets": {
+            "name": "Destinataires configurés"
+          },
+          "failed_targets": {
+            "name": "Destinataires en échec"
+          },
+          "missing_targets": {
+            "name": "Destinataires manquants"
+          },
+          "no_targets": {
+            "name": "Aucun destinataire alors que la veille est armée"
+          }
+        }
+      }
+    },
+    "button": {
+      "drop_anchor": {
+        "name": "Mouiller l'ancre"
+      },
+      "anchor_set": {
+        "name": "Ancre crochée"
+      },
+      "lift_anchor": {
+        "name": "Relever l'ancre (appuyer deux fois)",
+        "state_attributes": {
+          "confirm_pending": {
+            "name": "Appuyez à nouveau pour relever"
+          }
+        }
+      },
+      "marina_mode": {
+        "name": "Mode port"
+      },
+      "rebaseline_wind": {
+        "name": "Nouvelle référence de vent"
+      },
+      "reset_sector_bearing": {
+        "name": "Réinitialiser le relèvement du secteur"
+      }
+    },
+    "select": {
+      "zone_shape": {
+        "name": "Forme de la zone",
+        "state": {
+          "circle": "Cercle",
+          "wind_shaped": "Secteur orienté au vent"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "Utilisée",
+            "state": {
+              "circle": "Cercle",
+              "wind_shaped": "Secteur orienté au vent"
+            }
+          },
+          "fallback_reason": {
+            "name": "Raison du repli sur le cercle",
+            "state": {
+              "no_wind_sensor": "Aucun capteur de direction du vent",
+              "fixed_bearing_unknown": "Relèvement fixe inconnu",
+              "direction_unavailable": "Direction du vent indisponible",
+              "direction_stale": "Direction du vent obsolète",
+              "speed_unavailable": "Vitesse du vent indisponible",
+              "speed_stale": "Vitesse du vent obsolète",
+              "low_wind": "Vent sous le minimum"
+            }
+          }
+        }
+      },
+      "sector_direction_mode": {
+        "name": "Orientation du secteur",
+        "state": {
+          "follow_wind": "Suivre le vent",
+          "fixed_bearing": "Relèvement fixe"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "Utilisée",
+            "state": {
+              "follow_wind": "Suivre le vent",
+              "fixed_bearing": "Relèvement fixe"
+            }
+          },
+          "fallback_reason": {
+            "name": "Raison du repli sur le cercle",
+            "state": {
+              "no_wind_sensor": "Aucun capteur de direction du vent",
+              "fixed_bearing_unknown": "Relèvement fixe inconnu",
+              "direction_unavailable": "Direction du vent indisponible",
+              "direction_stale": "Direction du vent obsolète",
+              "speed_unavailable": "Vitesse du vent indisponible",
+              "speed_stale": "Vitesse du vent obsolète",
+              "low_wind": "Vent sous le minimum"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "alarm_radius_override": {
+        "name": "Rayon d'alarme forcé",
+        "state_attributes": {
+          "calculated_radius": {
+            "name": "Rayon calculé"
+          }
+        }
+      },
+      "warning_margin": {
+        "name": "Marge d'avertissement"
+      },
+      "critical_margin": {
+        "name": "Marge critique"
+      },
+      "target_scope": {
+        "name": "Touée cible"
+      },
+      "sector_half_angle": {
+        "name": "Demi-angle du secteur"
+      },
+      "inner_safe_radius": {
+        "name": "Rayon de sécurité intérieur",
+        "state_attributes": {
+          "automatic_radius": {
+            "name": "Rayon automatique"
+          },
+          "applied_radius": {
+            "name": "Rayon utilisé"
+          }
+        }
+      },
+      "fixed_sector_bearing": {
+        "name": "Relèvement fixe du secteur",
+        "state_attributes": {
+          "explicit": {
+            "name": "Défini explicitement"
+          },
+          "set_bearing": {
+            "name": "Relèvement mouillage → accrochage"
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "corrupt_store": {
+      "title": "Impossible de charger l'état de la veille au mouillage de {boat}",
+      "description": "La veille au mouillage enregistrée n'a pas pu être lue ({error}). La veille est affichée comme inactive avec un défaut. Vérifiez la position du bateau et démarrez une nouvelle veille ; restaurez le fichier depuis une sauvegarde si vous avez besoin de l'ancienne session."
+    },
+    "notify_targets_missing": {
+      "title": "Les alarmes de {boat} ne peuvent pas atteindre tous les téléphones",
+      "description": "La veille de {boat} est armée, mais ces destinataires de notification n'existent pas : {targets}. Un téléphone a peut-être été renommé ou supprimé. Mettez à jour les destinataires des notifications dans les options **Configurer** du bateau, puis exécutez l'action **Notification de test**."
+    },
+    "notify_targets_none": {
+      "title": "{boat} n'a aucun destinataire de notification",
+      "description": "La veille de {boat} est armée, mais aucun destinataire de notification n'est configuré : les alarmes ne s'affichent donc que dans Home Assistant. Ajoutez des services notify dans les options **Configurer** du bateau, puis exécutez l'action **Notification de test**."
+    }
+  },
+  "exceptions": {
+    "no_fix": {
+      "message": "Aucun point GPS récent n'est disponible."
+    },
+    "invalid_mode": {
+      "message": "Cette action n'est pas disponible lorsque la veille est dans l'état « {mode} »."
+    },
+    "invalid_depth": {
+      "message": "La profondeur doit être un nombre positif ou nul."
+    },
+    "mixed_coordinates": {
+      "message": "Indiquez soit latitude/longitude, soit relèvement/distance, mais pas les deux."
+    },
+    "incomplete_coordinates": {
+      "message": "Les coordonnées sont incomplètes."
+    },
+    "invalid_coordinates": {
+      "message": "Les coordonnées sont hors limites."
+    },
+    "invalid_distance": {
+      "message": "La distance ne doit pas être négative."
+    },
+    "invalid_radius": {
+      "message": "Le rayon doit être un nombre positif."
+    },
+    "nothing_to_set": {
+      "message": "Rien à définir : indiquez une position, un rayon ou reset_radius."
+    },
+    "no_wind_direction": {
+      "message": "Aucune direction actuelle du vent réel n'est disponible."
+    },
+    "persistence_failed": {
+      "message": "L'état de la veille n'a pas pu être enregistré. Les alarmes continuent de fonctionner, mais la modification risque d'être perdue au redémarrage."
+    },
+    "no_notify_targets": {
+      "message": "Aucun destinataire de notification n'est configuré."
+    },
+    "notify_failed": {
+      "message": "Échec de la notification pour : {targets}."
+    },
+    "margin_order": {
+      "message": "La marge critique ({critical} m) doit être supérieure à la marge d'avertissement ({warning} m)."
+    },
+    "inner_radius_too_large": {
+      "message": "Le rayon intérieur ne doit pas dépasser le rayon d'alarme ({radius} m)."
+    },
+    "no_target": {
+      "message": "Sélectionnez un bateau d'alarme de mouillage (appareil ou entité)."
+    },
+    "ambiguous_target": {
+      "message": "La cible correspond à plusieurs bateaux ; sélectionnez-en un seul."
+    },
+    "confirm_required": {
+      "message": "Définissez confirm: true pour relever l'ancre."
+    },
+    "notify_title": {
+      "message": "Alarme de mouillage – {boat}"
+    },
+    "notify_warning": {
+      "message": "⚠️ Avertissement : {reasons}. Distance {distance} m, rayon {radius} m."
+    },
+    "notify_critical": {
+      "message": "🚨 CRITIQUE : {reasons}. Distance {distance} m, rayon {radius} m, précision GPS {accuracy} m."
+    },
+    "notify_critical_repeat": {
+      "message": "🚨 Toujours critique : {reasons}. Distance {distance} m, rayon {radius} m."
+    },
+    "notify_all_clear": {
+      "message": "✅ Fin d'alerte. Distance {distance} m, rayon {radius} m."
+    },
+    "notify_gps_stale": {
+      "message": "📡 GPS obsolète : aucun point depuis {age} s."
+    },
+    "notify_gps_recovered": {
+      "message": "📡 Réception des points GPS rétablie."
+    },
+    "notify_wind_shift": {
+      "message": "🌬️ Le vent a basculé de {delta}° par rapport à la référence."
+    },
+    "notify_fallback": {
+      "message": "La zone orientée au vent est repassée en cercle ({reason})."
+    },
+    "notify_fallback_recovered": {
+      "message": "La zone orientée au vent est de nouveau active."
+    },
+    "notify_anchor_set": {
+      "message": "⚓ Veille au mouillage active — rayon {radius} m, mouillage {rode} m, touée {scope}:1, zone {shape}."
+    },
+    "notify_targets_missing_note": {
+      "message": "⚠️ Ces destinataires de notification n'existent pas et ne recevront pas les alarmes : {targets}."
+    },
+    "notify_offset_unapplied": {
+      "message": "Le décalage d'étrave n'a pas été appliqué (aucun cap exploitable) ; la position GPS a été utilisée comme étrave."
+    },
+    "notify_marina_on": {
+      "message": "Mode port activé — rayon {radius} m."
+    },
+    "notify_marina_off": {
+      "message": "Mode port désactivé ; veille terminée."
+    },
+    "notify_lifted": {
+      "message": "Ancre relevée ; veille terminée."
+    },
+    "notify_restart": {
+      "message": "Home Assistant a redémarré pendant une session active ({mode}). GPS : {gps}. Niveau : {level}."
+    },
+    "notify_heartbeat": {
+      "message": "Veille au mouillage en cours : niveau {level}, distance {distance} m sur {radius} m, âge GPS {age} s, position {lat}, {lon}."
+    },
+    "notify_test": {
+      "message": "Notification de test de Smart Anchor Alarm."
+    },
+    "mode_idle": {
+      "message": "inactive"
+    },
+    "mode_dropped": {
+      "message": "ancre mouillée, non armée"
+    },
+    "mode_anchored": {
+      "message": "au mouillage"
+    },
+    "mode_marina": {
+      "message": "au port"
+    },
+    "shape_circle": {
+      "message": "cercle"
+    },
+    "shape_wind_shaped": {
+      "message": "secteur orienté au vent"
+    },
+    "reason_position_critical": {
+      "message": "hors de la zone de sécurité"
+    },
+    "reason_combined": {
+      "message": "l'ancre chasse et le vent n'est pas dans l'axe"
+    },
+    "reason_gps_lost": {
+      "message": "GPS perdu"
+    },
+    "reason_position_pending": {
+      "message": "hors zone, confirmation en cours"
+    },
+    "reason_position_warning": {
+      "message": "près de la limite"
+    },
+    "reason_drag": {
+      "message": "vitesse sur le fond élevée"
+    },
+    "reason_awa_out_of_window": {
+      "message": "angle du vent hors plage"
+    },
+    "reason_wind_shift": {
+      "message": "bascule du vent"
+    },
+    "reason_gps_unavailable": {
+      "message": "GPS indisponible"
+    },
+    "reason_gps_stale": {
+      "message": "GPS obsolète"
+    },
+    "level_off": {
+      "message": "désactivé"
+    },
+    "level_ok": {
+      "message": "OK"
+    },
+    "level_warning": {
+      "message": "avertissement"
+    },
+    "level_critical": {
+      "message": "critique"
+    },
+    "gps_ok": {
+      "message": "OK"
+    },
+    "gps_waiting": {
+      "message": "en attente du premier point"
+    },
+    "gps_stale": {
+      "message": "obsolète"
+    },
+    "gps_unavailable": {
+      "message": "indisponible"
+    },
+    "fallback_no_wind_sensor": {
+      "message": "aucun capteur de direction du vent"
+    },
+    "fallback_fixed_bearing_unknown": {
+      "message": "relèvement fixe inconnu"
+    },
+    "fallback_direction_unavailable": {
+      "message": "direction du vent indisponible"
+    },
+    "fallback_direction_stale": {
+      "message": "direction du vent obsolète"
+    },
+    "fallback_speed_unavailable": {
+      "message": "vitesse du vent indisponible"
+    },
+    "fallback_speed_stale": {
+      "message": "vitesse du vent obsolète"
+    },
+    "fallback_low_wind": {
+      "message": "vent sous le minimum"
+    }
+  },
+  "services": {
+    "drop_anchor": {
+      "name": "Mouiller l'ancre",
+      "description": "Enregistre le point de mouillage à la position actuelle de l'étrave.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        },
+        "depth_m": {
+          "name": "Profondeur",
+          "description": "Profondeur en mètres au point de mouillage (remplace le capteur de profondeur)."
+        }
+      }
+    },
+    "anchor_set": {
+      "name": "Ancre crochée",
+      "description": "Arme la veille au mouillage après avoir battu en arrière.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        }
+      }
+    },
+    "marina_mode": {
+      "name": "Mode port",
+      "description": "Surveille la position actuelle avec le rayon au port.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        }
+      }
+    },
+    "lift": {
+      "name": "Relever l'ancre",
+      "description": "Termine la veille en cours.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        },
+        "confirm": {
+          "name": "Confirmer",
+          "description": "Doit valoir true."
+        }
+      }
+    },
+    "set_anchor": {
+      "name": "Définir l'ancre manuellement",
+      "description": "Définit la position de l'ancre (absolue, ou par relèvement et distance depuis le bateau) et/ou le rayon d'alarme.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude de l'ancre."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude de l'ancre."
+        },
+        "bearing": {
+          "name": "Relèvement",
+          "description": "Relèvement vrai de l'ancre depuis le bateau."
+        },
+        "distance_m": {
+          "name": "Distance",
+          "description": "Distance en mètres entre le bateau et l'ancre."
+        },
+        "radius_m": {
+          "name": "Rayon",
+          "description": "Rayon d'alarme forcé, en mètres."
+        },
+        "reset_radius": {
+          "name": "Réinitialiser le rayon",
+          "description": "Supprime le rayon forcé."
+        }
+      }
+    },
+    "rebaseline_wind": {
+      "name": "Nouvelle référence de vent",
+      "description": "Utilise la direction actuelle du vent réel comme référence pour la bascule du vent.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        }
+      }
+    },
+    "test_notification": {
+      "name": "Notification de test",
+      "description": "Envoie un message de test aux destinataires configurés.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        }
+      }
+    }
+  }
+}

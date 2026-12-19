@@ -65,8 +65,8 @@ On a phone, the map and watch status stack vertically:
 | Setting | What to know |
 | --- | --- |
 | GPS tracker | Required. It needs a position at least every 10–20 seconds: GPS is reported stale after 30 seconds (warning) and lost after 60 seconds (critical) by default. Setup asks you to confirm a tracker whose last report is older than 30 seconds. Accuracy worse than 50 m is flagged by default, not filtered out. |
-| Depth and bow geometry | Depth is optional. Bow roller height defaults to 1 m; the GPS-to-bow offset defaults to 0 m. A nonzero offset needs a usable heading. Depth and speed inputs without a unit of measurement are read as metres and knots and listed in the `unitless_inputs` attribute of **Watch fault**. |
-| Wind, speed, and heading | Optional inputs include wind speed, apparent wind angle, true wind direction, speed over ground (SOG), magnetic heading, and magnetic variation. A manual declination can supplement heading setup. |
+| Depth and bow geometry | Depth is optional. Bow roller height defaults to 1 m; the GPS-to-bow offset defaults to 0 m. Above 0, drop and set positions are moved to the bow along the true heading; without a usable heading, the GPS position is treated as the bow. Depth and speed inputs without a unit of measurement are read as metres and knots and listed in the `unitless_inputs` attribute of **Watch fault**. |
+| Wind, speed, and heading | Optional inputs include wind speed, apparent wind angle, true wind direction, speed over ground (SOG), magnetic heading, and a magnetic variation sensor. True heading is magnetic heading plus variation (east positive). When no variation sensor is selected or it has no fresh value, the manual **Magnetic variation** value is used; if you don't know it, 0 is usually close enough. |
 | Rode and scope | With a depth sensor, **Suggested rode** uses `(depth + bow roller height) × target scope` (default 5:1). It uses fresh depth first, then captured drop depth during a session, then last known depth. It does not set the alarm radius. |
 | Warning and critical margins | Defaults are 5 m and 15 m. In Anchored mode the normal warning boundary is rode plus the warning margin, and the outer alarm boundary is rode plus the critical margin. The critical margin must be larger. A warning ends only after the boat stays more than 2 m inside the warning boundary for 30 seconds. |
 | Fixed radius | The radius override replaces the outer radius; Marina otherwise defaults to 15 m. The warning boundary is inset by the difference between the margins, capped so it stays at least halfway out. |
@@ -132,6 +132,12 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
 3. Attach the log and diagnostics to a [GitHub issue](https://github.com/tomer-w/anchor-alarm/issues), along with your Home Assistant and integration versions, reproduction steps, the approximate time and time zone, and what you expected to happen.
 
 The integration's traces include GPS age and accuracy, relative distances and angles, zone and alarm decisions, notification service outcomes, and persistence status. They omit exact positions, absolute bearings, notification target names, and tokens. A notify service accepting a call does not prove delivery to a device. Diagnostics include a short, redacted decision history from the current run; it resets on reload or restart. Review any files before sharing: logs from other integrations and browser/network captures can contain sensitive data.
+
+## Languages
+
+The integration, simulator, notifications, and dashboards are available in English, German, French, and Dutch. Notifications use the Home Assistant system language; the dashboards and map card follow each user's language. Other languages fall back to English.
+
+To add a language, copy `translations/en.json` in both integrations and the `en` tables in `frontend/i18n.js` and the simulator's `frontend/anchor-alarm-sim.js`. Translate the values and keep every key and `{placeholder}` unchanged. Edit English text in `strings.json`, then copy it to `translations/en.json`. The tests check that every language has the same keys and placeholders as English.
 
 ## Development
 

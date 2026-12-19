@@ -1,0 +1,309 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ajouter un simulateur d'alarme de mouillage",
+        "description": "Crée un faux traceur GPS et des instruments de bord autour de l'origine indiquée. Utilisez le traceur du simulateur dans une entrée de bateau de test distincte, jamais pour de vraies alarmes.",
+        "data": {
+          "name": "Nom",
+          "latitude": "Latitude d'origine",
+          "longitude": "Longitude d'origine"
+        }
+      }
+    },
+    "create_entry": {
+      "dashboard": "Pour ajouter le tableau de bord, allez dans Paramètres → Tableaux de bord → Ajouter un tableau de bord → Tableaux de bord de la communauté → Simulateur d'alarme de mouillage, puis sélectionnez Créer. Rechargez la page de Home Assistant si l'option n'apparaît pas encore. Ajoutez ensuite un bateau de test Smart Anchor Alarm qui utilise le traceur de ce simulateur, et liez-le dans les options du simulateur pour que les scénarios puissent appuyer sur Mouiller/Ancre crochée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Veille de test liée",
+        "description": "Les scénarios peuvent mouiller l'ancre, la déclarer crochée et la relever uniquement pour cette veille, et seulement si elle utilise le traceur de ce simulateur.",
+        "data": {
+          "bound_watch": "Veille de test"
+        }
+      }
+    }
+  },
+  "entity": {
+    "device_tracker": {
+      "tracker": {
+        "name": "GPS"
+      }
+    },
+    "sensor": {
+      "depth": {
+        "name": "Profondeur"
+      },
+      "wind_speed": {
+        "name": "Vitesse du vent"
+      },
+      "wind_dir": {
+        "name": "Direction du vent réel"
+      },
+      "awa": {
+        "name": "Angle du vent apparent"
+      },
+      "sog": {
+        "name": "Vitesse sur le fond"
+      },
+      "heading": {
+        "name": "Cap magnétique"
+      },
+      "variation": {
+        "name": "Variation magnétique"
+      },
+      "status": {
+        "name": "État du scénario",
+        "state": {
+          "idle": "Inactif",
+          "starting": "Démarrage",
+          "running": "En cours",
+          "real_time": "En cours en temps réel",
+          "action_failed": "Échec de l'action",
+          "finished": "Terminé",
+          "stopped": "Arrêté"
+        },
+        "state_attributes": {
+          "scenario": {
+            "name": "Scénario",
+            "state": {
+              "calm_swing": "Évitage par temps calme",
+              "wind_shift_swing": "Évitage sur bascule du vent",
+              "slow_drag": "Chasse lente",
+              "fast_drag": "Chasse rapide",
+              "gps_dropout": "Perte du GPS",
+              "gps_noise": "Bruit / sauts GPS",
+              "drop_and_set": "Mouillage et accrochage",
+              "marina_drift": "Dérive au port"
+            }
+          },
+          "speed": {
+            "name": "Vitesse"
+          },
+          "running": {
+            "name": "En cours"
+          },
+          "phase": {
+            "name": "Phase",
+            "state": {
+              "drop": "Mouillage de l'ancre",
+              "back_down": "Marche arrière",
+              "drift": "Dérive",
+              "fall_back": "Recul sur l'ancre",
+              "set": "Accrochage de l'ancre",
+              "swing": "Évitage",
+              "wind_shift": "Bascule du vent",
+              "hold_shifted": "Tenue après la bascule",
+              "light_air": "Petit temps",
+              "wind_returns": "Retour du vent",
+              "drag": "Chasse",
+              "hold_outside": "Tenue hors zone",
+              "swing_upwind": "Évitage face au vent",
+              "drag_beam_on": "Chasse par le travers",
+              "steady": "Stable",
+              "dropout": "Perte du GPS",
+              "recovered": "GPS rétabli",
+              "steady_end": "Stable (fin)",
+              "settle": "Stabilisation",
+              "heading_off": "Cap désactivé",
+              "heading_restored": "Cap rétabli",
+              "marina": "Mode port",
+              "outside": "Hors de la zone"
+            }
+          },
+          "error": {
+            "name": "Erreur"
+          },
+          "bound_watch": {
+            "name": "Veille de test liée"
+          }
+        }
+      }
+    },
+    "number": {
+      "set_depth": {
+        "name": "Profondeur"
+      },
+      "set_wind_speed": {
+        "name": "Vitesse du vent"
+      },
+      "set_wind_dir": {
+        "name": "Direction du vent"
+      },
+      "set_awa": {
+        "name": "Angle du vent apparent"
+      },
+      "set_sog": {
+        "name": "Vitesse sur le fond"
+      },
+      "set_heading": {
+        "name": "Cap magnétique"
+      },
+      "set_variation": {
+        "name": "Variation magnétique"
+      },
+      "set_accuracy": {
+        "name": "Précision GPS"
+      },
+      "nudge_distance": {
+        "name": "Distance de décalage"
+      }
+    },
+    "select": {
+      "scenario": {
+        "name": "Scénario",
+        "state": {
+          "calm_swing": "Évitage par temps calme",
+          "wind_shift_swing": "Évitage sur bascule du vent",
+          "slow_drag": "Chasse lente",
+          "fast_drag": "Chasse rapide",
+          "gps_dropout": "Perte du GPS",
+          "gps_noise": "Bruit / sauts GPS",
+          "drop_and_set": "Mouillage et accrochage",
+          "marina_drift": "Dérive au port"
+        }
+      },
+      "speed": {
+        "name": "Vitesse"
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Lancer le scénario"
+      },
+      "stop": {
+        "name": "Arrêter le scénario"
+      },
+      "reset_position": {
+        "name": "Retour à l'origine"
+      },
+      "nudge_north": {
+        "name": "Décaler vers le nord"
+      },
+      "nudge_east": {
+        "name": "Décaler vers l'est"
+      },
+      "nudge_south": {
+        "name": "Décaler vers le sud"
+      },
+      "nudge_west": {
+        "name": "Décaler vers l'ouest"
+      }
+    },
+    "switch": {
+      "gps_off": {
+        "name": "GPS coupé"
+      },
+      "heading_off": {
+        "name": "Cap coupé"
+      }
+    }
+  },
+  "exceptions": {
+    "binding_required": {
+      "message": "Ce scénario nécessite une veille de test liée qui utilise le traceur de ce simulateur (options du simulateur)."
+    },
+    "bad_scenario": {
+      "message": "Scénario ou vitesse inconnu."
+    },
+    "no_target": {
+      "message": "Sélectionnez un simulateur."
+    },
+    "unknown_key": {
+      "message": "Valeur de simulateur inconnue : {key}."
+    }
+  },
+  "services": {
+    "sim_set_position": {
+      "name": "Définir la position",
+      "description": "Déplace le bateau simulé vers des coordonnées.",
+      "fields": {
+        "device_id": {
+          "name": "Simulateur",
+          "description": "Appareil simulateur."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude."
+        }
+      }
+    },
+    "sim_move": {
+      "name": "Déplacer",
+      "description": "Déplace le bateau simulé selon un relèvement et une distance.",
+      "fields": {
+        "device_id": {
+          "name": "Simulateur",
+          "description": "Appareil simulateur."
+        },
+        "bearing": {
+          "name": "Relèvement",
+          "description": "Relèvement vrai."
+        },
+        "meters": {
+          "name": "Mètres",
+          "description": "Distance en mètres."
+        }
+      }
+    },
+    "sim_set_sensor": {
+      "name": "Régler un instrument",
+      "description": "Règle la valeur d'un instrument simulé.",
+      "fields": {
+        "device_id": {
+          "name": "Simulateur",
+          "description": "Appareil simulateur."
+        },
+        "key": {
+          "name": "Instrument",
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off ou heading_off."
+        },
+        "value": {
+          "name": "Valeur",
+          "description": "Nouvelle valeur."
+        }
+      }
+    },
+    "sim_run_scenario": {
+      "name": "Lancer un scénario",
+      "description": "Lance un scénario scripté.",
+      "fields": {
+        "device_id": {
+          "name": "Simulateur",
+          "description": "Appareil simulateur."
+        },
+        "scenario": {
+          "name": "Scénario",
+          "description": "Nom du scénario."
+        },
+        "speed": {
+          "name": "Vitesse",
+          "description": "Accélération du mouvement : 1, 10 ou 60 (les minuteries d'alarme restent en temps réel)."
+        }
+      }
+    },
+    "sim_stop": {
+      "name": "Arrêter",
+      "description": "Arrête le scénario en cours.",
+      "fields": {
+        "device_id": {
+          "name": "Simulateur",
+          "description": "Appareil simulateur."
+        }
+      }
+    }
+  },
+  "selector": {
+    "bound_watch": {
+      "options": {
+        "none": "Aucune"
+      }
+    }
+  }
+}

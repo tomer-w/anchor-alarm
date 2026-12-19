@@ -69,7 +69,11 @@ class SimOptionsFlow(OptionsFlow):
         schema = vol.Schema(
             {
                 vol.Required(CONF_BOUND_ENTRY, default=current): selector.SelectSelector(
-                    selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)
+                    selector.SelectSelectorConfig(
+                        options=options,
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                        translation_key="bound_watch",
+                    )
                 )
             }
         )

@@ -19,7 +19,7 @@
       },
       "inputs": {
         "title": "Optional instruments and notifications",
-        "description": "All inputs are optional. Magnetic heading must describe where the bow points (not course over ground). Variation is east-positive, west-negative; if no variation sensor is selected, enter your local declination. With a non-zero bow offset and no usable heading, the GPS position is used as the bow.",
+        "description": "All inputs are optional. Leave a sensor empty if the boat doesn't have it.",
         "data": {
           "depth_entity": "Depth",
           "wind_speed_entity": "Wind speed",
@@ -27,11 +27,17 @@
           "wind_direction_entity": "True wind direction",
           "sog_entity": "Speed over ground",
           "heading_entity": "Magnetic heading",
-          "variation_entity": "Magnetic variation",
+          "variation_entity": "Magnetic variation sensor",
           "roller_height": "Bow roller height above water",
           "bow_offset": "GPS to bow distance",
-          "manual_declination": "Manual local declination",
+          "manual_declination": "Magnetic variation (°, east +, west −)",
           "notify_targets": "Notification targets"
+        },
+        "data_description": {
+          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Converted to true with the variation. The watch uses it to place the drop and set positions at the bow, only when the GPS to bow distance is above 0. The map also uses it to draw the boat.",
+          "variation_entity": "Sensor reporting local magnetic variation in degrees, east positive. When it has no fresh value, the manual variation is used.",
+          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading (magnetic heading plus a known variation), the GPS position is treated as the bow.",
+          "manual_declination": "Used to convert the magnetic heading to true when no variation sensor is selected or it has no fresh value. Find it on your chart or with an online magnetic declination calculator. If you don't know it, enter 0: a few degrees off moves the bow position by less than a metre. Left empty with no variation sensor, the heading can't be used and the GPS position is treated as the bow."
         }
       },
       "reconfigure": {
@@ -57,7 +63,7 @@
     "step": {
       "init": {
         "title": "Instruments and notifications",
-        "description": "Magnetic heading must describe where the bow points. Variation is east-positive, west-negative.",
+        "description": "All inputs are optional. Leave a sensor empty if the boat doesn't have it.",
         "data": {
           "depth_entity": "Depth",
           "wind_speed_entity": "Wind speed",
@@ -65,11 +71,17 @@
           "wind_direction_entity": "True wind direction",
           "sog_entity": "Speed over ground",
           "heading_entity": "Magnetic heading",
-          "variation_entity": "Magnetic variation",
+          "variation_entity": "Magnetic variation sensor",
           "roller_height": "Bow roller height above water",
           "bow_offset": "GPS to bow distance",
-          "manual_declination": "Manual local declination",
+          "manual_declination": "Magnetic variation (°, east +, west −)",
           "notify_targets": "Notification targets"
+        },
+        "data_description": {
+          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Converted to true with the variation. The watch uses it to place the drop and set positions at the bow, only when the GPS to bow distance is above 0. The map also uses it to draw the boat.",
+          "variation_entity": "Sensor reporting local magnetic variation in degrees, east positive. When it has no fresh value, the manual variation is used.",
+          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading (magnetic heading plus a known variation), the GPS position is treated as the bow.",
+          "manual_declination": "Used to convert the magnetic heading to true when no variation sensor is selected or it has no fresh value. Find it on your chart or with an online magnetic declination calculator. If you don't know it, enter 0: a few degrees off moves the bow position by less than a metre. Left empty with no variation sensor, the heading can't be used and the GPS position is treated as the bow."
         }
       },
       "thresholds": {
@@ -130,6 +142,49 @@
           "dropped": "Anchor dropped",
           "anchored": "Anchored",
           "marina": "Marina"
+        },
+        "state_attributes": {
+          "lift_armed": {
+            "name": "Lift armed"
+          },
+          "session_id": {
+            "name": "Session ID"
+          },
+          "drop_time": {
+            "name": "Drop time"
+          },
+          "set_time": {
+            "name": "Set time"
+          },
+          "depth_source": {
+            "name": "Drop depth source",
+            "state": {
+              "explicit": "Entered",
+              "live": "Live sensor",
+              "last_known": "Last known"
+            }
+          },
+          "drop_method": {
+            "name": "Drop position",
+            "state": {
+              "bow": "Bow (GPS plus offset)",
+              "gps": "GPS position",
+              "manual": "Manual"
+            }
+          },
+          "set_method": {
+            "name": "Set position",
+            "state": {
+              "bow": "Bow (GPS plus offset)",
+              "gps": "GPS position"
+            }
+          },
+          "center_overridden": {
+            "name": "Anchor moved manually"
+          },
+          "tracker": {
+            "name": "GPS tracker"
+          }
         }
       },
       "alarm_level": {
@@ -139,42 +194,348 @@
           "ok": "OK",
           "warning": "Warning",
           "critical": "Critical"
+        },
+        "state_attributes": {
+          "active_reasons": {
+            "name": "Active reasons"
+          },
+          "gps_status": {
+            "name": "GPS status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Waiting for first fix",
+              "stale": "Stale",
+              "unavailable": "Unavailable"
+            }
+          },
+          "low_accuracy": {
+            "name": "Low GPS accuracy"
+          },
+          "last_known": {
+            "name": "Last known position"
+          },
+          "position_pending": {
+            "name": "Breach being confirmed"
+          },
+          "unavailable_inputs": {
+            "name": "Unavailable inputs"
+          },
+          "wind_gate_open": {
+            "name": "Wind above minimum"
+          }
         }
       },
-      "distance_to_anchor": { "name": "Distance to anchor" },
-      "bearing_to_anchor": { "name": "Bearing to anchor" },
-      "alarm_radius": { "name": "Alarm radius" },
-      "rode_length": { "name": "Rode length" },
-      "scope": { "name": "Scope" },
-      "depth_at_drop": { "name": "Depth at drop" },
-      "suggested_rode": { "name": "Suggested rode" },
-      "sog": { "name": "Speed over ground" },
-      "wind_shift_delta": { "name": "Wind shift" },
-      "gps_age": { "name": "GPS age" },
+      "distance_to_anchor": {
+        "name": "Distance to anchor",
+        "state_attributes": {
+          "distance_to_boundary": {
+            "name": "Distance to boundary"
+          },
+          "true_heading": {
+            "name": "True heading"
+          },
+          "variation_source": {
+            "name": "Variation source",
+            "state": {
+              "sensor": "Sensor",
+              "manual": "Manual variation",
+              "unknown": "Unknown"
+            }
+          },
+          "offset_unapplied": {
+            "name": "Bow offset not applied"
+          },
+          "offset_reason": {
+            "name": "Bow offset not applied because",
+            "state": {
+              "no_heading_sensor": "No heading sensor",
+              "heading_unavailable": "Heading unavailable",
+              "variation_unknown": "Variation unknown"
+            }
+          },
+          "accuracy": {
+            "name": "GPS accuracy"
+          },
+          "low_accuracy": {
+            "name": "Low GPS accuracy"
+          },
+          "last_known": {
+            "name": "Last known position"
+          }
+        }
+      },
+      "bearing_to_anchor": {
+        "name": "Bearing to anchor"
+      },
+      "alarm_radius": {
+        "name": "Alarm radius"
+      },
+      "rode_length": {
+        "name": "Rode length"
+      },
+      "scope": {
+        "name": "Scope"
+      },
+      "depth_at_drop": {
+        "name": "Depth at drop"
+      },
+      "suggested_rode": {
+        "name": "Suggested rode",
+        "state_attributes": {
+          "depth_used": {
+            "name": "Depth used"
+          },
+          "depth_source": {
+            "name": "Depth source",
+            "state": {
+              "live": "Live sensor",
+              "at_drop": "At drop",
+              "last_known": "Last known"
+            }
+          },
+          "target_scope": {
+            "name": "Target scope"
+          }
+        }
+      },
+      "sog": {
+        "name": "Speed over ground",
+        "state_attributes": {
+          "source": {
+            "name": "Source",
+            "state": {
+              "sensor": "Sensor",
+              "derived": "Derived from GPS"
+            }
+          }
+        }
+      },
+      "wind_shift_delta": {
+        "name": "Wind shift",
+        "state_attributes": {
+          "reference": {
+            "name": "Reference direction"
+          }
+        }
+      },
+      "gps_age": {
+        "name": "GPS age",
+        "state_attributes": {
+          "gps_status": {
+            "name": "GPS status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Waiting for first fix",
+              "stale": "Stale",
+              "unavailable": "Unavailable"
+            }
+          }
+        }
+      },
       "anchor_location": {
         "name": "Anchor location",
         "state": {
           "set": "Set"
+        },
+        "state_attributes": {
+          "requested_shape": {
+            "name": "Requested zone shape",
+            "state": {
+              "circle": "Circle",
+              "wind_shaped": "Wind-shaped sector"
+            }
+          },
+          "effective_shape": {
+            "name": "Zone shape in use",
+            "state": {
+              "circle": "Circle",
+              "wind_shaped": "Wind-shaped sector"
+            }
+          },
+          "requested_direction_mode": {
+            "name": "Requested sector direction",
+            "state": {
+              "follow_wind": "Follow wind",
+              "fixed_bearing": "Fixed bearing"
+            }
+          },
+          "effective_direction_mode": {
+            "name": "Sector direction in use",
+            "state": {
+              "follow_wind": "Follow wind",
+              "fixed_bearing": "Fixed bearing"
+            }
+          },
+          "fallback_reason": {
+            "name": "Circle fallback reason",
+            "state": {
+              "no_wind_sensor": "No wind direction sensor",
+              "fixed_bearing_unknown": "Fixed bearing unknown",
+              "direction_unavailable": "Wind direction unavailable",
+              "direction_stale": "Wind direction stale",
+              "speed_unavailable": "Wind speed unavailable",
+              "speed_stale": "Wind speed stale",
+              "low_wind": "Wind below minimum"
+            }
+          },
+          "revision": {
+            "name": "Revision"
+          },
+          "session_id": {
+            "name": "Session ID"
+          },
+          "level": {
+            "name": "Alarm level",
+            "state": {
+              "off": "Off",
+              "ok": "OK",
+              "warning": "Warning",
+              "critical": "Critical"
+            }
+          },
+          "entry_id": {
+            "name": "Config entry ID"
+          },
+          "fixed_bearing": {
+            "name": "Fixed sector bearing"
+          },
+          "inner_radius_auto": {
+            "name": "Automatic inner radius"
+          },
+          "wind_direction": {
+            "name": "Wind direction"
+          },
+          "wind_speed": {
+            "name": "Wind speed"
+          },
+          "radius": {
+            "name": "Alarm radius"
+          },
+          "zone": {
+            "name": "Zone"
+          }
         }
       }
     },
     "binary_sensor": {
-      "position_warning": { "name": "Position warning" },
-      "position_alarm": { "name": "Position alarm" },
-      "drag": { "name": "Dragging" },
-      "awa_out_of_window": { "name": "Wind angle out of window" },
-      "wind_shift": { "name": "Wind shift" },
-      "gps_stale": { "name": "GPS stale" },
-      "watch_fault": { "name": "Watch fault" },
-      "notification_fault": { "name": "Notification fault" }
+      "position_warning": {
+        "name": "Position warning",
+        "state_attributes": {
+          "pending_confirmation": {
+            "name": "Breach being confirmed"
+          }
+        }
+      },
+      "position_alarm": {
+        "name": "Position alarm"
+      },
+      "drag": {
+        "name": "Dragging",
+        "state_attributes": {
+          "source": {
+            "name": "Speed source",
+            "state": {
+              "sensor": "Sensor",
+              "derived": "Derived from GPS"
+            }
+          }
+        }
+      },
+      "awa_out_of_window": {
+        "name": "Wind angle out of window",
+        "state_attributes": {
+          "enabled": {
+            "name": "Wind sensor configured"
+          },
+          "wind_gate_open": {
+            "name": "Wind above minimum"
+          }
+        }
+      },
+      "wind_shift": {
+        "name": "Wind shift",
+        "state_attributes": {
+          "enabled": {
+            "name": "Wind sensor configured"
+          },
+          "wind_gate_open": {
+            "name": "Wind above minimum"
+          }
+        }
+      },
+      "gps_stale": {
+        "name": "GPS stale",
+        "state_attributes": {
+          "gps_status": {
+            "name": "GPS status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Waiting for first fix",
+              "stale": "Stale",
+              "unavailable": "Unavailable"
+            }
+          }
+        }
+      },
+      "watch_fault": {
+        "name": "Watch fault",
+        "state_attributes": {
+          "store_fault": {
+            "name": "Storage fault"
+          },
+          "samples_fault": {
+            "name": "Track storage fault"
+          },
+          "unavailable_inputs": {
+            "name": "Unavailable inputs"
+          },
+          "unitless_inputs": {
+            "name": "Inputs without a unit"
+          }
+        }
+      },
+      "notification_fault": {
+        "name": "Notification fault",
+        "state_attributes": {
+          "configured_targets": {
+            "name": "Configured targets"
+          },
+          "failed_targets": {
+            "name": "Failing targets"
+          },
+          "missing_targets": {
+            "name": "Missing targets"
+          },
+          "no_targets": {
+            "name": "No targets while armed"
+          }
+        }
+      }
     },
     "button": {
-      "drop_anchor": { "name": "Drop anchor" },
-      "anchor_set": { "name": "Anchor set" },
-      "lift_anchor": { "name": "Lift anchor (press twice)" },
-      "marina_mode": { "name": "Marina mode" },
-      "rebaseline_wind": { "name": "Re-baseline wind" },
-      "reset_sector_bearing": { "name": "Reset sector bearing" }
+      "drop_anchor": {
+        "name": "Drop anchor"
+      },
+      "anchor_set": {
+        "name": "Anchor set"
+      },
+      "lift_anchor": {
+        "name": "Lift anchor (press twice)",
+        "state_attributes": {
+          "confirm_pending": {
+            "name": "Press again to lift"
+          }
+        }
+      },
+      "marina_mode": {
+        "name": "Marina mode"
+      },
+      "rebaseline_wind": {
+        "name": "Re-baseline wind"
+      },
+      "reset_sector_bearing": {
+        "name": "Reset sector bearing"
+      }
     },
     "select": {
       "zone_shape": {
@@ -182,6 +543,27 @@
         "state": {
           "circle": "Circle",
           "wind_shaped": "Wind-shaped sector"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "In use",
+            "state": {
+              "circle": "Circle",
+              "wind_shaped": "Wind-shaped sector"
+            }
+          },
+          "fallback_reason": {
+            "name": "Circle fallback reason",
+            "state": {
+              "no_wind_sensor": "No wind direction sensor",
+              "fixed_bearing_unknown": "Fixed bearing unknown",
+              "direction_unavailable": "Wind direction unavailable",
+              "direction_stale": "Wind direction stale",
+              "speed_unavailable": "Wind speed unavailable",
+              "speed_stale": "Wind speed stale",
+              "low_wind": "Wind below minimum"
+            }
+          }
         }
       },
       "sector_direction_mode": {
@@ -189,17 +571,73 @@
         "state": {
           "follow_wind": "Follow wind",
           "fixed_bearing": "Fixed bearing"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "In use",
+            "state": {
+              "follow_wind": "Follow wind",
+              "fixed_bearing": "Fixed bearing"
+            }
+          },
+          "fallback_reason": {
+            "name": "Circle fallback reason",
+            "state": {
+              "no_wind_sensor": "No wind direction sensor",
+              "fixed_bearing_unknown": "Fixed bearing unknown",
+              "direction_unavailable": "Wind direction unavailable",
+              "direction_stale": "Wind direction stale",
+              "speed_unavailable": "Wind speed unavailable",
+              "speed_stale": "Wind speed stale",
+              "low_wind": "Wind below minimum"
+            }
+          }
         }
       }
     },
     "number": {
-      "alarm_radius_override": { "name": "Alarm radius override" },
-      "warning_margin": { "name": "Warning margin" },
-      "critical_margin": { "name": "Critical margin" },
-      "target_scope": { "name": "Target scope" },
-      "sector_half_angle": { "name": "Sector half-angle" },
-      "inner_safe_radius": { "name": "Inner safe radius" },
-      "fixed_sector_bearing": { "name": "Fixed sector bearing" }
+      "alarm_radius_override": {
+        "name": "Alarm radius override",
+        "state_attributes": {
+          "calculated_radius": {
+            "name": "Calculated radius"
+          }
+        }
+      },
+      "warning_margin": {
+        "name": "Warning margin"
+      },
+      "critical_margin": {
+        "name": "Critical margin"
+      },
+      "target_scope": {
+        "name": "Target scope"
+      },
+      "sector_half_angle": {
+        "name": "Sector half-angle"
+      },
+      "inner_safe_radius": {
+        "name": "Inner safe radius",
+        "state_attributes": {
+          "automatic_radius": {
+            "name": "Automatic radius"
+          },
+          "applied_radius": {
+            "name": "Radius in use"
+          }
+        }
+      },
+      "fixed_sector_bearing": {
+        "name": "Fixed sector bearing",
+        "state_attributes": {
+          "explicit": {
+            "name": "Set explicitly"
+          },
+          "set_bearing": {
+            "name": "Drop-to-set bearing"
+          }
+        }
+      }
     }
   },
   "issues": {
@@ -217,123 +655,340 @@
     }
   },
   "exceptions": {
-    "no_fix": { "message": "No fresh GPS fix is available." },
-    "invalid_mode": { "message": "This action is not available while the watch is {mode}." },
-    "invalid_depth": { "message": "Depth must be a non-negative number." },
-    "mixed_coordinates": { "message": "Give either latitude/longitude or bearing/distance, not both." },
-    "incomplete_coordinates": { "message": "Coordinates are incomplete." },
-    "invalid_coordinates": { "message": "Coordinates are out of range." },
-    "invalid_distance": { "message": "Distance must not be negative." },
-    "invalid_radius": { "message": "Radius must be a positive number." },
-    "nothing_to_set": { "message": "Nothing to set: give a position, a radius or reset_radius." },
-    "no_wind_direction": { "message": "No current true wind direction is available." },
-    "persistence_failed": { "message": "The watch state could not be saved. Alarms keep running, but the change may be lost on restart." },
-    "no_notify_targets": { "message": "No notification targets are configured." },
-    "notify_failed": { "message": "Notification failed for: {targets}." },
-    "margin_order": { "message": "The critical margin ({critical} m) must be larger than the warning margin ({warning} m)." },
-    "inner_radius_too_large": { "message": "The inner radius must not exceed the alarm radius ({radius} m)." },
-    "no_target": { "message": "Select one anchor alarm boat (device or entity)." },
-    "ambiguous_target": { "message": "The target matches more than one boat; select exactly one." },
-    "confirm_required": { "message": "Set confirm: true to lift the anchor." },
-    "notify_title": { "message": "Anchor alarm – {boat}" },
-    "notify_warning": { "message": "⚠️ Warning: {reasons}. Distance {distance} m, radius {radius} m." },
-    "notify_critical": { "message": "🚨 CRITICAL: {reasons}. Distance {distance} m, radius {radius} m, GPS accuracy {accuracy} m." },
-    "notify_critical_repeat": { "message": "🚨 Still critical: {reasons}. Distance {distance} m, radius {radius} m." },
-    "notify_all_clear": { "message": "✅ All clear. Distance {distance} m, radius {radius} m." },
-    "notify_gps_stale": { "message": "📡 GPS stale: no fix for {age} s." },
-    "notify_gps_recovered": { "message": "📡 GPS fixes resumed." },
-    "notify_wind_shift": { "message": "🌬️ Wind shifted {delta}° from the reference." },
-    "notify_fallback": { "message": "The wind-shaped zone fell back to a circle ({reason})." },
-    "notify_fallback_recovered": { "message": "The wind-shaped zone is active again." },
-    "notify_anchor_set": { "message": "⚓ Anchor Watch Active — radius {radius} m, rode {rode} m, scope {scope}:1, zone {shape}." },
-    "notify_targets_missing_note": { "message": "⚠️ These notification targets do not exist and will not get alarms: {targets}." },
-    "notify_offset_unapplied": { "message": "Bow offset was not applied (no usable heading); the GPS position was used as the bow." },
-    "notify_marina_on": { "message": "Marina mode on — radius {radius} m." },
-    "notify_marina_off": { "message": "Marina mode off; watch ended." },
-    "notify_lifted": { "message": "Anchor lifted; watch ended." },
-    "notify_restart": { "message": "Home Assistant restarted during an active session ({mode}). GPS: {gps}. Level: {level}." },
-    "notify_heartbeat": { "message": "Anchor watch running: level {level}, distance {distance} m of {radius} m, GPS age {age} s, position {lat}, {lon}." },
-    "notify_test": { "message": "Test notification from Smart Anchor Alarm." },
-    "mode_idle": { "message": "idle" },
-    "mode_dropped": { "message": "anchor dropped, not armed" },
-    "mode_anchored": { "message": "anchored" },
-    "mode_marina": { "message": "marina" },
-    "shape_circle": { "message": "circle" },
-    "shape_wind_shaped": { "message": "wind-shaped sector" },
-    "reason_position_critical": { "message": "outside the safe zone" },
-    "reason_combined": { "message": "dragging with wind out of line" },
-    "reason_gps_lost": { "message": "GPS lost" },
-    "reason_position_pending": { "message": "outside, confirming" },
-    "reason_position_warning": { "message": "near the edge" },
-    "reason_drag": { "message": "speed over ground high" },
-    "reason_awa_out_of_window": { "message": "wind angle out of window" },
-    "reason_wind_shift": { "message": "wind shift" },
-    "reason_gps_unavailable": { "message": "GPS unavailable" },
-    "reason_gps_stale": { "message": "GPS stale" }
+    "no_fix": {
+      "message": "No fresh GPS fix is available."
+    },
+    "invalid_mode": {
+      "message": "This action is not available while the watch is {mode}."
+    },
+    "invalid_depth": {
+      "message": "Depth must be a non-negative number."
+    },
+    "mixed_coordinates": {
+      "message": "Give either latitude/longitude or bearing/distance, not both."
+    },
+    "incomplete_coordinates": {
+      "message": "Coordinates are incomplete."
+    },
+    "invalid_coordinates": {
+      "message": "Coordinates are out of range."
+    },
+    "invalid_distance": {
+      "message": "Distance must not be negative."
+    },
+    "invalid_radius": {
+      "message": "Radius must be a positive number."
+    },
+    "nothing_to_set": {
+      "message": "Nothing to set: give a position, a radius or reset_radius."
+    },
+    "no_wind_direction": {
+      "message": "No current true wind direction is available."
+    },
+    "persistence_failed": {
+      "message": "The watch state could not be saved. Alarms keep running, but the change may be lost on restart."
+    },
+    "no_notify_targets": {
+      "message": "No notification targets are configured."
+    },
+    "notify_failed": {
+      "message": "Notification failed for: {targets}."
+    },
+    "margin_order": {
+      "message": "The critical margin ({critical} m) must be larger than the warning margin ({warning} m)."
+    },
+    "inner_radius_too_large": {
+      "message": "The inner radius must not exceed the alarm radius ({radius} m)."
+    },
+    "no_target": {
+      "message": "Select one anchor alarm boat (device or entity)."
+    },
+    "ambiguous_target": {
+      "message": "The target matches more than one boat; select exactly one."
+    },
+    "confirm_required": {
+      "message": "Set confirm: true to lift the anchor."
+    },
+    "notify_title": {
+      "message": "Anchor alarm – {boat}"
+    },
+    "notify_warning": {
+      "message": "⚠️ Warning: {reasons}. Distance {distance} m, radius {radius} m."
+    },
+    "notify_critical": {
+      "message": "🚨 CRITICAL: {reasons}. Distance {distance} m, radius {radius} m, GPS accuracy {accuracy} m."
+    },
+    "notify_critical_repeat": {
+      "message": "🚨 Still critical: {reasons}. Distance {distance} m, radius {radius} m."
+    },
+    "notify_all_clear": {
+      "message": "✅ All clear. Distance {distance} m, radius {radius} m."
+    },
+    "notify_gps_stale": {
+      "message": "📡 GPS stale: no fix for {age} s."
+    },
+    "notify_gps_recovered": {
+      "message": "📡 GPS fixes resumed."
+    },
+    "notify_wind_shift": {
+      "message": "🌬️ Wind shifted {delta}° from the reference."
+    },
+    "notify_fallback": {
+      "message": "The wind-shaped zone fell back to a circle ({reason})."
+    },
+    "notify_fallback_recovered": {
+      "message": "The wind-shaped zone is active again."
+    },
+    "notify_anchor_set": {
+      "message": "⚓ Anchor Watch Active — radius {radius} m, rode {rode} m, scope {scope}:1, zone {shape}."
+    },
+    "notify_targets_missing_note": {
+      "message": "⚠️ These notification targets do not exist and will not get alarms: {targets}."
+    },
+    "notify_offset_unapplied": {
+      "message": "Bow offset was not applied (no usable heading); the GPS position was used as the bow."
+    },
+    "notify_marina_on": {
+      "message": "Marina mode on — radius {radius} m."
+    },
+    "notify_marina_off": {
+      "message": "Marina mode off; watch ended."
+    },
+    "notify_lifted": {
+      "message": "Anchor lifted; watch ended."
+    },
+    "notify_restart": {
+      "message": "Home Assistant restarted during an active session ({mode}). GPS: {gps}. Level: {level}."
+    },
+    "notify_heartbeat": {
+      "message": "Anchor watch running: level {level}, distance {distance} m of {radius} m, GPS age {age} s, position {lat}, {lon}."
+    },
+    "notify_test": {
+      "message": "Test notification from Smart Anchor Alarm."
+    },
+    "mode_idle": {
+      "message": "idle"
+    },
+    "mode_dropped": {
+      "message": "anchor dropped, not armed"
+    },
+    "mode_anchored": {
+      "message": "anchored"
+    },
+    "mode_marina": {
+      "message": "marina"
+    },
+    "shape_circle": {
+      "message": "circle"
+    },
+    "shape_wind_shaped": {
+      "message": "wind-shaped sector"
+    },
+    "reason_position_critical": {
+      "message": "outside the safe zone"
+    },
+    "reason_combined": {
+      "message": "dragging with wind out of line"
+    },
+    "reason_gps_lost": {
+      "message": "GPS lost"
+    },
+    "reason_position_pending": {
+      "message": "outside, confirming"
+    },
+    "reason_position_warning": {
+      "message": "near the edge"
+    },
+    "reason_drag": {
+      "message": "speed over ground high"
+    },
+    "reason_awa_out_of_window": {
+      "message": "wind angle out of window"
+    },
+    "reason_wind_shift": {
+      "message": "wind shift"
+    },
+    "reason_gps_unavailable": {
+      "message": "GPS unavailable"
+    },
+    "reason_gps_stale": {
+      "message": "GPS stale"
+    },
+    "level_off": {
+      "message": "off"
+    },
+    "level_ok": {
+      "message": "OK"
+    },
+    "level_warning": {
+      "message": "warning"
+    },
+    "level_critical": {
+      "message": "critical"
+    },
+    "gps_ok": {
+      "message": "OK"
+    },
+    "gps_waiting": {
+      "message": "waiting for first fix"
+    },
+    "gps_stale": {
+      "message": "stale"
+    },
+    "gps_unavailable": {
+      "message": "unavailable"
+    },
+    "fallback_no_wind_sensor": {
+      "message": "no wind direction sensor"
+    },
+    "fallback_fixed_bearing_unknown": {
+      "message": "fixed bearing unknown"
+    },
+    "fallback_direction_unavailable": {
+      "message": "wind direction unavailable"
+    },
+    "fallback_direction_stale": {
+      "message": "wind direction stale"
+    },
+    "fallback_speed_unavailable": {
+      "message": "wind speed unavailable"
+    },
+    "fallback_speed_stale": {
+      "message": "wind speed stale"
+    },
+    "fallback_low_wind": {
+      "message": "wind below minimum"
+    }
   },
   "services": {
     "drop_anchor": {
       "name": "Drop anchor",
       "description": "Record the anchor drop point at the current bow position.",
       "fields": {
-        "device_id": { "name": "Boat", "description": "The boat device." },
-        "entity_id": { "name": "Entity", "description": "Any entity of the boat." },
-        "depth_m": { "name": "Depth", "description": "Depth in meters at the drop point (overrides the depth sensor)." }
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        },
+        "depth_m": {
+          "name": "Depth",
+          "description": "Depth in meters at the drop point (overrides the depth sensor)."
+        }
       }
     },
     "anchor_set": {
       "name": "Anchor set",
       "description": "Arm the anchor watch after backing down.",
       "fields": {
-        "device_id": { "name": "Boat", "description": "The boat device." },
-        "entity_id": { "name": "Entity", "description": "Any entity of the boat." }
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        }
       }
     },
     "marina_mode": {
       "name": "Marina mode",
       "description": "Watch the current position with the marina radius.",
       "fields": {
-        "device_id": { "name": "Boat", "description": "The boat device." },
-        "entity_id": { "name": "Entity", "description": "Any entity of the boat." }
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        }
       }
     },
     "lift": {
       "name": "Lift anchor",
       "description": "End the current watch.",
       "fields": {
-        "device_id": { "name": "Boat", "description": "The boat device." },
-        "entity_id": { "name": "Entity", "description": "Any entity of the boat." },
-        "confirm": { "name": "Confirm", "description": "Must be true." }
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        },
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true."
+        }
       }
     },
     "set_anchor": {
       "name": "Set anchor manually",
       "description": "Set the anchor position (absolute, or bearing and distance from the boat) and/or the alarm radius.",
       "fields": {
-        "device_id": { "name": "Boat", "description": "The boat device." },
-        "entity_id": { "name": "Entity", "description": "Any entity of the boat." },
-        "latitude": { "name": "Latitude", "description": "Anchor latitude." },
-        "longitude": { "name": "Longitude", "description": "Anchor longitude." },
-        "bearing": { "name": "Bearing", "description": "True bearing from the boat to the anchor." },
-        "distance_m": { "name": "Distance", "description": "Distance in meters from the boat to the anchor." },
-        "radius_m": { "name": "Radius", "description": "Alarm radius override in meters." },
-        "reset_radius": { "name": "Reset radius", "description": "Clear the radius override." }
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Anchor latitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Anchor longitude."
+        },
+        "bearing": {
+          "name": "Bearing",
+          "description": "True bearing from the boat to the anchor."
+        },
+        "distance_m": {
+          "name": "Distance",
+          "description": "Distance in meters from the boat to the anchor."
+        },
+        "radius_m": {
+          "name": "Radius",
+          "description": "Alarm radius override in meters."
+        },
+        "reset_radius": {
+          "name": "Reset radius",
+          "description": "Clear the radius override."
+        }
       }
     },
     "rebaseline_wind": {
       "name": "Re-baseline wind",
       "description": "Use the current true wind direction as the wind-shift reference.",
       "fields": {
-        "device_id": { "name": "Boat", "description": "The boat device." },
-        "entity_id": { "name": "Entity", "description": "Any entity of the boat." }
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        }
       }
     },
     "test_notification": {
       "name": "Test notification",
       "description": "Send a test message to the configured targets.",
       "fields": {
-        "device_id": { "name": "Boat", "description": "The boat device." },
-        "entity_id": { "name": "Entity", "description": "Any entity of the boat." }
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        }
       }
     }
   }

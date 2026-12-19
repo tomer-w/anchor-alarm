@@ -243,8 +243,8 @@ class BoatRuntime:
             message = await self.notifier.async_text(
                 "notify_restart",
                 mode=mode_text,
-                gps=snap.gps_status,
-                level=snap.level,
+                gps=await self.notifier.async_text(f"gps_{snap.gps_status}"),
+                level=await self.notifier.async_text(f"level_{snap.level}"),
             )
             self.notifier.dispatch(message, critical=snap.level == c.LEVEL_CRITICAL, event="restart")
 
@@ -622,6 +622,8 @@ class BoatRuntime:
             if key == "__critical__":
                 parts.append(await self.async_critical_message())
                 continue
+            if extra.get("reason"):
+                extra = {**extra, "reason": await self.notifier.async_text(f"fallback_{extra['reason']}")}
             parts.append(
                 await self.notifier.async_text(
                     key,
@@ -668,7 +670,7 @@ class BoatRuntime:
         snap = self.snapshot
         message = await self.notifier.async_text(
             "notify_heartbeat",
-            level=snap.level,
+            level=await self.notifier.async_text(f"level_{snap.level}"),
             distance=_fmt(snap.distance),
             radius=_fmt(snap.radius),
             age=_fmt(snap.gps_age),

@@ -18,7 +18,7 @@ The manifest lists `frontend` under `after_dependencies`, not `dependencies`: th
 
 ## Watch geometry
 
-**Drop** captures the tracker position or its projection to the bow. True heading combines a fresh magnetic heading with sensor variation or, if unavailable, manual declination. If true heading cannot be resolved, the tracker fix is used without the offset. Drop depth comes from an explicit action parameter, live depth, or last known depth. **Set** uses the distance between drop and set positions. Estimated rode is the hypotenuse of that distance and the captured depth plus roller height; without a usable vertical distance, it uses the horizontal distance alone. Scope is available when the vertical distance is known.
+**Drop** captures the tracker position or its projection to the bow. True heading combines a fresh magnetic heading with sensor variation or, if unavailable, the manual variation (config key `manual_declination`). If true heading cannot be resolved, the tracker fix is used without the offset. Drop depth comes from an explicit action parameter, live depth, or last known depth. **Set** uses the distance between drop and set positions. Estimated rode is the hypotenuse of that distance and the captured depth plus roller height; without a usable vertical distance, it uses the horizontal distance alone. Scope is available when the vertical distance is known.
 
 The normal anchored outer radius is `rode + critical margin`. The warning band is inset by `critical margin − warning margin`. A positive override or the Marina radius supplies a fixed outer radius; for those radii, the inset is capped at half the radius. The default margins are 5 m (warning) and 15 m (critical).
 
@@ -37,6 +37,10 @@ The highest active reason determines the alarm level. Runtime publishes `anchor_
 The integration registers the **Anchor Watch** community dashboard strategy and the **Anchor zone map** card. The user adds the dashboard through the picker. Its generated views use each boat's entities for status and controls. The card renders the engine's effective zone description, not a second alarm evaluation. It can display a track, a heatmap, or both. Basemap and satellite tiles are external; local watch evaluation does not depend on them.
 
 The runtime samples new usable fixes while armed, at most once per 10 seconds. Samples are scoped to the session and bounded to 12 hours or 4,320 points; GPS interruptions can mark breaks in the track. The map endpoint checks access to the watch before returning its positions.
+
+## Localization
+
+Backend text comes from `strings.json` and `translations/<lang>.json`: config and options flows, entity names, states and attributes, exceptions, repair issues, and notification texts. The runtime loads notification messages and their placeholder values (alert levels, GPS status, fallback reasons) in the Home Assistant system language. Frontend text lives in `frontend/i18n.js` (and a table in the simulator's `anchor-alarm-sim.js`). It is selected from the user's `hass.locale.language` and falls back to the base language, then English. Device model names, default entry titles, and WebSocket error messages are not translatable through Home Assistant and stay in English.
 
 ## Simulator and verification
 
