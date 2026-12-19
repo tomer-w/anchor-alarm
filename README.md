@@ -49,11 +49,13 @@ Select the GPS receiver's **Location** `device_tracker` from Home Assistant's **
 | Magnetic heading and variation | Use separate instruments. Victron GPS course is direction of motion in degrees, not the direction the bow is pointing. |
 | Depth and wind | Use separately integrated marine instruments for depth, wind speed, apparent wind angle, and true wind direction. GPS altitude is not depth. |
 
-**Check reporting with the boat stationary.** Both integrations can suppress identical updates. In **Developer tools → Template**, check `{{ states.device_tracker.your_gps.last_reported }}` over several minutes. Replace `your_gps` with your entity ID. An identical report refreshes that timestamp without changing `last_updated`. A healthy source should report more often than every 30 seconds; by default, silence warns at 30 seconds and escalates at 60. If yours doesn't, use a GPS source that reliably reports at rest.
+**Check reporting with the boat stationary.** Both integrations can suppress identical updates. In **Developer tools → Template**, check `{{ states.device_tracker.your_gps.last_reported }}` over several minutes, replacing `your_gps` with the tracker name. An identical report advances that timestamp without changing `last_updated`. Anchor Alarm warns after 30 seconds without a report and escalates at 60 by default.
+
+**A report is not proof of a new GPS sample.** During a [full publish](https://github.com/victronenergy/dbus-flashmq/blob/88d485fe45a0573940a0d7ab84fa2827a467bb9d/src/state.cpp#L470-L480), the Victron MQTT bridge can replay cached coordinates. If the tracker writes them to Home Assistant, `last_reported` can advance even though the GPS hasn't supplied a new position. Check that the tracker both reports at rest and stops reporting a usable position when the receiver loses its fix; the timestamp alone can't establish that.
 
 **Test fix loss as well as disconnects.** Core Victron GX clears the position on an explicit no-fix update. The examined custom Victron MQTT version (2026.12.5) can re-report its previous position when the receiver loses its fix. That looks like a fresh fix to Home Assistant and may mask GPS loss in Anchor Alarm. Prefer Core or another verified GPS source until the custom tracker clears its coordinates or marks itself unavailable on fix loss.
 
-Stationary reporting and the custom fix-loss behavior are being investigated upstream. Verify both on your installed version before relying on the tracker.
+Stationary reporting is being investigated upstream, and a fix for the custom tracker's no-fix handling is in progress. Verify both on your installed version before relying on the tracker.
 
 ## Run a watch
 
