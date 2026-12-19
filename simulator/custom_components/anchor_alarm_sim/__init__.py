@@ -77,6 +77,7 @@ class SimRuntime:
         self.nudge_distance = 10.0
         self.status = "idle"
         self.phase: str | None = None
+        self.error: str | None = None
         self.generation = 0
         self._task: asyncio.Task | None = None
         self._unsubs: list[Callable[[], None]] = []
@@ -182,7 +183,8 @@ class SimRuntime:
             variation=s.variation,
         )
         self.phase = frame.phase
-        self.status = f"{frame.phase}{' (real time)' if frame.realtime and self.speed > 1 else ''}"
+        if self.status != "action_failed":
+            self.status = "real_time" if frame.realtime and self.speed > 1 else "running"
 
     def bound_target(self) -> str | None:
         """Entity of the bound test watch, if valid for this simulator's tracker."""
@@ -236,6 +238,7 @@ class SimRuntime:
         self.generation += 1
         engine = ScenarioEngine(scenario, self.origin, speed)
         self.status = "starting"
+        self.error = None
         self._task = self.entry.async_create_background_task(
             self.hass, self._async_run(engine, self.generation), f"{DOMAIN} scenario {scenario}"
         )
@@ -253,7 +256,8 @@ class SimRuntime:
                     await self.async_run_actions(frame.actions)
                 except Exception as err:
                     _LOGGER.warning("Scenario action failed: %s", err)
-                    self.status = f"{frame.phase}: action failed ({err})"
+                    self.status = "action_failed"
+                    self.error = str(err)
                 await asyncio.sleep(1)
             self.status = "finished"
         finally:

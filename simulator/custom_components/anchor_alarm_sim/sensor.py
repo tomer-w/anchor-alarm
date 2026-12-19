@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SimConfigEntry, SimRuntime
+from .const import STATUSES
 from .entity import SimEntity
 
 UNITS = {
@@ -60,9 +61,12 @@ class SimSensor(SimEntity, SensorEntity):
 class SimStatus(SimEntity, SensorEntity):
     """Scenario status."""
 
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = STATUSES
+
     @property
     def native_value(self) -> str:
-        """Status text."""
+        """Status."""
         return self.runtime.status
 
     @property
@@ -73,5 +77,6 @@ class SimStatus(SimEntity, SensorEntity):
             "speed": self.runtime.speed,
             "running": self.runtime.running,
             "phase": self.runtime.phase,
+            "error": self.runtime.error,
             "bound_watch": self.runtime.bound_target(),
         }

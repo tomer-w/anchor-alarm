@@ -133,6 +133,12 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
 
 The integration's traces include GPS age and accuracy, relative distances and angles, zone and alarm decisions, notification service outcomes, and persistence status. They omit exact positions, absolute bearings, notification target names, and tokens. A notify service accepting a call does not prove delivery to a device. Diagnostics include a short, redacted decision history from the current run; it resets on reload or restart. Review any files before sharing: logs from other integrations and browser/network captures can contain sensitive data.
 
+## Languages
+
+The integration, simulator, notifications, and dashboards are available in English, German, French, and Dutch. Notifications use the Home Assistant system language; the dashboards and map card follow each user's language. Other languages fall back to English.
+
+To add a language, copy `translations/en.json` in both integrations and the `en` tables in `frontend/i18n.js` and the simulator's `frontend/anchor-alarm-sim.js`. Translate the values and keep every key and `{placeholder}` unchanged. Edit English text in `strings.json`, then copy it to `translations/en.json`. The tests check that every language has the same keys and placeholders as English.
+
 ## Development
 
 See [product requirements](docs/requirements.md) and [implementation design](docs/design.md).
