@@ -305,6 +305,7 @@
             "name": "Source",
             "state": {
               "sensor": "Sensor",
+                            "tracker": "GPS tracker",
               "derived": "Derived from GPS"
             }
           }
@@ -436,6 +437,7 @@
             "name": "Speed source",
             "state": {
               "sensor": "Sensor",
+                            "tracker": "GPS tracker",
               "derived": "Derived from GPS"
             }
           }

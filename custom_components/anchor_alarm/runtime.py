@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from . import const as c
 from .engine import CommandError, WatchEngine
-from .inputs import is_unitless, numeric_reading, tracker_position
+from .inputs import is_unitless, numeric_reading, tracker_position, tracker_sog
 from .models import Session, Settings, Snapshot
 from .notifications import NotificationDispatcher
 from .samples import SampleBuffer
@@ -355,11 +355,12 @@ class BoatRuntime:
     @callback
     def _apply_tracker(self, state: State | None, mono: float, reported: datetime) -> None:
         pos = tracker_position(state)
-        if pos is None:
+        if state is None or pos is None:
             self.engine.on_gps_unavailable(mono)
             return
         lat, lon, acc = pos
-        if not self.engine.on_fix(mono, reported, lat, lon, acc):
+        sog = None if self.engine.settings.has_sog else tracker_sog(state)
+        if not self.engine.on_fix(mono, reported, lat, lon, acc, sog=sog):
             return
         if self.engine.armed:
             self._store.async_delay_save(self._session_checkpoint, CHECKPOINT_DELAY)

@@ -43,6 +43,18 @@ async def test_user_flow_rejects_presence_tracker(hass: HomeAssistant) -> None:
     assert result["errors"] == {c.CONF_TRACKER: "not_gps"}
 
 
+async def test_user_flow_accepts_victron_tracker(hass: HomeAssistant, victron_tracker) -> None:
+    tracker, attrs = victron_tracker
+    hass.states.async_set(tracker, "not_home", attrs)
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {c.CONF_BOAT_NAME: "Victron boat", c.CONF_TRACKER: tracker}
+    )
+    assert result["step_id"] == "inputs"
+
+
 async def test_tracker_in_use_warning(hass: HomeAssistant) -> None:
     entry = await setup_boat(hass)
     result = await hass.config_entries.flow.async_init(

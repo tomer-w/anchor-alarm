@@ -305,6 +305,7 @@
             "name": "Bron",
             "state": {
               "sensor": "Sensor",
+                            "tracker": "GPS-tracker",
               "derived": "Afgeleid van GPS"
             }
           }
@@ -436,6 +437,7 @@
             "name": "Bron snelheid",
             "state": {
               "sensor": "Sensor",
+                            "tracker": "GPS-tracker",
               "derived": "Afgeleid van GPS"
             }
           }

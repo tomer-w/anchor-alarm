@@ -305,6 +305,7 @@
             "name": "Quelle",
             "state": {
               "sensor": "Sensor",
+                            "tracker": "GPS-Tracker",
               "derived": "Aus GPS berechnet"
             }
           }
@@ -436,6 +437,7 @@
             "name": "Geschwindigkeitsquelle",
             "state": {
               "sensor": "Sensor",
+                            "tracker": "GPS-Tracker",
               "derived": "Aus GPS berechnet"
             }
           }

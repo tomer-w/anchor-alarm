@@ -7,6 +7,8 @@ import math
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import State
 
+from .geometry import MS_PER_KNOT
+
 ATTR_LATITUDE = "latitude"
 ATTR_LONGITUDE = "longitude"
 ATTR_GPS_ACCURACY = "gps_accuracy"
@@ -31,7 +33,7 @@ _SPEED_TO_KN = {
     "kt": 1.0,
     "kts": 1.0,
     "knots": 1.0,
-    "m/s": 1.0 / 0.514444,
+    "m/s": 1.0 / MS_PER_KNOT,
     "km/h": 1.0 / 1.852,
     "mph": 0.868976,
     "ft/s": 0.592484,
@@ -113,3 +115,11 @@ def tracker_position(state: State | None) -> tuple[float, float, float | None] |
     except TypeError, ValueError:
         acc = None
     return lat, lon, acc
+
+
+def tracker_sog(state: State) -> float | None:
+    """Read a tracker's `speed` attribute (m/s, the usual HA tracker unit) in knots."""
+    speed = state.attributes.get("speed")
+    if isinstance(speed, int | float) and not isinstance(speed, bool) and math.isfinite(speed) and speed >= 0:
+        return convert("speed", speed, "m/s")
+    return None
