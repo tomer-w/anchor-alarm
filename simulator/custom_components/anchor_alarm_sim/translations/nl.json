@@ -1,0 +1,309 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ankeralarm-simulator toevoegen",
+        "description": "Maakt een nep-GPS-tracker en scheepsinstrumenten rond het opgegeven beginpunt. Gebruik de simulatortracker in een apart testboot-item, nooit voor echte alarmen.",
+        "data": {
+          "name": "Naam",
+          "latitude": "Breedtegraad beginpunt",
+          "longitude": "Lengtegraad beginpunt"
+        }
+      }
+    },
+    "create_entry": {
+      "dashboard": "Om het dashboard toe te voegen, ga je naar Instellingen → Dashboards → Dashboard toevoegen → Community-dashboards → Ankeralarm-simulator en kies je Aanmaken. Herlaad de Home Assistant-pagina als de optie nog niet in de lijst staat. Voeg daarna een Smart Anchor Alarm-testboot toe die de tracker van deze simulator gebruikt en koppel die in de simulatoropties, zodat scenario's Laten vallen/Vast kunnen indrukken."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Gekoppelde testankerwacht",
+        "description": "Scenario's mogen alleen deze ankerwacht laten vallen, vastzetten en lichten, en alleen als deze de tracker van deze simulator gebruikt.",
+        "data": {
+          "bound_watch": "Testankerwacht"
+        }
+      }
+    }
+  },
+  "entity": {
+    "device_tracker": {
+      "tracker": {
+        "name": "GPS"
+      }
+    },
+    "sensor": {
+      "depth": {
+        "name": "Waterdiepte"
+      },
+      "wind_speed": {
+        "name": "Windsnelheid"
+      },
+      "wind_dir": {
+        "name": "Ware windrichting"
+      },
+      "awa": {
+        "name": "Schijnbare windhoek"
+      },
+      "sog": {
+        "name": "Snelheid over de grond"
+      },
+      "heading": {
+        "name": "Magnetische koers"
+      },
+      "variation": {
+        "name": "Magnetische miswijzing"
+      },
+      "status": {
+        "name": "Scenariostatus",
+        "state": {
+          "idle": "Inactief",
+          "starting": "Starten",
+          "running": "Actief",
+          "real_time": "Actief in realtime",
+          "action_failed": "Actie mislukt",
+          "finished": "Voltooid",
+          "stopped": "Gestopt"
+        },
+        "state_attributes": {
+          "scenario": {
+            "name": "Scenario",
+            "state": {
+              "calm_swing": "Rustig zwaaien",
+              "wind_shift_swing": "Zwaaien bij windshift",
+              "slow_drag": "Langzaam krabben",
+              "fast_drag": "Snel krabben",
+              "gps_dropout": "GPS-uitval",
+              "gps_noise": "GPS-ruis / sprongen",
+              "drop_and_set": "Laten vallen & vastzetten",
+              "marina_drift": "Drift in jachthaven"
+            }
+          },
+          "speed": {
+            "name": "Snelheid"
+          },
+          "running": {
+            "name": "Actief"
+          },
+          "phase": {
+            "name": "Fase",
+            "state": {
+              "drop": "Anker laten vallen",
+              "back_down": "Achteruit ingraven",
+              "drift": "Drijven",
+              "fall_back": "Terugvallen",
+              "set": "Anker vastzetten",
+              "swing": "Zwaaien",
+              "wind_shift": "Wind draait",
+              "hold_shifted": "Vasthouden na draaien",
+              "light_air": "Weinig wind",
+              "wind_returns": "Wind keert terug",
+              "drag": "Anker krabt",
+              "hold_outside": "Buiten blijven",
+              "swing_upwind": "Zwaaien tegen de wind in",
+              "drag_beam_on": "Dwars krabben",
+              "steady": "Stabiel",
+              "dropout": "GPS-uitval",
+              "recovered": "GPS hersteld",
+              "steady_end": "Stabiel (einde)",
+              "settle": "Tot rust komen",
+              "heading_off": "Koers uit",
+              "heading_restored": "Koers hersteld",
+              "marina": "Jachthavenmodus",
+              "outside": "Buiten de zone"
+            }
+          },
+          "error": {
+            "name": "Fout"
+          },
+          "bound_watch": {
+            "name": "Gekoppelde testankerwacht"
+          }
+        }
+      }
+    },
+    "number": {
+      "set_depth": {
+        "name": "Waterdiepte"
+      },
+      "set_wind_speed": {
+        "name": "Windsnelheid"
+      },
+      "set_wind_dir": {
+        "name": "Windrichting"
+      },
+      "set_awa": {
+        "name": "Schijnbare windhoek"
+      },
+      "set_sog": {
+        "name": "Snelheid over de grond"
+      },
+      "set_heading": {
+        "name": "Magnetische koers"
+      },
+      "set_variation": {
+        "name": "Magnetische miswijzing"
+      },
+      "set_accuracy": {
+        "name": "GPS-nauwkeurigheid"
+      },
+      "nudge_distance": {
+        "name": "Verschuifafstand"
+      }
+    },
+    "select": {
+      "scenario": {
+        "name": "Scenario",
+        "state": {
+          "calm_swing": "Rustig zwaaien",
+          "wind_shift_swing": "Zwaaien bij windshift",
+          "slow_drag": "Langzaam krabben",
+          "fast_drag": "Snel krabben",
+          "gps_dropout": "GPS-uitval",
+          "gps_noise": "GPS-ruis / sprongen",
+          "drop_and_set": "Laten vallen & vastzetten",
+          "marina_drift": "Drift in jachthaven"
+        }
+      },
+      "speed": {
+        "name": "Snelheid"
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Scenario starten"
+      },
+      "stop": {
+        "name": "Scenario stoppen"
+      },
+      "reset_position": {
+        "name": "Terug naar beginpunt"
+      },
+      "nudge_north": {
+        "name": "Naar noord verschuiven"
+      },
+      "nudge_east": {
+        "name": "Naar oost verschuiven"
+      },
+      "nudge_south": {
+        "name": "Naar zuid verschuiven"
+      },
+      "nudge_west": {
+        "name": "Naar west verschuiven"
+      }
+    },
+    "switch": {
+      "gps_off": {
+        "name": "GPS uit"
+      },
+      "heading_off": {
+        "name": "Koers uit"
+      }
+    }
+  },
+  "exceptions": {
+    "binding_required": {
+      "message": "Dit scenario heeft een gekoppelde testankerwacht nodig die de tracker van deze simulator gebruikt (simulatoropties)."
+    },
+    "bad_scenario": {
+      "message": "Onbekend scenario of onbekende snelheid."
+    },
+    "no_target": {
+      "message": "Selecteer één simulator."
+    },
+    "unknown_key": {
+      "message": "Onbekende simulatorwaarde {key}."
+    }
+  },
+  "services": {
+    "sim_set_position": {
+      "name": "Positie instellen",
+      "description": "Verplaatst de gesimuleerde boot naar coördinaten.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulatorapparaat."
+        },
+        "latitude": {
+          "name": "Breedtegraad",
+          "description": "Breedtegraad."
+        },
+        "longitude": {
+          "name": "Lengtegraad",
+          "description": "Lengtegraad."
+        }
+      }
+    },
+    "sim_move": {
+      "name": "Verplaatsen",
+      "description": "Verplaatst de gesimuleerde boot over een peiling en afstand.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulatorapparaat."
+        },
+        "bearing": {
+          "name": "Peiling",
+          "description": "Ware peiling."
+        },
+        "meters": {
+          "name": "Meters",
+          "description": "Afstand in meters."
+        }
+      }
+    },
+    "sim_set_sensor": {
+      "name": "Instrument instellen",
+      "description": "Stelt de waarde van een gesimuleerd instrument in.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulatorapparaat."
+        },
+        "key": {
+          "name": "Instrument",
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off of heading_off."
+        },
+        "value": {
+          "name": "Waarde",
+          "description": "Nieuwe waarde."
+        }
+      }
+    },
+    "sim_run_scenario": {
+      "name": "Scenario uitvoeren",
+      "description": "Voert een gescript scenario uit.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulatorapparaat."
+        },
+        "scenario": {
+          "name": "Scenario",
+          "description": "Naam van het scenario."
+        },
+        "speed": {
+          "name": "Snelheid",
+          "description": "Versnelling van de beweging: 1, 10 of 60 (alarmtimers blijven in realtime)."
+        }
+      }
+    },
+    "sim_stop": {
+      "name": "Stoppen",
+      "description": "Stopt het lopende scenario.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulatorapparaat."
+        }
+      }
+    }
+  },
+  "selector": {
+    "bound_watch": {
+      "options": {
+        "none": "Geen"
+      }
+    }
+  }
+}

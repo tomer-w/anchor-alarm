@@ -38,6 +38,10 @@ The integration registers the **Anchor Watch** community dashboard strategy and 
 
 The runtime samples new usable fixes while armed, at most once per 10 seconds. Samples are scoped to the session and bounded to 12 hours or 4,320 points; GPS interruptions can mark breaks in the track. The map endpoint checks access to the watch before returning its positions.
 
+## Localization
+
+Backend text comes from `strings.json` and `translations/<lang>.json`: config and options flows, entity names, states and attributes, exceptions, repair issues, and notification texts. The runtime loads notification messages and their placeholder values (alert levels, GPS status, fallback reasons) in the Home Assistant system language. Frontend text lives in `frontend/i18n.js` (and a table in the simulator's `anchor-alarm-sim.js`). It is selected from the user's `hass.locale.language` and falls back to the base language, then English. Device model names, default entry titles, and WebSocket error messages are not translatable through Home Assistant and stay in English.
+
 ## Simulator and verification
 
 [`simulator/custom_components/anchor_alarm_sim`](../simulator/custom_components/anchor_alarm_sim) is a separate integration with its own tracker, instruments, controls, and dashboard strategy. It advances scenario phases and publishes readings through Home Assistant. It can run against a bound watch only when that watch uses its tracker. The simulator does not replace or bypass watch evaluation. Release automation packages it as `anchor_alarm_sim.zip`.

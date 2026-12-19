@@ -3,6 +3,8 @@
 // loaded lazily by the card only when it is shown.
 // Nested modules carry the entry URL's ?v= so they can be cached long-term per release.
 const VERSION_QUERY = new URL(import.meta.url).search;
+const { pageLanguage, translate } = await import(`./i18n.js${VERSION_QUERY}`);
+const t = (key, vars) => translate(pageLanguage(), key, vars);
 
 const STRATEGY_TYPE = "anchor-watch";
 const CARD_TYPE = "anchor-alarm-map-card";
@@ -10,7 +12,7 @@ const CARD_TYPE = "anchor-alarm-map-card";
 class AnchorWatchStrategy extends HTMLElement {
   static async generate(config, hass) {
     const { generateDashboard } = await import(`./strategy.js${VERSION_QUERY}`);
-    return generateDashboard(hass, (config && config.title) || "Anchor Watch");
+    return generateDashboard(hass, config && config.title);
   }
 }
 
@@ -23,13 +25,13 @@ if (!window.customStrategies.some((s) => s.type === STRATEGY_TYPE && s.strategyT
   window.customStrategies.push({
     type: STRATEGY_TYPE,
     strategyType: "dashboard",
-    name: "Anchor Watch",
-    description: "Smart Anchor Alarm: map, safe zone, alarms and controls for each boat.",
+    name: t("dashboardTitle"),
+    description: t("dashboardDescription"),
     documentationURL: "https://github.com/tomer-w/anchor-alarm",
   });
 }
 
-const PLACEHOLDER = `<style>
+const placeholder = () => `<style>
   :host { display: block; }
   ha-card { overflow: hidden; height: 100%; }
   .ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
@@ -38,17 +40,19 @@ const PLACEHOLDER = `<style>
   .spin { width: 32px; height: 32px; border: 3px solid var(--divider-color, #ccc);
     border-top-color: var(--primary-color, #03a9f4); border-radius: 50%; animation: s 1s linear infinite; }
   @keyframes s { to { transform: rotate(360deg); } }
-</style><ha-card><div class="ph"><div class="spin"></div><div>Loading map…</div></div></ha-card>`;
+</style><ha-card><div class="ph"><div class="spin"></div><div class="msg"></div></div></ha-card>`;
 
 class AnchorAlarmMapCardLoader extends HTMLElement {
   constructor() {
     super();
     // Paint a same-size placeholder right away; the implementation replaces it.
-    this.attachShadow({ mode: "open" }).innerHTML = PLACEHOLDER;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = placeholder();
+    root.querySelector(".msg").textContent = t("loading");
   }
 
   setConfig(config) {
-    if (!config || !config.entity) throw new Error("entity (the boat's anchor location sensor) is required");
+    if (!config || !config.entity) throw new Error(t("entityRequired"));
     this._config = config;
     if (this._impl) this._impl.setConfig(config);
   }
@@ -71,7 +75,7 @@ class AnchorAlarmMapCardLoader extends HTMLElement {
           const ph = this.shadowRoot.querySelector(".ph");
           if (ph) {
             ph.className = "ph err";
-            ph.textContent = `Map failed to load: ${(err && err.message) || err}. Reload the page to retry.`;
+            ph.textContent = t("loadFailed", { error: (err && err.message) || err });
           }
         });
     }
@@ -108,8 +112,8 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === CARD_TYPE)) {
   window.customCards.push({
     type: CARD_TYPE,
-    name: "Anchor zone map",
-    description: "Safe zone (circle or wind-shaped sector), boat heading, track and heatmap.",
+    name: t("cardName"),
+    description: t("cardDescription"),
     preview: false,
   });
 }

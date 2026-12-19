@@ -28,28 +28,128 @@
   },
   "entity": {
     "device_tracker": {
-      "tracker": { "name": "GPS" }
+      "tracker": {
+        "name": "GPS"
+      }
     },
     "sensor": {
-      "depth": { "name": "Depth" },
-      "wind_speed": { "name": "Wind speed" },
-      "wind_dir": { "name": "True wind direction" },
-      "awa": { "name": "Apparent wind angle" },
-      "sog": { "name": "Speed over ground" },
-      "heading": { "name": "Magnetic heading" },
-      "variation": { "name": "Magnetic variation" },
-      "status": { "name": "Scenario status" }
+      "depth": {
+        "name": "Depth"
+      },
+      "wind_speed": {
+        "name": "Wind speed"
+      },
+      "wind_dir": {
+        "name": "True wind direction"
+      },
+      "awa": {
+        "name": "Apparent wind angle"
+      },
+      "sog": {
+        "name": "Speed over ground"
+      },
+      "heading": {
+        "name": "Magnetic heading"
+      },
+      "variation": {
+        "name": "Magnetic variation"
+      },
+      "status": {
+        "name": "Scenario status",
+        "state": {
+          "idle": "Idle",
+          "starting": "Starting",
+          "running": "Running",
+          "real_time": "Running in real time",
+          "action_failed": "Action failed",
+          "finished": "Finished",
+          "stopped": "Stopped"
+        },
+        "state_attributes": {
+          "scenario": {
+            "name": "Scenario",
+            "state": {
+              "calm_swing": "Calm swing",
+              "wind_shift_swing": "Wind shift swing",
+              "slow_drag": "Slow drag",
+              "fast_drag": "Fast drag",
+              "gps_dropout": "GPS dropout",
+              "gps_noise": "GPS noise / jumps",
+              "drop_and_set": "Drop & set",
+              "marina_drift": "Marina drift"
+            }
+          },
+          "speed": {
+            "name": "Speed"
+          },
+          "running": {
+            "name": "Running"
+          },
+          "phase": {
+            "name": "Phase",
+            "state": {
+              "drop": "Dropping anchor",
+              "back_down": "Backing down",
+              "drift": "Drifting",
+              "fall_back": "Falling back",
+              "set": "Setting anchor",
+              "swing": "Swinging",
+              "wind_shift": "Wind shifting",
+              "hold_shifted": "Holding after shift",
+              "light_air": "Light air",
+              "wind_returns": "Wind returning",
+              "drag": "Dragging",
+              "hold_outside": "Holding outside",
+              "swing_upwind": "Swinging upwind",
+              "drag_beam_on": "Dragging beam-on",
+              "steady": "Steady",
+              "dropout": "GPS dropout",
+              "recovered": "GPS recovered",
+              "steady_end": "Steady (end)",
+              "settle": "Settling",
+              "heading_off": "Heading off",
+              "heading_restored": "Heading restored",
+              "marina": "Marina mode",
+              "outside": "Outside the zone"
+            }
+          },
+          "error": {
+            "name": "Error"
+          },
+          "bound_watch": {
+            "name": "Bound test watch"
+          }
+        }
+      }
     },
     "number": {
-      "set_depth": { "name": "Depth" },
-      "set_wind_speed": { "name": "Wind speed" },
-      "set_wind_dir": { "name": "Wind direction" },
-      "set_awa": { "name": "Apparent wind angle" },
-      "set_sog": { "name": "Speed over ground" },
-      "set_heading": { "name": "Magnetic heading" },
-      "set_variation": { "name": "Magnetic variation" },
-      "set_accuracy": { "name": "GPS accuracy" },
-      "nudge_distance": { "name": "Nudge distance" }
+      "set_depth": {
+        "name": "Depth"
+      },
+      "set_wind_speed": {
+        "name": "Wind speed"
+      },
+      "set_wind_dir": {
+        "name": "Wind direction"
+      },
+      "set_awa": {
+        "name": "Apparent wind angle"
+      },
+      "set_sog": {
+        "name": "Speed over ground"
+      },
+      "set_heading": {
+        "name": "Magnetic heading"
+      },
+      "set_variation": {
+        "name": "Magnetic variation"
+      },
+      "set_accuracy": {
+        "name": "GPS accuracy"
+      },
+      "nudge_distance": {
+        "name": "Nudge distance"
+      }
     },
     "select": {
       "scenario": {
@@ -65,70 +165,144 @@
           "marina_drift": "Marina drift"
         }
       },
-      "speed": { "name": "Speed" }
+      "speed": {
+        "name": "Speed"
+      }
     },
     "button": {
-      "start": { "name": "Start scenario" },
-      "stop": { "name": "Stop scenario" },
-      "reset_position": { "name": "Back to origin" },
-      "nudge_north": { "name": "Nudge north" },
-      "nudge_east": { "name": "Nudge east" },
-      "nudge_south": { "name": "Nudge south" },
-      "nudge_west": { "name": "Nudge west" }
+      "start": {
+        "name": "Start scenario"
+      },
+      "stop": {
+        "name": "Stop scenario"
+      },
+      "reset_position": {
+        "name": "Back to origin"
+      },
+      "nudge_north": {
+        "name": "Nudge north"
+      },
+      "nudge_east": {
+        "name": "Nudge east"
+      },
+      "nudge_south": {
+        "name": "Nudge south"
+      },
+      "nudge_west": {
+        "name": "Nudge west"
+      }
     },
     "switch": {
-      "gps_off": { "name": "GPS off" },
-      "heading_off": { "name": "Heading off" }
+      "gps_off": {
+        "name": "GPS off"
+      },
+      "heading_off": {
+        "name": "Heading off"
+      }
     }
   },
   "exceptions": {
-    "binding_required": { "message": "This scenario needs a bound test watch that uses this simulator's tracker (simulator options)." },
-    "bad_scenario": { "message": "Unknown scenario or speed." },
-    "no_target": { "message": "Select one simulator." },
-    "unknown_key": { "message": "Unknown simulator value {key}." }
+    "binding_required": {
+      "message": "This scenario needs a bound test watch that uses this simulator's tracker (simulator options)."
+    },
+    "bad_scenario": {
+      "message": "Unknown scenario or speed."
+    },
+    "no_target": {
+      "message": "Select one simulator."
+    },
+    "unknown_key": {
+      "message": "Unknown simulator value {key}."
+    }
   },
   "services": {
     "sim_set_position": {
       "name": "Set position",
       "description": "Move the simulated boat to coordinates.",
       "fields": {
-        "device_id": { "name": "Simulator", "description": "Simulator device." },
-        "latitude": { "name": "Latitude", "description": "Latitude." },
-        "longitude": { "name": "Longitude", "description": "Longitude." }
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator device."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude."
+        }
       }
     },
     "sim_move": {
       "name": "Move",
       "description": "Move the simulated boat by a bearing and distance.",
       "fields": {
-        "device_id": { "name": "Simulator", "description": "Simulator device." },
-        "bearing": { "name": "Bearing", "description": "True bearing." },
-        "meters": { "name": "Meters", "description": "Distance in meters." }
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator device."
+        },
+        "bearing": {
+          "name": "Bearing",
+          "description": "True bearing."
+        },
+        "meters": {
+          "name": "Meters",
+          "description": "Distance in meters."
+        }
       }
     },
     "sim_set_sensor": {
       "name": "Set instrument",
       "description": "Set a simulated instrument value.",
       "fields": {
-        "device_id": { "name": "Simulator", "description": "Simulator device." },
-        "key": { "name": "Instrument", "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off or heading_off." },
-        "value": { "name": "Value", "description": "New value." }
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator device."
+        },
+        "key": {
+          "name": "Instrument",
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off or heading_off."
+        },
+        "value": {
+          "name": "Value",
+          "description": "New value."
+        }
       }
     },
     "sim_run_scenario": {
       "name": "Run scenario",
       "description": "Run a scripted scenario.",
       "fields": {
-        "device_id": { "name": "Simulator", "description": "Simulator device." },
-        "scenario": { "name": "Scenario", "description": "Scenario name." },
-        "speed": { "name": "Speed", "description": "Motion acceleration: 1, 10 or 60 (alarm timers stay real-time)." }
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator device."
+        },
+        "scenario": {
+          "name": "Scenario",
+          "description": "Scenario name."
+        },
+        "speed": {
+          "name": "Speed",
+          "description": "Motion acceleration: 1, 10 or 60 (alarm timers stay real-time)."
+        }
       }
     },
     "sim_stop": {
       "name": "Stop",
       "description": "Stop the running scenario.",
       "fields": {
-        "device_id": { "name": "Simulator", "description": "Simulator device." }
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator device."
+        }
+      }
+    }
+  },
+  "selector": {
+    "bound_watch": {
+      "options": {
+        "none": "None"
       }
     }
   }

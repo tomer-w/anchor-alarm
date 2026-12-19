@@ -1,0 +1,309 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ankeralarm-Simulator hinzufügen",
+        "description": "Erstellt einen simulierten GPS-Tracker und Bootsinstrumente rund um den angegebenen Ursprung. Verwende den Simulator-Tracker in einem separaten Testboot-Eintrag, niemals für echte Alarme.",
+        "data": {
+          "name": "Name",
+          "latitude": "Breitengrad des Ursprungs",
+          "longitude": "Längengrad des Ursprungs"
+        }
+      }
+    },
+    "create_entry": {
+      "dashboard": "Um das Dashboard hinzuzufügen, gehe zu Einstellungen → Dashboards → Dashboard hinzufügen → Community-Dashboards → Ankeralarm-Simulator und wähle dann Erstellen. Lade die Home-Assistant-Seite neu, falls die Option noch nicht aufgeführt ist. Füge danach in Smart Anchor Alarm ein Testboot hinzu, das den Tracker dieses Simulators verwendet, und verknüpfe es in den Simulator-Optionen, damit Szenarien „Anker werfen“ und „Anker eingefahren“ drücken können."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Verknüpfte Testwache",
+        "description": "Szenarien dürfen Anker werfen, einfahren und lichten nur für diese Wache auslösen, und nur, wenn sie den Tracker dieses Simulators verwendet.",
+        "data": {
+          "bound_watch": "Testwache"
+        }
+      }
+    }
+  },
+  "entity": {
+    "device_tracker": {
+      "tracker": {
+        "name": "GPS"
+      }
+    },
+    "sensor": {
+      "depth": {
+        "name": "Wassertiefe"
+      },
+      "wind_speed": {
+        "name": "Windgeschwindigkeit"
+      },
+      "wind_dir": {
+        "name": "Wahre Windrichtung"
+      },
+      "awa": {
+        "name": "Scheinbarer Windwinkel"
+      },
+      "sog": {
+        "name": "Fahrt über Grund"
+      },
+      "heading": {
+        "name": "Magnetischer Steuerkurs"
+      },
+      "variation": {
+        "name": "Missweisung"
+      },
+      "status": {
+        "name": "Szenariostatus",
+        "state": {
+          "idle": "Inaktiv",
+          "starting": "Startet",
+          "running": "Läuft",
+          "real_time": "Läuft in Echtzeit",
+          "action_failed": "Aktion fehlgeschlagen",
+          "finished": "Beendet",
+          "stopped": "Gestoppt"
+        },
+        "state_attributes": {
+          "scenario": {
+            "name": "Szenario",
+            "state": {
+              "calm_swing": "Ruhiges Schwojen",
+              "wind_shift_swing": "Schwojen bei Winddrehung",
+              "slow_drag": "Langsames Slippen",
+              "fast_drag": "Schnelles Slippen",
+              "gps_dropout": "GPS-Ausfall",
+              "gps_noise": "GPS-Rauschen / Sprünge",
+              "drop_and_set": "Werfen & Einfahren",
+              "marina_drift": "Drift im Hafen"
+            }
+          },
+          "speed": {
+            "name": "Geschwindigkeit"
+          },
+          "running": {
+            "name": "Läuft"
+          },
+          "phase": {
+            "name": "Phase",
+            "state": {
+              "drop": "Anker wird geworfen",
+              "back_down": "Anker wird eingefahren",
+              "drift": "Treibt",
+              "fall_back": "Fällt zurück",
+              "set": "Anker gräbt sich ein",
+              "swing": "Schwojt",
+              "wind_shift": "Wind dreht",
+              "hold_shifted": "Hält nach Winddrehung",
+              "light_air": "Schwachwind",
+              "wind_returns": "Wind kehrt zurück",
+              "drag": "Anker slippt",
+              "hold_outside": "Hält außerhalb",
+              "swing_upwind": "Schwojt in den Wind",
+              "drag_beam_on": "Slippt quer zum Wind",
+              "steady": "Stabil",
+              "dropout": "GPS-Ausfall",
+              "recovered": "GPS wieder da",
+              "steady_end": "Stabil (Ende)",
+              "settle": "Kommt zur Ruhe",
+              "heading_off": "Steuerkurs aus",
+              "heading_restored": "Steuerkurs wieder da",
+              "marina": "Hafenmodus",
+              "outside": "Außerhalb der Zone"
+            }
+          },
+          "error": {
+            "name": "Fehler"
+          },
+          "bound_watch": {
+            "name": "Verknüpfte Testwache"
+          }
+        }
+      }
+    },
+    "number": {
+      "set_depth": {
+        "name": "Wassertiefe"
+      },
+      "set_wind_speed": {
+        "name": "Windgeschwindigkeit"
+      },
+      "set_wind_dir": {
+        "name": "Windrichtung"
+      },
+      "set_awa": {
+        "name": "Scheinbarer Windwinkel"
+      },
+      "set_sog": {
+        "name": "Fahrt über Grund"
+      },
+      "set_heading": {
+        "name": "Magnetischer Steuerkurs"
+      },
+      "set_variation": {
+        "name": "Missweisung"
+      },
+      "set_accuracy": {
+        "name": "GPS-Genauigkeit"
+      },
+      "nudge_distance": {
+        "name": "Versatzschritt"
+      }
+    },
+    "select": {
+      "scenario": {
+        "name": "Szenario",
+        "state": {
+          "calm_swing": "Ruhiges Schwojen",
+          "wind_shift_swing": "Schwojen bei Winddrehung",
+          "slow_drag": "Langsames Slippen",
+          "fast_drag": "Schnelles Slippen",
+          "gps_dropout": "GPS-Ausfall",
+          "gps_noise": "GPS-Rauschen / Sprünge",
+          "drop_and_set": "Werfen & Einfahren",
+          "marina_drift": "Drift im Hafen"
+        }
+      },
+      "speed": {
+        "name": "Geschwindigkeit"
+      }
+    },
+    "button": {
+      "start": {
+        "name": "Szenario starten"
+      },
+      "stop": {
+        "name": "Szenario stoppen"
+      },
+      "reset_position": {
+        "name": "Zurück zum Ursprung"
+      },
+      "nudge_north": {
+        "name": "Nach Norden versetzen"
+      },
+      "nudge_east": {
+        "name": "Nach Osten versetzen"
+      },
+      "nudge_south": {
+        "name": "Nach Süden versetzen"
+      },
+      "nudge_west": {
+        "name": "Nach Westen versetzen"
+      }
+    },
+    "switch": {
+      "gps_off": {
+        "name": "GPS aus"
+      },
+      "heading_off": {
+        "name": "Steuerkurs aus"
+      }
+    }
+  },
+  "exceptions": {
+    "binding_required": {
+      "message": "Dieses Szenario benötigt eine verknüpfte Testwache, die den Tracker dieses Simulators verwendet (Simulator-Optionen)."
+    },
+    "bad_scenario": {
+      "message": "Unbekanntes Szenario oder unbekannte Geschwindigkeit."
+    },
+    "no_target": {
+      "message": "Wähle einen Simulator aus."
+    },
+    "unknown_key": {
+      "message": "Unbekannter Simulatorwert {key}."
+    }
+  },
+  "services": {
+    "sim_set_position": {
+      "name": "Position setzen",
+      "description": "Das simulierte Boot zu Koordinaten bewegen.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator-Gerät."
+        },
+        "latitude": {
+          "name": "Breitengrad",
+          "description": "Breitengrad."
+        },
+        "longitude": {
+          "name": "Längengrad",
+          "description": "Längengrad."
+        }
+      }
+    },
+    "sim_move": {
+      "name": "Bewegen",
+      "description": "Das simulierte Boot um Peilung und Distanz bewegen.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator-Gerät."
+        },
+        "bearing": {
+          "name": "Peilung",
+          "description": "Rechtweisende Peilung."
+        },
+        "meters": {
+          "name": "Meter",
+          "description": "Distanz in Metern."
+        }
+      }
+    },
+    "sim_set_sensor": {
+      "name": "Instrument setzen",
+      "description": "Einen simulierten Instrumentenwert setzen.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator-Gerät."
+        },
+        "key": {
+          "name": "Instrument",
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off oder heading_off."
+        },
+        "value": {
+          "name": "Wert",
+          "description": "Neuer Wert."
+        }
+      }
+    },
+    "sim_run_scenario": {
+      "name": "Szenario ausführen",
+      "description": "Ein vordefiniertes Szenario ausführen.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator-Gerät."
+        },
+        "scenario": {
+          "name": "Szenario",
+          "description": "Name des Szenarios."
+        },
+        "speed": {
+          "name": "Geschwindigkeit",
+          "description": "Bewegungsbeschleunigung: 1, 10 oder 60 (Alarm-Timer laufen weiter in Echtzeit)."
+        }
+      }
+    },
+    "sim_stop": {
+      "name": "Stoppen",
+      "description": "Das laufende Szenario stoppen.",
+      "fields": {
+        "device_id": {
+          "name": "Simulator",
+          "description": "Simulator-Gerät."
+        }
+      }
+    }
+  },
+  "selector": {
+    "bound_watch": {
+      "options": {
+        "none": "Keine"
+      }
+    }
+  }
+}

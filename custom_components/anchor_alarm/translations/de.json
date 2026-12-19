@@ -1,0 +1,983 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Boot hinzufügen",
+        "description": "Wähle den GPS-Gerätetracker, der die Position deines Boots meldet. Jeder `device_tracker` mit Breiten- und Längengrad funktioniert (Handy-App, Router, NMEA-Bridge oder der optionale Simulator). Der Alarm wertet jede erfolgreiche Statusmeldung als neuen Positionsfix.",
+        "data": {
+          "name": "Bootsname",
+          "tracker": "GPS-Tracker"
+        }
+      },
+      "tracker_in_use": {
+        "title": "Tracker bereits in Verwendung",
+        "description": "{tracker} wird bereits von einem anderen Boot verwendet. Zwei Boote brauchen normalerweise zwei verschiedene Tracker. Klicke auf „Senden“, um trotzdem fortzufahren."
+      },
+      "tracker_slow": {
+        "title": "Tracker aktualisiert zu langsam",
+        "description": "{tracker} hat sich zuletzt vor {age} s gemeldet. Die Ankerwache warnt, wenn die GPS-Position älter als {stale} s ist, und löst nach {lost} s einen kritischen Alarm aus. Sie braucht daher mindestens alle 10–20 s eine Position. Verwende ein Marine-GPS (NMEA 0183/2000, Signal K oder ESPHome) oder eine Handy-App mit hoher Genauigkeit und häufigen Standortaktualisierungen. Beide Grenzwerte kannst du später unter **Konfigurieren** anheben. Klicke auf „Senden“, um trotzdem fortzufahren."
+      },
+      "inputs": {
+        "title": "Optionale Instrumente und Benachrichtigungen",
+        "description": "Alle Eingaben sind optional. Der magnetische Steuerkurs muss angeben, wohin der Bug zeigt (nicht der Kurs über Grund). Die Missweisung ist nach Osten positiv, nach Westen negativ; wenn kein Missweisungssensor ausgewählt ist, gib deine lokale Missweisung ein. Bei einem Bug-Versatz ungleich null und ohne verwertbaren Steuerkurs wird die GPS-Position als Bug verwendet.",
+        "data": {
+          "depth_entity": "Wassertiefe",
+          "wind_speed_entity": "Windgeschwindigkeit",
+          "awa_entity": "Scheinbarer Windwinkel",
+          "wind_direction_entity": "Wahre Windrichtung",
+          "sog_entity": "Fahrt über Grund",
+          "heading_entity": "Magnetischer Steuerkurs",
+          "variation_entity": "Missweisung",
+          "roller_height": "Höhe der Bugrolle über Wasser",
+          "bow_offset": "Abstand GPS zum Bug",
+          "manual_declination": "Manuelle lokale Missweisung",
+          "notify_targets": "Benachrichtigungsziele"
+        }
+      },
+      "reconfigure": {
+        "title": "Boot neu konfigurieren",
+        "data": {
+          "name": "Bootsname",
+          "tracker": "GPS-Tracker"
+        }
+      }
+    },
+    "error": {
+      "not_gps": "Dieser Tracker meldet keinen Breiten- und Längengrad.",
+      "lift_first": "Lichte den Anker (beende die Ankerwache), bevor du den Tracker änderst."
+    },
+    "abort": {
+      "reconfigure_successful": "Das Boot wurde neu konfiguriert."
+    },
+    "create_entry": {
+      "dashboard": "Um das Dashboard hinzuzufügen, gehe zu Einstellungen → Dashboards → Dashboard hinzufügen → Community-Dashboards → Ankerwache und wähle dann Erstellen. Lade die Home-Assistant-Seite neu, falls die Option noch nicht aufgeführt ist."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instrumente und Benachrichtigungen",
+        "description": "Der magnetische Steuerkurs muss angeben, wohin der Bug zeigt. Die Missweisung ist nach Osten positiv, nach Westen negativ.",
+        "data": {
+          "depth_entity": "Wassertiefe",
+          "wind_speed_entity": "Windgeschwindigkeit",
+          "awa_entity": "Scheinbarer Windwinkel",
+          "wind_direction_entity": "Wahre Windrichtung",
+          "sog_entity": "Fahrt über Grund",
+          "heading_entity": "Magnetischer Steuerkurs",
+          "variation_entity": "Missweisung",
+          "roller_height": "Höhe der Bugrolle über Wasser",
+          "bow_offset": "Abstand GPS zum Bug",
+          "manual_declination": "Manuelle lokale Missweisung",
+          "notify_targets": "Benachrichtigungsziele"
+        }
+      },
+      "thresholds": {
+        "title": "Alarmschwellen",
+        "data": {
+          "warning_margin": "Warnzuschlag (Warngrenze = Kettenlänge + Zuschlag)",
+          "critical_margin": "Kritischer Zuschlag (Alarmradius = Kettenlänge + Zuschlag)",
+          "target_scope": "Ziel-Kettenverhältnis für empfohlene Kettenlänge",
+          "marina_radius": "Hafenradius",
+          "sog_threshold": "Geschwindigkeitsschwelle für Slippen",
+          "awa_limit": "Fenster für scheinbaren Windwinkel (±)",
+          "wind_shift_limit": "Schwelle für Winddrehung",
+          "min_wind": "Mindestwindgeschwindigkeit für Windprüfungen",
+          "sustain": "Haltezeit für Frühwarnungen",
+          "accuracy_limit": "Geringe GPS-Genauigkeit ab",
+          "stale_warn": "Warnung bei veraltetem GPS nach",
+          "stale_crit": "Kritisch bei veraltetem GPS nach",
+          "critical_repeat": "Wiederholintervall kritisch (0 = einmal)",
+          "heartbeat_time": "Uhrzeit der täglichen Statusmeldung (sendet deine Position)"
+        }
+      },
+      "zone": {
+        "title": "Sicherheitszone",
+        "data": {
+          "zone_shape": "Zonenform",
+          "sector_direction_mode": "Sektorrichtung",
+          "sector_half_angle": "Sektor-Halbwinkel",
+          "wind_smoothing": "Glättungsfenster Wind",
+          "inner_safe_radius": "Innerer Sicherheitsradius (0 = automatisch)"
+        }
+      }
+    },
+    "error": {
+      "stale_order": "Die kritische Zeit muss länger als die Warnzeit sein.",
+      "margin_order": "Der kritische Zuschlag muss größer als der Warnzuschlag sein."
+    }
+  },
+  "selector": {
+    "zone_shape": {
+      "options": {
+        "circle": "Kreis",
+        "wind_shaped": "Windsektor"
+      }
+    },
+    "sector_direction_mode": {
+      "options": {
+        "follow_wind": "Wind folgen",
+        "fixed_bearing": "Feste Peilung"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "anchor_watch_state": {
+        "name": "Ankerwache",
+        "state": {
+          "idle": "Inaktiv",
+          "dropped": "Anker geworfen",
+          "anchored": "Vor Anker",
+          "marina": "Hafen"
+        },
+        "state_attributes": {
+          "lift_armed": {
+            "name": "Lichten vorbereitet"
+          },
+          "session_id": {
+            "name": "Sitzungs-ID"
+          },
+          "drop_time": {
+            "name": "Zeitpunkt Ankerwurf"
+          },
+          "set_time": {
+            "name": "Zeitpunkt Anker eingefahren"
+          },
+          "depth_source": {
+            "name": "Quelle der Wassertiefe beim Ankerwurf",
+            "state": {
+              "explicit": "Eingegeben",
+              "live": "Live-Sensor",
+              "last_known": "Zuletzt bekannt"
+            }
+          },
+          "drop_method": {
+            "name": "Position beim Ankerwurf",
+            "state": {
+              "bow": "Bug (GPS plus Versatz)",
+              "gps": "GPS-Position",
+              "manual": "Manuell"
+            }
+          },
+          "set_method": {
+            "name": "Position beim Einfahren",
+            "state": {
+              "bow": "Bug (GPS plus Versatz)",
+              "gps": "GPS-Position"
+            }
+          },
+          "center_overridden": {
+            "name": "Anker manuell verschoben"
+          },
+          "tracker": {
+            "name": "GPS-Tracker"
+          }
+        }
+      },
+      "alarm_level": {
+        "name": "Alarmstufe",
+        "state": {
+          "off": "Aus",
+          "ok": "OK",
+          "warning": "Warnung",
+          "critical": "Kritisch"
+        },
+        "state_attributes": {
+          "active_reasons": {
+            "name": "Aktive Gründe"
+          },
+          "gps_status": {
+            "name": "GPS-Status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Warte auf ersten Fix",
+              "stale": "Veraltet",
+              "unavailable": "Nicht verfügbar"
+            }
+          },
+          "low_accuracy": {
+            "name": "Geringe GPS-Genauigkeit"
+          },
+          "last_known": {
+            "name": "Letzte bekannte Position"
+          },
+          "position_pending": {
+            "name": "Überschreitung wird bestätigt"
+          },
+          "unavailable_inputs": {
+            "name": "Nicht verfügbare Eingaben"
+          },
+          "wind_gate_open": {
+            "name": "Wind über Minimum"
+          }
+        }
+      },
+      "distance_to_anchor": {
+        "name": "Abstand zum Anker",
+        "state_attributes": {
+          "distance_to_boundary": {
+            "name": "Abstand zur Grenze"
+          },
+          "true_heading": {
+            "name": "Rechtweisender Steuerkurs"
+          },
+          "variation_source": {
+            "name": "Quelle der Missweisung",
+            "state": {
+              "sensor": "Sensor",
+              "manual": "Manuelle Missweisung",
+              "unknown": "Unbekannt"
+            }
+          },
+          "offset_unapplied": {
+            "name": "Bug-Versatz nicht angewendet"
+          },
+          "offset_reason": {
+            "name": "Bug-Versatz nicht angewendet, weil",
+            "state": {
+              "no_heading_sensor": "Kein Kurssensor",
+              "heading_unavailable": "Steuerkurs nicht verfügbar",
+              "variation_unknown": "Missweisung unbekannt"
+            }
+          },
+          "accuracy": {
+            "name": "GPS-Genauigkeit"
+          },
+          "low_accuracy": {
+            "name": "Geringe GPS-Genauigkeit"
+          },
+          "last_known": {
+            "name": "Letzte bekannte Position"
+          }
+        }
+      },
+      "bearing_to_anchor": {
+        "name": "Peilung zum Anker"
+      },
+      "alarm_radius": {
+        "name": "Alarmradius"
+      },
+      "rode_length": {
+        "name": "Kettenlänge"
+      },
+      "scope": {
+        "name": "Kettenverhältnis"
+      },
+      "depth_at_drop": {
+        "name": "Wassertiefe beim Ankerwurf"
+      },
+      "suggested_rode": {
+        "name": "Empfohlene Kettenlänge",
+        "state_attributes": {
+          "depth_used": {
+            "name": "Verwendete Wassertiefe"
+          },
+          "depth_source": {
+            "name": "Quelle der Wassertiefe",
+            "state": {
+              "live": "Live-Sensor",
+              "at_drop": "Beim Ankerwurf",
+              "last_known": "Zuletzt bekannt"
+            }
+          },
+          "target_scope": {
+            "name": "Ziel-Kettenverhältnis"
+          }
+        }
+      },
+      "sog": {
+        "name": "Fahrt über Grund",
+        "state_attributes": {
+          "source": {
+            "name": "Quelle",
+            "state": {
+              "sensor": "Sensor",
+              "derived": "Aus GPS berechnet"
+            }
+          }
+        }
+      },
+      "wind_shift_delta": {
+        "name": "Winddrehung",
+        "state_attributes": {
+          "reference": {
+            "name": "Referenzrichtung"
+          }
+        }
+      },
+      "gps_age": {
+        "name": "GPS-Alter",
+        "state_attributes": {
+          "gps_status": {
+            "name": "GPS-Status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Warte auf ersten Fix",
+              "stale": "Veraltet",
+              "unavailable": "Nicht verfügbar"
+            }
+          }
+        }
+      },
+      "anchor_location": {
+        "name": "Ankerposition",
+        "state": {
+          "set": "Gesetzt"
+        },
+        "state_attributes": {
+          "requested_shape": {
+            "name": "Gewünschte Zonenform",
+            "state": {
+              "circle": "Kreis",
+              "wind_shaped": "Windsektor"
+            }
+          },
+          "effective_shape": {
+            "name": "Verwendete Zonenform",
+            "state": {
+              "circle": "Kreis",
+              "wind_shaped": "Windsektor"
+            }
+          },
+          "requested_direction_mode": {
+            "name": "Gewünschte Sektorrichtung",
+            "state": {
+              "follow_wind": "Wind folgen",
+              "fixed_bearing": "Feste Peilung"
+            }
+          },
+          "effective_direction_mode": {
+            "name": "Verwendete Sektorrichtung",
+            "state": {
+              "follow_wind": "Wind folgen",
+              "fixed_bearing": "Feste Peilung"
+            }
+          },
+          "fallback_reason": {
+            "name": "Grund für Rückfall auf Kreis",
+            "state": {
+              "no_wind_sensor": "Kein Windrichtungssensor",
+              "fixed_bearing_unknown": "Feste Peilung unbekannt",
+              "direction_unavailable": "Windrichtung nicht verfügbar",
+              "direction_stale": "Windrichtung veraltet",
+              "speed_unavailable": "Windgeschwindigkeit nicht verfügbar",
+              "speed_stale": "Windgeschwindigkeit veraltet",
+              "low_wind": "Wind unter Minimum"
+            }
+          },
+          "revision": {
+            "name": "Revision"
+          },
+          "session_id": {
+            "name": "Sitzungs-ID"
+          },
+          "level": {
+            "name": "Alarmstufe",
+            "state": {
+              "off": "Aus",
+              "ok": "OK",
+              "warning": "Warnung",
+              "critical": "Kritisch"
+            }
+          },
+          "entry_id": {
+            "name": "Konfigurationseintrags-ID"
+          },
+          "fixed_bearing": {
+            "name": "Feste Sektorpeilung"
+          },
+          "inner_radius_auto": {
+            "name": "Automatischer Innenradius"
+          },
+          "wind_direction": {
+            "name": "Windrichtung"
+          },
+          "wind_speed": {
+            "name": "Windgeschwindigkeit"
+          },
+          "radius": {
+            "name": "Alarmradius"
+          },
+          "zone": {
+            "name": "Zone"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "position_warning": {
+        "name": "Positionswarnung",
+        "state_attributes": {
+          "pending_confirmation": {
+            "name": "Überschreitung wird bestätigt"
+          }
+        }
+      },
+      "position_alarm": {
+        "name": "Positionsalarm"
+      },
+      "drag": {
+        "name": "Anker slippt",
+        "state_attributes": {
+          "source": {
+            "name": "Geschwindigkeitsquelle",
+            "state": {
+              "sensor": "Sensor",
+              "derived": "Aus GPS berechnet"
+            }
+          }
+        }
+      },
+      "awa_out_of_window": {
+        "name": "Windwinkel außerhalb des Fensters",
+        "state_attributes": {
+          "enabled": {
+            "name": "Windsensor konfiguriert"
+          },
+          "wind_gate_open": {
+            "name": "Wind über Minimum"
+          }
+        }
+      },
+      "wind_shift": {
+        "name": "Winddrehung",
+        "state_attributes": {
+          "enabled": {
+            "name": "Windsensor konfiguriert"
+          },
+          "wind_gate_open": {
+            "name": "Wind über Minimum"
+          }
+        }
+      },
+      "gps_stale": {
+        "name": "GPS veraltet",
+        "state_attributes": {
+          "gps_status": {
+            "name": "GPS-Status",
+            "state": {
+              "ok": "OK",
+              "waiting": "Warte auf ersten Fix",
+              "stale": "Veraltet",
+              "unavailable": "Nicht verfügbar"
+            }
+          }
+        }
+      },
+      "watch_fault": {
+        "name": "Fehler der Ankerwache",
+        "state_attributes": {
+          "store_fault": {
+            "name": "Speicherfehler"
+          },
+          "samples_fault": {
+            "name": "Fehler beim Speichern der Spur"
+          },
+          "unavailable_inputs": {
+            "name": "Nicht verfügbare Eingaben"
+          },
+          "unitless_inputs": {
+            "name": "Eingaben ohne Einheit"
+          }
+        }
+      },
+      "notification_fault": {
+        "name": "Benachrichtigungsfehler",
+        "state_attributes": {
+          "configured_targets": {
+            "name": "Konfigurierte Ziele"
+          },
+          "failed_targets": {
+            "name": "Fehlerhafte Ziele"
+          },
+          "missing_targets": {
+            "name": "Fehlende Ziele"
+          },
+          "no_targets": {
+            "name": "Keine Ziele bei aktiver Wache"
+          }
+        }
+      }
+    },
+    "button": {
+      "drop_anchor": {
+        "name": "Anker werfen"
+      },
+      "anchor_set": {
+        "name": "Anker eingefahren"
+      },
+      "lift_anchor": {
+        "name": "Anker lichten (zweimal drücken)",
+        "state_attributes": {
+          "confirm_pending": {
+            "name": "Zum Lichten erneut drücken"
+          }
+        }
+      },
+      "marina_mode": {
+        "name": "Hafenmodus"
+      },
+      "rebaseline_wind": {
+        "name": "Windreferenz neu setzen"
+      },
+      "reset_sector_bearing": {
+        "name": "Sektorpeilung zurücksetzen"
+      }
+    },
+    "select": {
+      "zone_shape": {
+        "name": "Zonenform",
+        "state": {
+          "circle": "Kreis",
+          "wind_shaped": "Windsektor"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "Verwendet",
+            "state": {
+              "circle": "Kreis",
+              "wind_shaped": "Windsektor"
+            }
+          },
+          "fallback_reason": {
+            "name": "Grund für Rückfall auf Kreis",
+            "state": {
+              "no_wind_sensor": "Kein Windrichtungssensor",
+              "fixed_bearing_unknown": "Feste Peilung unbekannt",
+              "direction_unavailable": "Windrichtung nicht verfügbar",
+              "direction_stale": "Windrichtung veraltet",
+              "speed_unavailable": "Windgeschwindigkeit nicht verfügbar",
+              "speed_stale": "Windgeschwindigkeit veraltet",
+              "low_wind": "Wind unter Minimum"
+            }
+          }
+        }
+      },
+      "sector_direction_mode": {
+        "name": "Sektorrichtung",
+        "state": {
+          "follow_wind": "Wind folgen",
+          "fixed_bearing": "Feste Peilung"
+        },
+        "state_attributes": {
+          "effective": {
+            "name": "Verwendet",
+            "state": {
+              "follow_wind": "Wind folgen",
+              "fixed_bearing": "Feste Peilung"
+            }
+          },
+          "fallback_reason": {
+            "name": "Grund für Rückfall auf Kreis",
+            "state": {
+              "no_wind_sensor": "Kein Windrichtungssensor",
+              "fixed_bearing_unknown": "Feste Peilung unbekannt",
+              "direction_unavailable": "Windrichtung nicht verfügbar",
+              "direction_stale": "Windrichtung veraltet",
+              "speed_unavailable": "Windgeschwindigkeit nicht verfügbar",
+              "speed_stale": "Windgeschwindigkeit veraltet",
+              "low_wind": "Wind unter Minimum"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "alarm_radius_override": {
+        "name": "Alarmradius manuell",
+        "state_attributes": {
+          "calculated_radius": {
+            "name": "Berechneter Radius"
+          }
+        }
+      },
+      "warning_margin": {
+        "name": "Warnzuschlag"
+      },
+      "critical_margin": {
+        "name": "Kritischer Zuschlag"
+      },
+      "target_scope": {
+        "name": "Ziel-Kettenverhältnis"
+      },
+      "sector_half_angle": {
+        "name": "Sektor-Halbwinkel"
+      },
+      "inner_safe_radius": {
+        "name": "Innerer Sicherheitsradius",
+        "state_attributes": {
+          "automatic_radius": {
+            "name": "Automatischer Radius"
+          },
+          "applied_radius": {
+            "name": "Verwendeter Radius"
+          }
+        }
+      },
+      "fixed_sector_bearing": {
+        "name": "Feste Sektorpeilung",
+        "state_attributes": {
+          "explicit": {
+            "name": "Explizit gesetzt"
+          },
+          "set_bearing": {
+            "name": "Peilung Ankerwurf → Einfahrpunkt"
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "corrupt_store": {
+      "title": "Status der Ankerwache für {boat} konnte nicht geladen werden",
+      "description": "Die gespeicherte Ankerwache konnte nicht gelesen werden ({error}). Die Wache wird als inaktiv mit einem Fehler angezeigt. Prüfe die Position des Boots und starte eine neue Wache; stelle die Datei aus einem Backup wieder her, falls du die alte Sitzung brauchst."
+    },
+    "notify_targets_missing": {
+      "title": "Alarme für {boat} erreichen nicht jedes Handy",
+      "description": "Die Ankerwache für {boat} ist aktiv, aber diese Benachrichtigungsziele existieren nicht: {targets}. Möglicherweise wurde ein Handy umbenannt oder entfernt. Aktualisiere die Benachrichtigungsziele in den Optionen des Boots unter **Konfigurieren** und führe dann die Aktion **Testbenachrichtigung** aus."
+    },
+    "notify_targets_none": {
+      "title": "{boat} hat keine Benachrichtigungsziele",
+      "description": "Die Ankerwache für {boat} ist aktiv, aber es sind keine Benachrichtigungsziele konfiguriert, daher werden Alarme nur in Home Assistant angezeigt. Füge notify-Dienste in den Optionen des Boots unter **Konfigurieren** hinzu und führe dann die Aktion **Testbenachrichtigung** aus."
+    }
+  },
+  "exceptions": {
+    "no_fix": {
+      "message": "Kein aktueller GPS-Fix verfügbar."
+    },
+    "invalid_mode": {
+      "message": "Diese Aktion ist nicht verfügbar, solange die Wache im Zustand „{mode}“ ist."
+    },
+    "invalid_depth": {
+      "message": "Die Wassertiefe muss eine nicht negative Zahl sein."
+    },
+    "mixed_coordinates": {
+      "message": "Gib entweder Breite/Länge oder Peilung/Distanz an, nicht beides."
+    },
+    "incomplete_coordinates": {
+      "message": "Die Koordinaten sind unvollständig."
+    },
+    "invalid_coordinates": {
+      "message": "Die Koordinaten liegen außerhalb des gültigen Bereichs."
+    },
+    "invalid_distance": {
+      "message": "Die Distanz darf nicht negativ sein."
+    },
+    "invalid_radius": {
+      "message": "Der Radius muss eine positive Zahl sein."
+    },
+    "nothing_to_set": {
+      "message": "Nichts zu setzen: Gib eine Position, einen Radius oder reset_radius an."
+    },
+    "no_wind_direction": {
+      "message": "Keine aktuelle wahre Windrichtung verfügbar."
+    },
+    "persistence_failed": {
+      "message": "Der Status der Ankerwache konnte nicht gespeichert werden. Die Alarme laufen weiter, aber die Änderung kann bei einem Neustart verloren gehen."
+    },
+    "no_notify_targets": {
+      "message": "Es sind keine Benachrichtigungsziele konfiguriert."
+    },
+    "notify_failed": {
+      "message": "Benachrichtigung fehlgeschlagen für: {targets}."
+    },
+    "margin_order": {
+      "message": "Der kritische Zuschlag ({critical} m) muss größer als der Warnzuschlag ({warning} m) sein."
+    },
+    "inner_radius_too_large": {
+      "message": "Der Innenradius darf den Alarmradius ({radius} m) nicht überschreiten."
+    },
+    "no_target": {
+      "message": "Wähle ein Ankeralarm-Boot aus (Gerät oder Entität)."
+    },
+    "ambiguous_target": {
+      "message": "Das Ziel passt auf mehr als ein Boot; wähle genau eines aus."
+    },
+    "confirm_required": {
+      "message": "Setze confirm: true, um den Anker zu lichten."
+    },
+    "notify_title": {
+      "message": "Ankeralarm – {boat}"
+    },
+    "notify_warning": {
+      "message": "⚠️ Warnung: {reasons}. Abstand {distance} m, Radius {radius} m."
+    },
+    "notify_critical": {
+      "message": "🚨 KRITISCH: {reasons}. Abstand {distance} m, Radius {radius} m, GPS-Genauigkeit {accuracy} m."
+    },
+    "notify_critical_repeat": {
+      "message": "🚨 Weiterhin kritisch: {reasons}. Abstand {distance} m, Radius {radius} m."
+    },
+    "notify_all_clear": {
+      "message": "✅ Entwarnung. Abstand {distance} m, Radius {radius} m."
+    },
+    "notify_gps_stale": {
+      "message": "📡 GPS veraltet: seit {age} s kein Fix."
+    },
+    "notify_gps_recovered": {
+      "message": "📡 GPS-Fixes wieder verfügbar."
+    },
+    "notify_wind_shift": {
+      "message": "🌬️ Wind hat um {delta}° gegenüber der Referenz gedreht."
+    },
+    "notify_fallback": {
+      "message": "Die Windsektor-Zone ist auf einen Kreis zurückgefallen ({reason})."
+    },
+    "notify_fallback_recovered": {
+      "message": "Die Windsektor-Zone ist wieder aktiv."
+    },
+    "notify_anchor_set": {
+      "message": "⚓ Ankerwache aktiv — Radius {radius} m, Kette {rode} m, Kettenverhältnis {scope}:1, Zone {shape}."
+    },
+    "notify_targets_missing_note": {
+      "message": "⚠️ Diese Benachrichtigungsziele existieren nicht und erhalten keine Alarme: {targets}."
+    },
+    "notify_offset_unapplied": {
+      "message": "Der Bug-Versatz wurde nicht angewendet (kein verwertbarer Steuerkurs); die GPS-Position wurde als Bug verwendet."
+    },
+    "notify_marina_on": {
+      "message": "Hafenmodus an — Radius {radius} m."
+    },
+    "notify_marina_off": {
+      "message": "Hafenmodus aus; Wache beendet."
+    },
+    "notify_lifted": {
+      "message": "Anker gelichtet; Wache beendet."
+    },
+    "notify_restart": {
+      "message": "Home Assistant wurde während einer aktiven Sitzung neu gestartet ({mode}). GPS: {gps}. Stufe: {level}."
+    },
+    "notify_heartbeat": {
+      "message": "Ankerwache läuft: Stufe {level}, Abstand {distance} m von {radius} m, GPS-Alter {age} s, Position {lat}, {lon}."
+    },
+    "notify_test": {
+      "message": "Testbenachrichtigung von Smart Anchor Alarm."
+    },
+    "mode_idle": {
+      "message": "inaktiv"
+    },
+    "mode_dropped": {
+      "message": "Anker geworfen, nicht aktiv"
+    },
+    "mode_anchored": {
+      "message": "vor Anker"
+    },
+    "mode_marina": {
+      "message": "Hafen"
+    },
+    "shape_circle": {
+      "message": "Kreis"
+    },
+    "shape_wind_shaped": {
+      "message": "Windsektor"
+    },
+    "reason_position_critical": {
+      "message": "außerhalb der Sicherheitszone"
+    },
+    "reason_combined": {
+      "message": "Anker slippt bei abweichendem Windwinkel"
+    },
+    "reason_gps_lost": {
+      "message": "GPS verloren"
+    },
+    "reason_position_pending": {
+      "message": "außerhalb, wird bestätigt"
+    },
+    "reason_position_warning": {
+      "message": "nahe der Grenze"
+    },
+    "reason_drag": {
+      "message": "hohe Fahrt über Grund"
+    },
+    "reason_awa_out_of_window": {
+      "message": "Windwinkel außerhalb des Fensters"
+    },
+    "reason_wind_shift": {
+      "message": "Winddrehung"
+    },
+    "reason_gps_unavailable": {
+      "message": "GPS nicht verfügbar"
+    },
+    "reason_gps_stale": {
+      "message": "GPS veraltet"
+    },
+    "level_off": {
+      "message": "aus"
+    },
+    "level_ok": {
+      "message": "OK"
+    },
+    "level_warning": {
+      "message": "Warnung"
+    },
+    "level_critical": {
+      "message": "kritisch"
+    },
+    "gps_ok": {
+      "message": "OK"
+    },
+    "gps_waiting": {
+      "message": "warte auf ersten Fix"
+    },
+    "gps_stale": {
+      "message": "veraltet"
+    },
+    "gps_unavailable": {
+      "message": "nicht verfügbar"
+    },
+    "fallback_no_wind_sensor": {
+      "message": "kein Windrichtungssensor"
+    },
+    "fallback_fixed_bearing_unknown": {
+      "message": "feste Peilung unbekannt"
+    },
+    "fallback_direction_unavailable": {
+      "message": "Windrichtung nicht verfügbar"
+    },
+    "fallback_direction_stale": {
+      "message": "Windrichtung veraltet"
+    },
+    "fallback_speed_unavailable": {
+      "message": "Windgeschwindigkeit nicht verfügbar"
+    },
+    "fallback_speed_stale": {
+      "message": "Windgeschwindigkeit veraltet"
+    },
+    "fallback_low_wind": {
+      "message": "Wind unter Minimum"
+    }
+  },
+  "services": {
+    "drop_anchor": {
+      "name": "Anker werfen",
+      "description": "Den Ankerwurfpunkt an der aktuellen Bugposition speichern.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        },
+        "depth_m": {
+          "name": "Wassertiefe",
+          "description": "Wassertiefe in Metern am Ankerwurfpunkt (überschreibt den Tiefensensor)."
+        }
+      }
+    },
+    "anchor_set": {
+      "name": "Anker eingefahren",
+      "description": "Die Ankerwache nach dem Einfahren des Ankers aktivieren.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        }
+      }
+    },
+    "marina_mode": {
+      "name": "Hafenmodus",
+      "description": "Die aktuelle Position mit dem Hafenradius überwachen.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        }
+      }
+    },
+    "lift": {
+      "name": "Anker lichten",
+      "description": "Die aktuelle Wache beenden.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        },
+        "confirm": {
+          "name": "Bestätigen",
+          "description": "Muss true sein."
+        }
+      }
+    },
+    "set_anchor": {
+      "name": "Anker manuell setzen",
+      "description": "Die Ankerposition (absolut oder als Peilung und Distanz vom Boot) und/oder den Alarmradius setzen.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        },
+        "latitude": {
+          "name": "Breitengrad",
+          "description": "Breitengrad des Ankers."
+        },
+        "longitude": {
+          "name": "Längengrad",
+          "description": "Längengrad des Ankers."
+        },
+        "bearing": {
+          "name": "Peilung",
+          "description": "Rechtweisende Peilung vom Boot zum Anker."
+        },
+        "distance_m": {
+          "name": "Distanz",
+          "description": "Distanz in Metern vom Boot zum Anker."
+        },
+        "radius_m": {
+          "name": "Radius",
+          "description": "Manueller Alarmradius in Metern."
+        },
+        "reset_radius": {
+          "name": "Radius zurücksetzen",
+          "description": "Den manuellen Alarmradius entfernen."
+        }
+      }
+    },
+    "rebaseline_wind": {
+      "name": "Windreferenz neu setzen",
+      "description": "Die aktuelle wahre Windrichtung als Referenz für Winddrehungen verwenden.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        }
+      }
+    },
+    "test_notification": {
+      "name": "Testbenachrichtigung",
+      "description": "Eine Testnachricht an die konfigurierten Ziele senden.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        }
+      }
+    }
+  }
+}

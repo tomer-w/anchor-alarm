@@ -1,8 +1,11 @@
 // Dashboard generation for the "Anchor Watch" Community dashboard strategy.
+import { language, translate } from "./i18n.js";
+
 export const DOMAIN = "anchor_alarm";
 
 // Group visible anchor_alarm entities per device, keyed by translation_key.
 export function findBoats(hass, platform = DOMAIN) {
+  const lang = language(hass);
   const boats = new Map();
   for (const entry of Object.values(hass.entities || {})) {
     if (entry.platform !== platform || !entry.device_id || !entry.translation_key) continue;
@@ -11,7 +14,7 @@ export function findBoats(hass, platform = DOMAIN) {
       const device = (hass.devices || {})[entry.device_id];
       boats.set(entry.device_id, {
         deviceId: entry.device_id,
-        name: (device && (device.name_by_user || device.name)) || "Boat",
+        name: (device && (device.name_by_user || device.name)) || translate(lang, "boat"),
         entities: {},
       });
     }
@@ -39,7 +42,8 @@ const press = ({ entity }) => ({
   hold_action: { action: "more-info" },
 });
 
-export function boatCards(boat) {
+export function boatCards(boat, lang = "en") {
+  const t = (key) => translate(lang, key);
   const e = boat.entities;
   const cards = [];
   if (e["sensor.anchor_location"]) {
@@ -60,7 +64,7 @@ export function boatCards(boat) {
     "sensor.wind_shift_delta",
     "sensor.gps_age",
   ]);
-  if (status.length) cards.push({ type: "entities", title: "Status", entities: status, state_color: true });
+  if (status.length) cards.push({ type: "entities", title: t("status"), entities: status, state_color: true });
   const actions = pick(boat, [
     "button.drop_anchor",
     "button.anchor_set",
@@ -82,7 +86,7 @@ export function boatCards(boat) {
     "number.warning_margin",
     "number.critical_margin",
   ]);
-  if (zone.length) cards.push({ type: "entities", title: "Safe zone", entities: zone });
+  if (zone.length) cards.push({ type: "entities", title: t("safeZone"), entities: zone });
   const warnings = pick(boat, [
     "binary_sensor.position_warning",
     "binary_sensor.position_alarm",
@@ -93,7 +97,7 @@ export function boatCards(boat) {
     "binary_sensor.watch_fault",
     "binary_sensor.notification_fault",
   ]);
-  if (warnings.length) cards.push({ type: "entities", title: "Alarms", entities: warnings, state_color: true });
+  if (warnings.length) cards.push({ type: "entities", title: t("alarms"), entities: warnings, state_color: true });
   return cards;
 }
 
@@ -103,7 +107,9 @@ const slug = (text) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "boat";
 
-export function generateDashboard(hass, title = "Anchor Watch") {
+export function generateDashboard(hass, title) {
+  const lang = language(hass);
+  title = title || translate(lang, "dashboardTitle");
   const boats = findBoats(hass);
   if (!boats.length) {
     return {
@@ -115,8 +121,7 @@ export function generateDashboard(hass, title = "Anchor Watch") {
           cards: [
             {
               type: "markdown",
-              content:
-                "No Smart Anchor Alarm boats are visible. Add one under **Settings → Devices & services → Add integration → Smart Anchor Alarm**, then reload this page.",
+              content: translate(lang, "noBoats"),
             },
           ],
         },
@@ -129,7 +134,7 @@ export function generateDashboard(hass, title = "Anchor Watch") {
       title: boat.name,
       path: `boat-${slug(boat.name)}-${boat.deviceId.slice(0, 6)}`,
       icon: "mdi:anchor",
-      cards: boatCards(boat),
+      cards: boatCards(boat, lang),
     })),
   };
 }
