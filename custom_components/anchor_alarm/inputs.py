@@ -117,8 +117,8 @@ def tracker_position(state: State | None) -> tuple[float, float, float | None] |
     return lat, lon, acc
 
 
-def victron_tracker_sog(state: State) -> float | None:
-    """Read GPS speed in knots from a Victron tracker with a usable fix."""
+def tracker_sog(state: State) -> float | None:
+    """Read a tracker's `speed` attribute (m/s, the usual HA tracker unit) in knots."""
     speed = state.attributes.get("speed")
     if isinstance(speed, int | float) and not isinstance(speed, bool) and math.isfinite(speed) and speed >= 0:
         return convert("speed", speed, "m/s")

@@ -274,15 +274,23 @@ async def test_victron_configured_sog_takes_precedence(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize(("platform", "speed"), [("victron_gx", -1), ("mobile_app", 5), (None, 5)])
-async def test_tracker_speed_falls_back_to_derived(
-    hass: HomeAssistant, clock: FakeClock, platform: str | None, speed: int
-) -> None:
-    tracker = (
-        er.async_get(hass).async_get_or_create("device_tracker", platform, "gps_location").entity_id
-        if platform
-        else "device_tracker.unregistered_gps"
+async def test_generic_tracker_speed_used_as_sog(hass: HomeAssistant, clock: FakeClock) -> None:
+    tracker = "device_tracker.phone"
+    hass.states.async_set(tracker, "not_home", {"latitude": LAT, "longitude": LON, "speed": 1.028888})
+    entry = await setup_boat(hass, data={c.CONF_TRACKER: tracker})
+    await hass.services.async_call(
+        c.DOMAIN, "marina_mode", {"entity_id": eid(hass, "sensor", "alarm_level", entry)}, blocking=True
     )
+    assert entry.runtime_data.snapshot.sog == pytest.approx(2.0, abs=0.001)
+    assert entry.runtime_data.snapshot.sog_source == "tracker"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("speed", [-1, "fast", True, None])
+async def test_invalid_tracker_speed_falls_back_to_derived(
+    hass: HomeAssistant, clock: FakeClock, speed: object
+) -> None:
+    tracker = "device_tracker.phone"
     attrs = {"latitude": LAT, "longitude": LON, "source_type": "gps", "speed": speed}
     hass.states.async_set(tracker, "not_home", attrs)
     entry = await setup_boat(hass, data={c.CONF_TRACKER: tracker})

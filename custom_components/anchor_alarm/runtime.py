@@ -13,7 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED
 from homeassistant.core import Context, Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from . import const as c
 from .engine import CommandError, WatchEngine
-from .inputs import is_unitless, numeric_reading, tracker_position, victron_tracker_sog
+from .inputs import is_unitless, numeric_reading, tracker_position, tracker_sog
 from .models import Session, Settings, Snapshot
 from .notifications import NotificationDispatcher
 from .samples import SampleBuffer
@@ -35,7 +35,6 @@ _LOGGER = logging.getLogger(__name__)
 _monotonic = time.monotonic
 DECISION_HISTORY_SIZE = 32
 DECISION_TRACE_INTERVAL = 10
-_VICTRON_TRACKER_PLATFORMS = {"victron_gx", "victron_mqtt"}
 
 
 @callback
@@ -360,11 +359,7 @@ class BoatRuntime:
             self.engine.on_gps_unavailable(mono)
             return
         lat, lon, acc = pos
-        sog = None
-        if not self.engine.settings.has_sog:
-            entity = er.async_get(self.hass).async_get(state.entity_id)
-            if entity is not None and entity.platform in _VICTRON_TRACKER_PLATFORMS:
-                sog = victron_tracker_sog(state)
+        sog = None if self.engine.settings.has_sog else tracker_sog(state)
         if not self.engine.on_fix(mono, reported, lat, lon, acc, sog=sog):
             return
         if self.engine.armed:
