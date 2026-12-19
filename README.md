@@ -54,11 +54,11 @@ Open **Settings → Dashboards → Add dashboard → Community dashboards → An
 
 | Wind-shaped sector | Circle zone |
 | --- | --- |
-| [![Anchor Watch showing a wind-shaped sector and a wind-shift warning](docs/images/anchor-watch-sector.png)](docs/images/anchor-watch-sector.png) | [![Anchor Watch showing a circular safe zone and the boat track](docs/images/anchor-watch-circle.png)](docs/images/anchor-watch-circle.png) |
+| [![Anchor Watch showing a wind-shaped sector downwind of the anchor in a small cove](docs/images/anchor-watch-sector.png)](docs/images/anchor-watch-sector.png) | [![Anchor Watch showing a circular safe zone and the boat's swing track in the same cove](docs/images/anchor-watch-circle.png)](docs/images/anchor-watch-circle.png) |
 
 On a phone, the map and watch status stack vertically:
 
-<img src="docs/images/anchor-watch-mobile.png" alt="Mobile Anchor Watch dashboard showing a critical alert during simulated GPS loss" width="360">
+<img src="docs/images/anchor-watch-mobile.png" alt="Mobile Anchor Watch dashboard with the wind-shaped sector above the watch status" width="360">
 
 ## Configuration reference
 
@@ -86,7 +86,7 @@ Use a dedicated **Test Boat** to practice the drop/set workflow, check alerts, o
 
 Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps, drop and set, or marina drift. Faster playback speeds up simulated motion, not the watch's confirmation or staleness timers. For manual testing, use the sliders, nudge buttons, GPS-off and heading-off switches, or the `anchor_alarm_sim.sim_set_position`, `anchor_alarm_sim.sim_move`, `anchor_alarm_sim.sim_set_sensor`, `anchor_alarm_sim.sim_run_scenario`, and `anchor_alarm_sim.sim_stop` actions.
 
-![Simulator dashboard controls for scenarios, boat movement, and simulated instruments](docs/images/simulator-dashboard.png)
+![Simulator dashboard with the simulated boat's track, scenario controls, nudge buttons, and instrument sliders](docs/images/simulator-dashboard.png)
 
 ## Troubleshooting
 
