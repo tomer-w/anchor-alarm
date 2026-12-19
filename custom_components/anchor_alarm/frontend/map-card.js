@@ -83,12 +83,15 @@ export class AnchorZoneMap {
     }
     const state = hass.states[this.config.entity];
     if (!state) {
+      if (!this.entityMissing) console.debug("[anchor_alarm] Map entity unavailable");
+      this.entityMissing = true;
       const err = document.createElement("div");
       err.className = "err";
       err.textContent = this.t("entityNotFound", { entity: this.config.entity });
       this.mapEl.replaceChildren(err);
       return;
     }
+    this.entityMissing = false;
     this.state = state;
     const attrs = state.attributes;
     if (!this.map) {
@@ -135,6 +138,7 @@ export class AnchorZoneMap {
   }
 
   initMap(center) {
+    const started = performance.now();
     this.mapEl.querySelectorAll(".err").forEach((e) => e.remove());
     this.map = L.map(this.mapEl, { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
     this.map.setView(center || [0, 0], center ? 17 : 2);
@@ -153,11 +157,16 @@ export class AnchorZoneMap {
     setTimeout(() => this.hideLoading(), 2500);
     this.initTiles();
     this.startPolling();
+    console.debug("[anchor_alarm] Map initialized", {
+      ms: Math.round(performance.now() - started), hasCenter: Boolean(center),
+    });
   }
 
   async initTiles() {
+    const started = performance.now();
     try {
       const { token } = await this._hass.callWS({ type: "map_tiles/access_token" });
+      console.debug("[anchor_alarm] Basemap token received", { ms: Math.round(performance.now() - started) });
       this.token = token;
       this.tiles = L.tileLayer("/api/map_tiles/raster/{z}/{x}/{y}.png?token={token}", {
         token,
@@ -165,7 +174,12 @@ export class AnchorZoneMap {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(this.map);
       this.tileErrors = 0;
-      this.tiles.once("load", () => this.hideLoading());
+      this.tiles.once("load", () => {
+        console.debug("[anchor_alarm] First basemap load complete", {
+          ms: Math.round(performance.now() - started), hasTiles: this.tilesOk,
+        });
+        this.hideLoading();
+      });
       this.tiles.on("tileload", () => {
         this.tilesOk = true;
         this.tilesFailed = false;
@@ -175,6 +189,7 @@ export class AnchorZoneMap {
       this.tiles.on("tileerror", () => {
         this.tileErrors += 1;
         if (this.tileErrors > 4) {
+          if (!this.tilesFailed) console.debug("[anchor_alarm] Basemap tile failures; using fallback");
           this.tilesOk = false;
           this.tilesFailed = true;
           this.hideLoading();
@@ -184,15 +199,18 @@ export class AnchorZoneMap {
       });
       clearInterval(this.tokenTimer);
       this.tokenTimer = setInterval(async () => {
+        const refreshStarted = performance.now();
         try {
           const res = await this._hass.callWS({ type: "map_tiles/access_token" });
           this.tiles.options.token = res.token;
           this.tiles.redraw();
+          console.debug("[anchor_alarm] Basemap refreshed", { ms: Math.round(performance.now() - refreshStarted) });
         } catch (_err) {
-          /* keep the previous token */
+          console.debug("[anchor_alarm] Basemap refresh failed; keeping previous token");
         }
       }, TOKEN_REFRESH_MS);
     } catch (_err) {
+      console.debug("[anchor_alarm] Basemap setup failed", { ms: Math.round(performance.now() - started) });
       this.tilesOk = false;
       this.tilesFailed = true;
       this.hideLoading();
@@ -216,8 +234,10 @@ export class AnchorZoneMap {
   }
 
   async fetch() {
+    const started = performance.now();
     this.lastFetch = Date.now();
     const entryId = this.state && this.state.attributes.entry_id;
+    let outcome = entryId ? "failed" : "missing_entry";
     try {
       if (!entryId) throw new Error("no entry");
       const last = this.samples.length ? this.samples[this.samples.length - 1][0] : null;
@@ -237,6 +257,7 @@ export class AnchorZoneMap {
         this.samples = [];
       }
       this.data = res;
+      outcome = "received";
     } catch (_err) {
       this.data = null;
       this.samples = [];
@@ -245,6 +266,14 @@ export class AnchorZoneMap {
       this.fitView();
       this.renderBar();
       this.draw();
+      const ms = Math.round(performance.now() - started);
+      if (this.lastFetchOutcome !== outcome || this.lastFetch - this.lastFetchTrace >= 30_000) {
+        console.debug("[anchor_alarm] Map position update", {
+          outcome, ms, samples: this.samples.length, hasZone: Boolean(this.data?.zone),
+        });
+        this.lastFetchTrace = this.lastFetch;
+      }
+      this.lastFetchOutcome = outcome;
       if (this.again) {
         this.again = false;
         this.scheduleFetch(true);

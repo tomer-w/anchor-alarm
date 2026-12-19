@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -290,6 +292,9 @@ async def test_restart_restores_session(hass: HomeAssistant, clock: FakeClock) -
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(eid(hass, "sensor", "anchor_watch_state", entry)).state == c.MODE_ANCHORED
+    latest = entry.runtime_data.recent_decisions()
+    assert len(latest) == 1
+    assert (latest[0]["event"], latest[0]["mode"]) == ("startup", c.MODE_ANCHORED)
     assert any("restarted" in call.data["message"] for call in calls)
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -338,8 +343,67 @@ async def test_diagnostics_redacts(hass: HomeAssistant, clock: FakeClock) -> Non
     assert diag["snapshot"]["mode"] == c.MODE_ANCHORED
     assert diag["entry"]["options"][c.CONF_DEPTH] == "**REDACTED**"
     assert diag["unitless_inputs"] == ["depth"]
-    assert diag["notifications"]["last_error"] == "notify.**REDACTED** is not available"
+    assert diag["notifications"]["last_error"] == "service_missing"
+    assert any(item["mode"] == c.MODE_ANCHORED for item in diag["recent_decisions"])
+    assert all(
+        not {"bow_lat", "bow_lon", "anchor_lat", "anchor_lon", "session_id", "sector_axis"}.intersection(item)
+        for item in diag["recent_decisions"]
+    )
     assert "seabird" not in str(diag) and "alice" not in str(diag)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_notify_fault_does_not_expose_payload(
+    hass: HomeAssistant, clock: FakeClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    from custom_components.anchor_alarm.diagnostics import async_get_config_entry_diagnostics
+
+    async def fail(_call):
+        raise RuntimeError("private_device token=secret-token coords=37.123456,-5.234567")
+
+    hass.services.async_register("notify", "private_device", fail)
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["private_device"]})
+    caplog.set_level(logging.DEBUG, logger="custom_components.anchor_alarm")
+    await entry.runtime_data.notifier.async_send("private-message", event="test")
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    integration_logs = [
+        r.getMessage() for r in caplog.records if r.name.startswith("custom_components.anchor_alarm")
+    ]
+    assert any("outcome=service_failed" in line for line in integration_logs)
+    assert diagnostics["notifications"]["last_error"] == "service_failed"
+    for private in ("private_device", "secret-token", "37.123456", "-5.234567", "private-message"):
+        assert private not in str(diagnostics)
+        assert all(private not in line for line in integration_logs)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_decision_history_retains_transitions_and_bounds_routine_evaluations(
+    hass: HomeAssistant, clock: FakeClock
+) -> None:
+    from custom_components.anchor_alarm.runtime import DECISION_HISTORY_SIZE, DECISION_TRACE_INTERVAL
+
+    entry = await setup_boat(hass)
+    runtime = entry.runtime_data
+    runtime.evaluate()
+    assert [item["event"] for item in runtime.recent_decisions()] == ["startup"]
+    await anchor(hass, clock, entry)
+    history = runtime.recent_decisions()
+    assert any(item["event"] == "transition" and item["mode"] == c.MODE_ANCHORED for item in history)
+    assert any(item["suppressed_evaluations"] >= 1 for item in history)
+
+    for _ in range(DECISION_HISTORY_SIZE + 2):
+        clock.tick(DECISION_TRACE_INTERVAL)
+        runtime.evaluate()
+    history = runtime.recent_decisions()
+    assert len(history) == DECISION_HISTORY_SIZE
+    assert [item["time"] for item in history] == sorted({item["time"] for item in history})
+    assert all(item["event"] != "startup" for item in history)
+    assert history[-1]["gps_status"] == "stale"
+    await move(hass, clock, 270, 20)
+    latest = runtime.recent_decisions()[-1]
+    assert latest["event"] == "transition"
+    assert "gps_status" in latest["changes"]
+    assert latest["gps_status"] != "stale"
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

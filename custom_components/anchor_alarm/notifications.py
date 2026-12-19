@@ -86,37 +86,49 @@ class NotificationDispatcher:
         except KeyError, IndexError, ValueError:
             return template
 
-    async def async_send(self, message: str, critical: bool = False) -> None:
+    async def async_send(self, message: str, critical: bool = False, *, event: str) -> None:
         """Send one message to every configured target independently."""
         targets = self.targets
+        _LOGGER.debug("Notification dispatch: event=%s critical=%s targets=%d", event, critical, len(targets))
         if not targets:
             return
         title = await self.async_text("notify_title", boat=self.runtime.boat_name)
-        await asyncio.gather(*(self._send_one(t, title, message, critical) for t in targets))
+        await asyncio.gather(*(self._send_one(t, title, message, critical, event) for t in targets))
         self.runtime.notify_state_changed()
 
-    async def _send_one(self, target: str, title: str, message: str, critical: bool) -> None:
+    async def _send_one(self, target: str, title: str, message: str, critical: bool, event: str) -> None:
         data: dict[str, Any] = {"title": title, "message": message}
         if critical:
             # Sent to every target: notify groups forward it to phones, other services ignore it.
             data["data"] = critical_data()
+        missing = not self.hass.services.has_service("notify", target)
         try:
-            if not self.hass.services.has_service("notify", target):
+            if missing:
                 raise LookupError(_missing_error(target))
+            _LOGGER.debug("Calling notify service: event=%s", event)
             async with asyncio.timeout(SEND_TIMEOUT):
                 await self.hass.services.async_call("notify", target, data, blocking=True)
         except Exception as err:
+            reason = (
+                "service_missing"
+                if missing
+                else "timeout"
+                if isinstance(err, TimeoutError)
+                else "service_failed"
+            )
             if self.failed.get(target) != str(err):
-                _LOGGER.warning("Notification to notify.%s failed: %s", target, err)
+                _LOGGER.warning("Notification failed: %s (%s)", event, reason)
             self.failed[target] = str(err)
-            self.last_error = str(err)
+            self.last_error = reason
+            _LOGGER.debug("Notify service result: event=%s outcome=%s", event, reason)
         else:
             self.failed.pop(target, None)
+            _LOGGER.debug("Notify service result: event=%s outcome=accepted", event)
 
-    def dispatch(self, message: str, critical: bool = False) -> None:
+    def dispatch(self, message: str, critical: bool = False, *, event: str) -> None:
         """Fire-and-forget delivery outside the evaluation path."""
         self.runtime.entry.async_create_background_task(
-            self.hass, self.async_send(message, critical), f"{DOMAIN}_notify"
+            self.hass, self.async_send(message, critical, event=event), f"{DOMAIN}_notify"
         )
 
     # ------------------------------------------------------------------ repeats
@@ -134,7 +146,9 @@ class NotificationDispatcher:
         """Begin repeating for a critical episode."""
         self.stop_repeat()
         if self.repeat_interval <= 0:
+            _LOGGER.debug("Critical notification repeats disabled")
             return
+        _LOGGER.debug("Critical notification repeats started: interval_s=%s", self.repeat_interval)
         self._repeat_episode = episode
         self._schedule()
 
@@ -150,7 +164,7 @@ class NotificationDispatcher:
         message = await self.runtime.async_critical_message(repeat=True)
         if not self.runtime.critical_episode_active(episode):
             return
-        self.dispatch(message, critical=True)
+        self.dispatch(message, critical=True, event="critical_repeat")
         self._schedule()
 
     @callback
@@ -160,3 +174,4 @@ class NotificationDispatcher:
         if self._repeat_cancel is not None:
             self._repeat_cancel()
             self._repeat_cancel = None
+            _LOGGER.debug("Critical notification repeats stopped")

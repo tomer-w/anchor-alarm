@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 import logging
@@ -32,6 +33,8 @@ from .storage import CHECKPOINT_DELAY, CorruptStore, samples_store, session_stor
 
 _LOGGER = logging.getLogger(__name__)
 _monotonic = time.monotonic
+DECISION_HISTORY_SIZE = 32
+DECISION_TRACE_INTERVAL = 10
 
 
 @callback
@@ -102,6 +105,10 @@ def _fmt(value: float | None, digits: int = 0) -> str:
     return f"{value:.{digits}f}"
 
 
+def _rounded(value: float | None) -> float | None:
+    return round(value, 1) if value is not None else None
+
+
 class BoatRuntime:
     """Runtime for one boat (config entry)."""
 
@@ -117,6 +124,10 @@ class BoatRuntime:
         self._samples_store = samples_store(hass, entry.entry_id)
         self._unsubs: list[Callable[[], None]] = []
         self._prev: Snapshot = Snapshot()
+        self._recent_decisions: deque[dict[str, Any]] = deque(maxlen=DECISION_HISTORY_SIZE)
+        self._last_decision_trace = float("-inf")
+        self._last_confirmation_counts: tuple[int | float | None, ...] = ()
+        self._suppressed_evaluations = 0
         self._episode = 0
         self._critical_episode: int | None = None
         self._sampled_seq = -1
@@ -162,10 +173,11 @@ class BoatRuntime:
             data = await self._store.async_load()
             if data:
                 self.engine.session = Session.from_dict(data)
+            _LOGGER.debug("Session store load: outcome=%s", "loaded" if data else "empty")
             ir.async_delete_issue(self.hass, c.DOMAIN, f"corrupt_store_{self.entry.entry_id}")
         except (CorruptStore, ValueError, TypeError, HomeAssistantError) as err:
-            _LOGGER.error("Anchor watch state for %s could not be loaded: %s", self.boat_name, err)
-            self.store_fault = f"load: {err}"
+            self.store_fault = f"load: {type(err).__name__}"
+            _LOGGER.error("Anchor watch session could not be loaded (%s)", type(err).__name__)
             ir.async_create_issue(
                 self.hass,
                 c.DOMAIN,
@@ -173,20 +185,29 @@ class BoatRuntime:
                 is_fixable=False,
                 severity=ir.IssueSeverity.ERROR,
                 translation_key="corrupt_store",
-                translation_placeholders={"boat": self.boat_name, "error": str(err)},
+                translation_placeholders={"boat": self.boat_name, "error": type(err).__name__},
             )
         now = self.now()
         utc = dt_util.utcnow()
         self.engine.restore(now, utc)
+        _LOGGER.debug(
+            "Session restore: mode=%s armed=%s latched=%s",
+            self.engine.session.mode,
+            self.engine.armed,
+            self.engine.session.position_critical,
+        )
         try:
             sample_data = await self._samples_store.async_load()
+            _LOGGER.debug("Sample store load: outcome=%s", "loaded" if sample_data else "empty")
         except (CorruptStore, HomeAssistantError, ValueError) as err:
-            self.samples_fault = str(err)
+            self.samples_fault = f"load: {type(err).__name__}"
+            _LOGGER.warning("Map history could not be loaded (%s)", type(err).__name__)
             sample_data = None
         if self.engine.armed:
             self.samples.load(sample_data or {}, self.engine.session.session_id, utc.timestamp())
         else:
             self.samples.reset(None)
+        _LOGGER.debug("Map history restore: samples=%d", len(self.samples.samples))
 
         self._read_initial_states(now)
         self._subscribe()
@@ -208,7 +229,9 @@ class BoatRuntime:
         )
         self.listeners_ready = True
 
-        snap = self.engine.evaluate(self.now())
+        now = self.now()
+        snap = self.engine.evaluate(now)
+        self._trace_decision(self._prev, snap, now, "startup")
         self._prev = snap
         self.check_notify_targets()
         if snap.level == c.LEVEL_CRITICAL:
@@ -223,7 +246,7 @@ class BoatRuntime:
                 gps=snap.gps_status,
                 level=snap.level,
             )
-            self.notifier.dispatch(message, critical=snap.level == c.LEVEL_CRITICAL)
+            self.notifier.dispatch(message, critical=snap.level == c.LEVEL_CRITICAL, event="restart")
 
     def _read_initial_states(self, now: float) -> None:
         utc = dt_util.utcnow()
@@ -279,6 +302,12 @@ class BoatRuntime:
             return
         notifier.missing = missing
         notifier.no_targets = no_targets
+        _LOGGER.debug(
+            "Notify target status changed: configured=%d missing=%d none_while_armed=%s",
+            len(notifier.targets),
+            len(missing),
+            no_targets,
+        )
         if missing or no_targets:
             ir.async_create_issue(
                 self.hass,
@@ -304,12 +333,23 @@ class BoatRuntime:
         return "\n" + await self.notifier.async_text("notify_targets_missing_note", targets=targets)
 
     async def _async_flush(self) -> None:
+        _LOGGER.debug("Flushing anchor watch stores: armed=%s", self.engine.armed)
         try:
             await self._store.async_save(self.engine.session.as_dict())
             if self.engine.armed:
                 await self._samples_store.async_save(self.samples.as_dict())
-        except HomeAssistantError as err:  # pragma: no cover - disk failure
-            _LOGGER.error("Failed to flush anchor watch state: %s", err)
+        except (HomeAssistantError, OSError) as err:  # pragma: no cover - disk failure
+            _LOGGER.error("Failed to flush anchor watch state (%s)", type(err).__name__)
+        else:
+            _LOGGER.debug("Anchor watch stores flushed")
+
+    def _session_checkpoint(self) -> dict[str, Any]:
+        _LOGGER.debug("Writing scheduled session checkpoint")
+        return self.engine.session.as_dict()
+
+    def _sample_checkpoint(self) -> dict[str, Any]:
+        _LOGGER.debug("Writing scheduled map history checkpoint: samples=%d", len(self.samples.samples))
+        return self.samples.as_dict()
 
     # ------------------------------------------------------------------ inputs
     @callback
@@ -322,7 +362,7 @@ class BoatRuntime:
         if not self.engine.on_fix(mono, reported, lat, lon, acc):
             return
         if self.engine.armed:
-            self._store.async_delay_save(self.engine.session.as_dict, CHECKPOINT_DELAY)
+            self._store.async_delay_save(self._session_checkpoint, CHECKPOINT_DELAY)
 
     @callback
     def _apply_reading(self, key: str, entity_id: str, state: State | None, mono: float) -> None:
@@ -343,12 +383,12 @@ class BoatRuntime:
         new_state: State | None = event.data.get("new_state")
         reported = new_state.last_updated if new_state is not None else dt_util.utcnow()
         self._apply_tracker(new_state, self.now(), reported)
-        self.evaluate()
+        self.evaluate(trigger="tracker_change")
 
     @callback
     def _tracker_reported(self, event: Event) -> None:
         self._apply_tracker(event.data["new_state"], self.now(), event.data["last_reported"])
-        self.evaluate()
+        self.evaluate(trigger="tracker_report")
 
     @callback
     def _input_event(self, event: Event) -> None:
@@ -358,10 +398,10 @@ class BoatRuntime:
         for key, eid in input_entities(self.entry).items():
             if eid == entity_id:
                 self._apply_reading(key, eid, state, now)
-        self.evaluate()
+        self.evaluate(trigger="optional_input")
 
     async def _async_tick(self, _now: datetime) -> None:
-        self.evaluate()
+        self.evaluate(trigger="tick")
 
     # ------------------------------------------------------------------ evaluation
     def critical_episode_active(self, episode: int) -> bool:
@@ -384,10 +424,12 @@ class BoatRuntime:
         )
 
     @callback
-    def evaluate(self, context: Context | None = None) -> Snapshot:
+    def evaluate(self, context: Context | None = None, *, trigger: str = "runtime") -> Snapshot:
         """Evaluate and publish; schedule side effects for transitions."""
         prev = self._prev
-        snap = self.engine.evaluate(self.now())
+        now = self.now()
+        snap = self.engine.evaluate(now)
+        self._trace_decision(prev, snap, now, trigger)
         self._prev = snap
         self._record_sample(snap)
         if snap.position_alarm != prev.position_alarm and snap.mode == prev.mode:
@@ -403,6 +445,78 @@ class BoatRuntime:
             self.check_notify_targets()
         async_dispatcher_send(self.hass, self.signal)
         return snap
+
+    def recent_decisions(self) -> list[dict[str, Any]]:
+        """Return the retained decisions, oldest first."""
+        return list(self._recent_decisions)
+
+    def _trace_decision(self, prev: Snapshot, snap: Snapshot, now: float, trigger: str) -> None:
+        fields = (
+            "mode",
+            "level",
+            "reasons",
+            "gps_status",
+            "gps_stale",
+            "low_accuracy",
+            "position_pending",
+            "position_alarm",
+            "requested_shape",
+            "requested_direction_mode",
+            "effective_shape",
+            "effective_direction_mode",
+            "fallback_reason",
+            "offset_reason",
+            "revision",
+            "lift_armed",
+            "center_overridden",
+        )
+        changes = [key for key in fields if getattr(prev, key) != getattr(snap, key)]
+        progress = self.engine.decision_progress(now)
+        confirmation_counts = (progress["pending_count"], progress["clear_count"])
+        if self._last_confirmation_counts and confirmation_counts != self._last_confirmation_counts:
+            changes.append("confirmation_counts")
+        initial = trigger == "startup"
+        if not initial and not changes and now - self._last_decision_trace < DECISION_TRACE_INTERVAL:
+            self._suppressed_evaluations += 1
+            return
+        relative_axis = (
+            (snap.bearing_to_anchor - snap.sector_axis) % 360 - 180
+            if snap.bearing_to_anchor is not None and snap.sector_axis is not None
+            else None
+        )
+        decision = {
+            "time": dt_util.utcnow().isoformat(),
+            "event": "startup" if initial else "transition" if changes else "evaluation",
+            "trigger": trigger,
+            "changes": changes,
+            **{key: getattr(snap, key) for key in fields},
+            "distance_m": _rounded(snap.distance),
+            "boundary_m": _rounded(snap.distance_to_boundary),
+            "radius_m": _rounded(snap.radius),
+            "inner_radius_m": _rounded(snap.zone.inner_radius) if snap.zone else None,
+            "sector_half_angle_deg": _rounded(snap.zone.half_angle) if snap.zone else None,
+            "gps_age_s": _rounded(snap.gps_age),
+            "accuracy_m": _rounded(snap.accuracy),
+            "sog_kt": _rounded(snap.sog),
+            "sog_source": snap.sog_source,
+            "wind_speed_kt": _rounded(snap.wind_speed),
+            "wind_shift_deg": _rounded(snap.wind_shift_delta),
+            "awa_deg": _rounded(snap.awa),
+            "wind_gate_open": snap.wind_gate_open,
+            "sector_offset_deg": _rounded(relative_axis),
+            "variation_source": snap.variation_source,
+            "startup_store_fault": self.store_fault if initial else None,
+            "startup_samples_fault": self.samples_fault if initial else None,
+            "unavailable_inputs": sorted(self.unavailable_inputs),
+            "unitless_inputs": sorted(self.unitless_inputs),
+            **progress,
+            "suppressed_evaluations": self._suppressed_evaluations,
+        }
+        self._recent_decisions.append(decision)
+        self._last_confirmation_counts = confirmation_counts
+        self._last_decision_trace = now
+        self._suppressed_evaluations = 0
+        _LOGGER.debug("Watch decision: %s", decision)
 
     @callback
     def notify_state_changed(self) -> None:
@@ -427,7 +541,7 @@ class BoatRuntime:
             snap.low_accuracy,
             snap.offset_unapplied,
         ):
-            self._samples_store.async_delay_save(self.samples.as_dict, CHECKPOINT_DELAY)
+            self._samples_store.async_delay_save(self._sample_checkpoint, CHECKPOINT_DELAY)
 
     @callback
     def _fire_level_event(self, prev: Snapshot, snap: Snapshot, context: Context | None) -> None:
@@ -518,17 +632,20 @@ class BoatRuntime:
                     **extra,
                 )
             )
-        await self.notifier.async_send("\n".join(parts), critical)
+        await self.notifier.async_send("\n".join(parts), critical, event=",".join(key for key, _ in keys))
 
     async def _async_save_session(self, raise_errors: bool = True) -> None:
+        _LOGGER.debug("Saving anchor watch session: mode=%s", self.engine.session.mode)
         try:
             await self._store.async_save(self.engine.session.as_dict())
+            _LOGGER.debug("Anchor watch session saved")
             if self.store_fault and not self.store_fault.startswith("load:"):
                 self.store_fault = None
         except (HomeAssistantError, OSError) as err:
-            self.store_fault = str(err)
+            self.store_fault = f"save: {type(err).__name__}"
+            _LOGGER.error("Failed to save anchor watch session (%s)", type(err).__name__)
             if raise_errors:
-                raise HomeAssistantError(str(err)) from err
+                raise HomeAssistantError(self.store_fault) from None
 
     # ------------------------------------------------------------------ heartbeat
     def _setup_heartbeat(self) -> None:
@@ -558,19 +675,20 @@ class BoatRuntime:
             lat=_fmt(snap.bow_lat, 5),
             lon=_fmt(snap.bow_lon, 5),
         )
-        await self.notifier.async_send(message)
+        await self.notifier.async_send(message, event="heartbeat")
 
     # ------------------------------------------------------------------ commands
     async def _async_command(self, func: Callable[[], Any], context: Context | None = None) -> Any:
         try:
             result = func()
         except CommandError as err:
+            _LOGGER.debug("Watch command rejected: reason=%s", err.key)
             raise ServiceValidationError(
                 translation_domain=c.DOMAIN,
                 translation_key=err.key,
                 translation_placeholders=err.placeholders or None,
             ) from err
-        self.evaluate(context)
+        self.evaluate(context, trigger="command")
         try:
             await self._async_save_session()
         except HomeAssistantError as err:
@@ -602,7 +720,7 @@ class BoatRuntime:
         if self.engine.session.set_method == "gps" and self.engine.settings.bow_offset > 0:
             message += "\n" + await self.notifier.async_text("notify_offset_unapplied")
         message += await self._targets_note()
-        self.notifier.dispatch(message)
+        self.notifier.dispatch(message, event="anchor_set")
 
     async def async_marina(self, context: Context | None = None) -> None:
         """Arm marina mode."""
@@ -611,7 +729,7 @@ class BoatRuntime:
         self._sampled_seq = -1
         self._record_sample(self.snapshot)
         message = await self.notifier.async_text("notify_marina_on", radius=_fmt(self.snapshot.radius))
-        self.notifier.dispatch(message + await self._targets_note())
+        self.notifier.dispatch(message + await self._targets_note(), event="marina_on")
 
     async def async_lift_press(self, context: Context | None = None) -> bool:
         """Two-press lift via button."""
@@ -635,10 +753,12 @@ class BoatRuntime:
         try:
             await self._samples_store.async_remove()
         except HomeAssistantError as err:  # pragma: no cover - disk failure
-            self.samples_fault = str(err)
-        self.notifier.dispatch(
-            await self.notifier.async_text("notify_marina_off" if was_marina else "notify_lifted")
-        )
+            self.samples_fault = f"remove: {type(err).__name__}"
+            _LOGGER.warning("Map history could not be removed (%s)", type(err).__name__)
+        else:
+            _LOGGER.debug("Map history removed")
+        key = "notify_marina_off" if was_marina else "notify_lifted"
+        self.notifier.dispatch(await self.notifier.async_text(key), event=key)
 
     async def async_set_anchor(self, context: Context | None = None, **kwargs: Any) -> None:
         """Manual anchor/radius set."""
@@ -662,7 +782,7 @@ class BoatRuntime:
         """Send a test notification and report failures."""
         if not self.notifier.targets:
             raise ServiceValidationError(translation_domain=c.DOMAIN, translation_key="no_notify_targets")
-        await self.notifier.async_send(await self.notifier.async_text("notify_test"))
+        await self.notifier.async_send(await self.notifier.async_text("notify_test"), event="test")
         if self.notifier.failed:
             raise HomeAssistantError(
                 translation_domain=c.DOMAIN,
@@ -680,5 +800,5 @@ class BoatRuntime:
     def apply_settings(self) -> None:
         """Apply changed options without reloading."""
         self.engine.update_settings(settings_from_entry(self.entry))
-        self.evaluate()
+        self.evaluate(trigger="settings")
         self.check_notify_targets()

@@ -12,7 +12,7 @@ See the [product requirements](requirements.md) for expected behavior and the [R
 | Entity platforms, `services.py`, `notifications.py` | Publish readings, diagnostics and controls; validate and route actions; notify on watch and alarm transitions. |
 | `dashboard.py`, `frontend/`, `websocket.py` | Register the dashboard strategy and map card, render the effective zone, and serve session positions to authorized readers. |
 
-Config entries hold tracker and instrument assignments and watch options. Session storage holds the mode, captured positions and depth, armed geometry, session overrides, and position alarm state. On startup the runtime restores the session, reads the current entity states and resumes evaluation. Store failures and notification delivery failures are exposed as faults. Downloadable diagnostics redact coordinates, bearings, boat names, tracker and instrument entity IDs, notification targets, and session IDs, and scrub entity IDs from error text.
+Config entries hold tracker and instrument assignments and watch options. Session storage holds the mode, captured positions and depth, armed geometry, session overrides, and position alarm state. On startup the runtime restores the session, reads the current entity states and resumes evaluation. Store failures and notification delivery failures are exposed as faults. Downloadable diagnostics redact coordinates, bearings, boat names, tracker and instrument entity IDs, notification targets, and session IDs, and report fault categories instead of raw messages.
 
 The manifest lists `frontend` under `after_dependencies`, not `dependencies`: the watch, its entities, and notifications work without the frontend, and the dashboard and card are registered only when it is loaded.
 
@@ -43,3 +43,6 @@ The runtime samples new usable fixes while armed, at most once per 10 seconds. S
 [`simulator/custom_components/anchor_alarm_sim`](../simulator/custom_components/anchor_alarm_sim) is a separate integration with its own tracker, instruments, controls, and dashboard strategy. It advances scenario phases and publishes readings through Home Assistant. It can run against a bound watch only when that watch uses its tracker. The simulator does not replace or bypass watch evaluation. Release automation packages it as `anchor_alarm_sim.zip`.
 
 Python tests cover engine, geometry, configuration, integration lifecycle, and simulator scenarios. JavaScript tests cover frontend geometry and strategy generation. The [development commands](../README.md#development) run the suites locally.
+## Troubleshooting traces
+
+The runtime retains a bounded, per-entry history of alarm decisions in memory. It samples routine evaluations and records changes to alarm, GPS and zone state immediately. Diagnostics use an explicit allowlist for decision data; they don't include position history or raw error messages. See the README for how to capture startup and browser logs.

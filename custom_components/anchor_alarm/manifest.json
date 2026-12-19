@@ -10,6 +10,7 @@
   "integration_type": "device",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/tomer-w/anchor-alarm/issues",
+  "loggers": ["custom_components.anchor_alarm"],
   "requirements": [],
   "version": "0.1.1"
 }
