@@ -4,7 +4,6 @@ from __future__ import annotations
 
 DOMAIN = "anchor_alarm"
 NAME = "Smart Anchor Alarm"
-VERSION = "0.1.1"
 
 # Config entry data
 CONF_BOAT_NAME = "name"
@@ -135,6 +134,14 @@ FALLBACK_REASONS = [
 LIFT_WINDOW_S = 10.0
 CONFIRM_FIXES = 2
 CONFIRM_SECONDS = 5.0
+# A confirmed position alarm clears only after CONFIRM_FIXES inside fixes spanning
+# CONFIRM_SECONDS, each at least max(CLEAR_MARGIN_M, GPS accuracy) inside the boundary.
+CLEAR_MARGIN_M = 5.0
+# A position warning ends only after the boat stays this far inside the warning line for this long.
+WARNING_CLEAR_MARGIN_M = 2.0
+WARNING_CLEAR_S = 30.0
+# Once the wind-shaped zone is active, it falls back to the circle only below min wind minus this.
+MIN_WIND_HYSTERESIS_KN = 1.0
 DEFAULT_INNER_NO_DEPTH = 5.0
 INNER_DEPTH_FACTOR = 1.5
 SOG_WINDOW_S = 30.0

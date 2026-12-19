@@ -77,6 +77,7 @@ BINARY_SENSORS: tuple[AnchorBinaryDescription, ...] = (
             "store_fault": rt.store_fault,
             "samples_fault": rt.samples_fault,
             "unavailable_inputs": dict(rt.unavailable_inputs),
+            "unitless_inputs": dict(rt.unitless_inputs),
         },
     ),
     AnchorBinaryDescription(
@@ -87,6 +88,8 @@ BINARY_SENSORS: tuple[AnchorBinaryDescription, ...] = (
         attrs_fn=lambda rt: {
             "configured_targets": rt.notifier.targets,
             "failed_targets": sorted(rt.notifier.failed),
+            "missing_targets": list(rt.notifier.missing),
+            "no_targets": rt.notifier.no_targets,
         },
     ),
 )

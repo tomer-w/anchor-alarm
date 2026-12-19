@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from . import const as c
@@ -79,6 +80,14 @@ def _tracker_problem(hass: HomeAssistant, entity_id: str) -> str | None:
     return None
 
 
+def _tracker_age(hass: HomeAssistant, entity_id: str) -> float | None:
+    """Seconds since the tracker last reported, or None when unknown."""
+    state = hass.states.get(entity_id)
+    if state is None or state.state in ("unavailable", "unknown"):
+        return None
+    return max(0.0, (dt_util.utcnow() - state.last_reported).total_seconds())
+
+
 def _tracker_in_use(hass: HomeAssistant, entity_id: str, skip: str | None = None) -> bool:
     return any(
         e.data.get(c.CONF_TRACKER) == entity_id and e.entry_id != skip
@@ -117,7 +126,7 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
                 self._data = dict(user_input)
                 if _tracker_in_use(self.hass, user_input[c.CONF_TRACKER]):
                     return await self.async_step_tracker_in_use()
-                return await self.async_step_inputs()
+                return await self._async_check_tracker_age()
         schema = vol.Schema(
             {
                 vol.Required(c.CONF_BOAT_NAME, default="My boat"): str,
@@ -131,11 +140,33 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
     async def async_step_tracker_in_use(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Warn that another boat already uses this tracker."""
         if user_input is not None:
-            return await self.async_step_inputs()
+            return await self._async_check_tracker_age()
         return self.async_show_form(
             step_id="tracker_in_use",
             data_schema=vol.Schema({}),
             description_placeholders={"tracker": self._data[c.CONF_TRACKER]},
+        )
+
+    async def _async_check_tracker_age(self) -> ConfigFlowResult:
+        age = _tracker_age(self.hass, self._data[c.CONF_TRACKER])
+        if age is not None and age > float(c.DEFAULTS[c.CONF_STALE_WARN]):
+            return await self.async_step_tracker_slow()
+        return await self.async_step_inputs()
+
+    async def async_step_tracker_slow(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Warn that the tracker does not report often enough for the default staleness alarms."""
+        if user_input is not None:
+            return await self.async_step_inputs()
+        age = _tracker_age(self.hass, self._data[c.CONF_TRACKER]) or 0.0
+        return self.async_show_form(
+            step_id="tracker_slow",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "tracker": self._data[c.CONF_TRACKER],
+                "age": f"{age:.0f}",
+                "stale": f"{float(c.DEFAULTS[c.CONF_STALE_WARN]):.0f}",
+                "lost": f"{float(c.DEFAULTS[c.CONF_STALE_CRIT]):.0f}",
+            },
         )
 
     async def async_step_inputs(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

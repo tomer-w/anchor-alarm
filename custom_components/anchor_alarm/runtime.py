@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 import logging
 import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED
 from homeassistant.core import Context, Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
@@ -23,7 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from . import const as c
 from .engine import CommandError, WatchEngine
-from .inputs import numeric_reading, tracker_position
+from .inputs import is_unitless, numeric_reading, tracker_position
 from .models import Session, Settings, Snapshot
 from .notifications import NotificationDispatcher
 from .samples import SampleBuffer
@@ -31,6 +32,13 @@ from .storage import CHECKPOINT_DELAY, CorruptStore, samples_store, session_stor
 
 _LOGGER = logging.getLogger(__name__)
 _monotonic = time.monotonic
+
+
+@callback
+def _is_notify_event(event_data: Mapping[str, Any]) -> bool:
+    return event_data.get("domain") == "notify"
+
+
 DATA_FALLBACKS = {
     "direction_unavailable",
     "direction_stale",
@@ -117,6 +125,7 @@ class BoatRuntime:
         self.store_fault: str | None = None
         self.samples_fault: str | None = None
         self.unavailable_inputs: dict[str, str] = {}
+        self.unitless_inputs: dict[str, str] = {}
         self.listeners_ready = False
         self.signature: tuple = ()
         self.clock: Callable[[], float] = _monotonic
@@ -187,10 +196,21 @@ class BoatRuntime:
             )
         )
         self._setup_heartbeat()
+        self._unsubs.append(
+            self.hass.bus.async_listen(
+                EVENT_SERVICE_REGISTERED, self._notify_services_changed, event_filter=_is_notify_event
+            )
+        )
+        self._unsubs.append(
+            self.hass.bus.async_listen(
+                EVENT_SERVICE_REMOVED, self._notify_services_changed, event_filter=_is_notify_event
+            )
+        )
         self.listeners_ready = True
 
         snap = self.engine.evaluate(self.now())
         self._prev = snap
+        self.check_notify_targets()
         if snap.level == c.LEVEL_CRITICAL:
             self._episode += 1
             self._critical_episode = self._episode
@@ -234,7 +254,54 @@ class BoatRuntime:
         self._unsubs.clear()
         self.notifier.stop_repeat()
         self.listeners_ready = False
+        ir.async_delete_issue(self.hass, c.DOMAIN, self._targets_issue_id)
         await self._async_flush()
+
+    @property
+    def _targets_issue_id(self) -> str:
+        return f"notify_targets_{self.entry.entry_id}"
+
+    @callback
+    def _notify_services_changed(self, _event: Event) -> None:
+        self.check_notify_targets()
+
+    @callback
+    def check_notify_targets(self) -> None:
+        """While armed, flag notification targets that are missing or not configured."""
+        notifier = self.notifier
+        armed = self.engine.armed
+        failed_before = len(notifier.failed)
+        missing = notifier.missing_now() if armed else []
+        no_targets = armed and not notifier.targets
+        if (missing, no_targets) == (notifier.missing, notifier.no_targets):
+            if len(notifier.failed) != failed_before:
+                self.notify_state_changed()
+            return
+        notifier.missing = missing
+        notifier.no_targets = no_targets
+        if missing or no_targets:
+            ir.async_create_issue(
+                self.hass,
+                c.DOMAIN,
+                self._targets_issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key="notify_targets_missing" if missing else "notify_targets_none",
+                translation_placeholders={
+                    "boat": self.boat_name,
+                    "targets": ", ".join(f"notify.{t}" for t in missing),
+                },
+            )
+        else:
+            ir.async_delete_issue(self.hass, c.DOMAIN, self._targets_issue_id)
+        self.notify_state_changed()
+
+    async def _targets_note(self) -> str:
+        """Extra arm-notification line when some targets are missing."""
+        if not self.notifier.missing:
+            return ""
+        targets = ", ".join(f"notify.{t}" for t in self.notifier.missing)
+        return "\n" + await self.notifier.async_text("notify_targets_missing_note", targets=targets)
 
     async def _async_flush(self) -> None:
         try:
@@ -262,8 +329,13 @@ class BoatRuntime:
         value = numeric_reading(key, state)
         if value is None:
             self.unavailable_inputs[key] = entity_id if state is None else state.state
+            self.unitless_inputs.pop(key, None)
         else:
             self.unavailable_inputs.pop(key, None)
+            if is_unitless(key, state):
+                self.unitless_inputs[key] = entity_id
+            else:
+                self.unitless_inputs.pop(key, None)
         self.engine.on_reading(key, value, mono)
 
     @callback
@@ -327,6 +399,8 @@ class BoatRuntime:
         elif snap.level != c.LEVEL_CRITICAL:
             self.notifier.stop_repeat()
             self._critical_episode = None
+        if snap.mode != prev.mode:
+            self.check_notify_targets()
         async_dispatcher_send(self.hass, self.signal)
         return snap
 
@@ -527,6 +601,7 @@ class BoatRuntime:
         )
         if self.engine.session.set_method == "gps" and self.engine.settings.bow_offset > 0:
             message += "\n" + await self.notifier.async_text("notify_offset_unapplied")
+        message += await self._targets_note()
         self.notifier.dispatch(message)
 
     async def async_marina(self, context: Context | None = None) -> None:
@@ -535,9 +610,8 @@ class BoatRuntime:
         self.samples.reset(self.engine.session.session_id)
         self._sampled_seq = -1
         self._record_sample(self.snapshot)
-        self.notifier.dispatch(
-            await self.notifier.async_text("notify_marina_on", radius=_fmt(self.snapshot.radius))
-        )
+        message = await self.notifier.async_text("notify_marina_on", radius=_fmt(self.snapshot.radius))
+        self.notifier.dispatch(message + await self._targets_note())
 
     async def async_lift_press(self, context: Context | None = None) -> bool:
         """Two-press lift via button."""
@@ -607,3 +681,4 @@ class BoatRuntime:
         """Apply changed options without reloading."""
         self.engine.update_settings(settings_from_entry(self.entry))
         self.evaluate()
+        self.check_notify_targets()

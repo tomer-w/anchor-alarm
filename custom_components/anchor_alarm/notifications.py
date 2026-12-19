@@ -25,6 +25,10 @@ def normalize_target(target: str) -> str:
     return target.removeprefix("notify.").strip()
 
 
+def _missing_error(target: str) -> str:
+    return f"notify.{target} is not available"
+
+
 def critical_data() -> dict[str, Any]:
     """Companion-app payload for critical alerts (iOS and Android keys together)."""
     return {
@@ -43,6 +47,8 @@ class NotificationDispatcher:
         self.hass = hass
         self.runtime = runtime
         self.failed: dict[str, str] = {}
+        self.missing: list[str] = []
+        self.no_targets = False
         self.last_error: str | None = None
         self._repeat_cancel: Callable[[], None] | None = None
         self._repeat_episode: int | None = None
@@ -57,8 +63,16 @@ class NotificationDispatcher:
 
     @property
     def fault(self) -> bool:
-        """True when some configured target is failing."""
-        return bool(self.failed)
+        """True when a target is failing, missing or none is configured while armed."""
+        return bool(self.failed or self.missing or self.no_targets)
+
+    def missing_now(self) -> list[str]:
+        """Configured targets that have no registered notify service."""
+        missing = [t for t in self.targets if not self.hass.services.has_service("notify", t)]
+        for target in list(self.failed):
+            if target not in missing and self.failed[target] == _missing_error(target):
+                self.failed.pop(target)
+        return missing
 
     async def async_text(self, key: str, **placeholders: Any) -> str:
         """Translated message text."""
@@ -83,11 +97,12 @@ class NotificationDispatcher:
 
     async def _send_one(self, target: str, title: str, message: str, critical: bool) -> None:
         data: dict[str, Any] = {"title": title, "message": message}
-        if critical and target.startswith("mobile_app"):
+        if critical:
+            # Sent to every target: notify groups forward it to phones, other services ignore it.
             data["data"] = critical_data()
         try:
             if not self.hass.services.has_service("notify", target):
-                raise LookupError(f"notify.{target} is not available")
+                raise LookupError(_missing_error(target))
             async with asyncio.timeout(SEND_TIMEOUT):
                 await self.hass.services.async_call("notify", target, data, blocking=True)
         except Exception as err:

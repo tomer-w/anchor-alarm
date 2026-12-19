@@ -13,6 +13,24 @@ import {
   zoneOutline,
 } from "../../custom_components/anchor_alarm/frontend/geo.js";
 import { findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
+import { STRINGS, language, translate } from "../../custom_components/anchor_alarm/frontend/i18n.js";
+
+test("card strings: language pick, fallback and placeholders", () => {
+  assert.equal(language({ locale: { language: "en-GB" } }), "en");
+  assert.equal(language({ language: "xx" }), "en");
+  assert.equal(translate("xx", "recenter"), "Recenter");
+  assert.equal(translate("en", "samples", { count: 3, hours: "0.5" }), "3 pts · 0.5 h");
+  const constPy = readFileSync(new URL("../../custom_components/anchor_alarm/const.py", import.meta.url), "utf8");
+  const reasons = constPy.match(/FALLBACK_REASONS = \[([^\]]*)\]/)[1].match(/"(\w+)"/g).map((s) => s.slice(1, -1));
+  assert.ok(reasons.length >= 7);
+  for (const r of reasons) assert.ok(STRINGS.en[`fallback_${r}`], r);
+});
+
+test("map card never interpolates into innerHTML outside the static shell", () => {
+  const src = readFileSync(new URL("../../custom_components/anchor_alarm/frontend/map-card.js", import.meta.url), "utf8");
+  const uses = src.match(/innerHTML\s*=/g) || [];
+  assert.equal(uses.length, 1); // the constant shadow-root template
+});
 
 const cases = JSON.parse(readFileSync(new URL("../fixtures/zone_cases.json", import.meta.url)));
 

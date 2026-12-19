@@ -4,7 +4,7 @@
 
 Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anchor, and safe zone on a live map. Start with GPS alone, or add depth, wind, speed, and heading for more context. No Signal K server required.
 
-> **Safety aid only.** Keep a proper anchor watch. Alerts depend on your GPS feed, Home Assistant, and your notification setup.
+> **Safety aid only.** Keep a proper anchor watch. Alerts depend on your GPS feed, Home Assistant, and your notification setup. See [Limitations](#limitations).
 
 ## What you get
 
@@ -15,7 +15,7 @@ Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anch
 
 ## Quick start
 
-**You need:** Home Assistant **2026.12 or newer** and a `device_tracker` with latitude and longitude.
+**You need:** Home Assistant **2026.12 or newer** and a `device_tracker` with latitude and longitude that reports at least every 10–20 seconds. A marine GPS bridged through NMEA 0183/2000, Signal K, or ESPHome works well. The Companion App only works if it is set to send frequent, high-accuracy location updates; at its default rate a phone reports every few minutes when stationary, and the watch would raise a critical **GPS lost** alarm.
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -56,16 +56,37 @@ Open **Settings → Dashboards → Add dashboard → Community dashboards → An
 
 | Setting | What to know |
 | --- | --- |
-| GPS tracker | Required. Use a source with regular position updates. Accuracy worse than 50 m is flagged by default, not filtered out. GPS stale/lost thresholds default to 30/60 seconds. |
-| Depth and bow geometry | Depth is optional. Bow roller height defaults to 1 m; the GPS-to-bow offset defaults to 0 m. A nonzero offset needs a usable heading. |
+| GPS tracker | Required. It needs a position at least every 10–20 seconds: GPS is reported stale after 30 seconds (warning) and lost after 60 seconds (critical) by default. Setup asks you to confirm a tracker whose last report is older than 30 seconds. Accuracy worse than 50 m is flagged by default, not filtered out. |
+| Depth and bow geometry | Depth is optional. Bow roller height defaults to 1 m; the GPS-to-bow offset defaults to 0 m. A nonzero offset needs a usable heading. Depth and speed inputs without a unit of measurement are read as metres and knots and listed in the `unitless_inputs` attribute of **Watch fault**. |
 | Wind, speed, and heading | Optional inputs include wind speed, apparent wind angle, true wind direction, speed over ground (SOG), magnetic heading, and magnetic variation. A manual declination can supplement heading setup. |
 | Rode and scope | With a depth sensor, **Suggested rode** uses `(depth + bow roller height) × target scope` (default 5:1). It uses fresh depth first, then captured drop depth during a session, then last known depth. It does not set the alarm radius. |
-| Warning and critical margins | Defaults are 5 m and 15 m. In Anchored mode the normal warning boundary is rode plus the warning margin, and the outer alarm boundary is rode plus the critical margin. The critical margin must be larger. |
+| Warning and critical margins | Defaults are 5 m and 15 m. In Anchored mode the normal warning boundary is rode plus the warning margin, and the outer alarm boundary is rode plus the critical margin. The critical margin must be larger. A warning ends only after the boat stays more than 2 m inside the warning boundary for 30 seconds. |
 | Fixed radius | The radius override replaces the outer radius; Marina otherwise defaults to 15 m. The warning boundary is inset by the difference between the margins, capped so it stays at least halfway out. |
-| Zone shape | Circle by default. For a wind-shaped zone, set the sector half-angle and inner radius, then choose **Follow wind** or **Fixed bearing**. The watch falls back to a circle when it cannot determine a usable direction for the selected mode. |
-| Notifications | Configure one or more Home Assistant notify services. Warnings notify once per episode. Critical alerts repeat every two minutes by default (configurable; set to zero to disable). Companion App targets get platform-specific critical payloads. |
+| Zone shape | Circle by default. For a wind-shaped zone, set the sector half-angle and inner radius, then choose **Follow wind** or **Fixed bearing**. The watch falls back to a circle when it cannot determine a usable direction for the selected mode. Once the sector is active, it falls back for low wind only when wind speed drops 1 kn below the minimum. |
+| Notifications | Configure one or more Home Assistant notify services, including notify groups. Warnings notify once per episode. Critical alerts repeat every two minutes by default (configurable; set to zero to disable). Every target receives the critical payload (iOS critical sound and the Android alarm stream), so phones behind a notify group still break through Do Not Disturb. On iOS, allow **Critical Alerts** for the Companion App. While a watch is armed, **Notification fault** turns on and a repair issue appears if no targets are configured or a configured target does not exist; the arm notification names missing targets. |
+| Daily heartbeat | Optional **Daily heartbeat time** on the **Alarm thresholds** page of **Configure**. While a watch is armed, the watch sends one ordinary notification a day with level, distance, GPS age, and position, so silence means something is wrong. |
 
-The integration exposes watch and alarm state, anchor coordinates, range and bearing, rode and scope, GPS age, and individual alarm and fault indicators. Automations can use `anchor_alarm_level_changed` or target a boat by device or entity with `anchor_alarm.drop_anchor`, `anchor_alarm.anchor_set`, `anchor_alarm.marina_mode`, `anchor_alarm.lift` (`confirm: true`), `anchor_alarm.set_anchor`, `anchor_alarm.rebaseline_wind`, and `anchor_alarm.test_notification`.
+The integration exposes watch and alarm state, anchor coordinates, range and bearing, rode and scope, GPS age, and individual alarm and fault indicators. Automations can target a boat by device or entity with `anchor_alarm.drop_anchor`, `anchor_alarm.anchor_set`, `anchor_alarm.marina_mode`, `anchor_alarm.lift` (`confirm: true`), `anchor_alarm.set_anchor`, `anchor_alarm.rebaseline_wind`, and `anchor_alarm.test_notification`.
+
+Each alarm level change fires an `anchor_alarm_level_changed` event with these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `entry_id`, `device_id` | The boat's config entry and device. |
+| `session_id` | The watch session. |
+| `previous_level`, `level` | `off`, `ok`, `warning`, or `critical`. |
+| `reasons` | Active reasons, most severe first, such as `position_critical`, `gps_lost`, or `position_warning`. |
+| `mode` | `idle`, `dropped`, `anchored`, or `marina`. |
+| `cause` | `evaluation`, `session_started`, or `session_ended`. |
+| `timestamp` | UTC time of the change. |
+| `low_accuracy`, `gps_status` | GPS accuracy flag and `ok`, `waiting`, `stale`, or `unavailable`. |
+
+## Limitations
+
+- **Failures can be silent.** If Home Assistant, its host, the network, the notification service, or the phone stops working, the watch cannot alert you. Use the daily heartbeat so that a missing message tells you something is wrong.
+- **Keep an independent backup alarm**, such as a chartplotter or a standalone anchor-alarm app, and keep a proper watch in bad conditions.
+- **Alarms are only as good as the GPS feed.** A slow or noisy tracker delays alarms or causes false ones. A confirmed position alarm clears only after two fresh fixes over at least five seconds, each at least 5 m (or the reported GPS accuracy, if larger) inside the boundary.
+- **Rode is an estimate** from the drop and set positions and depth, not a measurement of chain paid out.
 
 ## Simulator
 
@@ -85,8 +106,11 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
 | Integration does not appear after a manual install | Check that `manifest.json` is directly inside the copied integration folder, then restart Home Assistant. |
 | Drop or Set fails | Check the watch mode and confirm that the assigned tracker has a fresh fix with usable coordinates. If its entity ID changed, update the boat's configuration. |
 | Wind-shaped zone displays as a circle | Follow wind needs fresh direction and wind speed at or above the configured minimum. In Fixed bearing mode, set a bearing or use the drop-to-set bearing. Marina always uses a circle. |
-| Phone stays silent | Run `anchor_alarm.test_notification` for the watch to check ordinary delivery. Confirm the target exists and the phone allows Companion App notifications and critical alerts where supported. |
+| Phone stays silent | Run `anchor_alarm.test_notification` for the watch to check ordinary delivery. Check **Notification fault** and **Settings → Repairs** for missing targets. Confirm the phone allows Companion App notifications and critical alerts where supported. |
+| GPS lost right after arming | The tracker reports too rarely. Make it report at least every 10–20 seconds, or raise the GPS stale and lost limits under **Configure** if you accept slower detection. |
 | Dashboard option is missing | Confirm the integration entry is loaded, then refresh the browser and reopen the Community dashboards picker. |
+
+To report a bug, open the boat's integration entry, choose **Download diagnostics** from its menu, and attach the file to a [GitHub issue](https://github.com/tomer-w/anchor-alarm/issues). Diagnostics redact coordinates, bearings, names, entity IDs, and notification targets.
 
 ## Development
 

@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work, or an alarm was missed, late, or false.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A missed, late, or false alarm is a safety problem. Put "Safety" in the title.
+        Please do not post coordinates, boat names, or phone names; the diagnostics file already redacts them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Mode (anchored or marina), zone shape, and what the boat and GPS were doing. Say if it happens with the simulator.
+  - type: input
+    id: version
+    attributes:
+      label: Smart Anchor Alarm version
+      placeholder: "0.1.1"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: input
+    id: tracker
+    attributes:
+      label: GPS source
+      description: For example a Companion App phone, an NMEA or Signal K bridge, or the simulator, and how often it reports.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: "Settings → Devices & services → Smart Anchor Alarm → ⋮ → Download diagnostics, then drag the file here."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      render: text

@@ -13,6 +13,7 @@ from homeassistant.helpers import (
     entity_registry as er,
 )
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from . import dashboard, services, websocket
 from .const import (
@@ -22,7 +23,6 @@ from .const import (
     DEFAULTS,
     DOMAIN,
     NAME,
-    VERSION,
 )
 from .runtime import AnchorConfigEntry, BoatRuntime, input_entities
 from .storage import samples_store, session_store
@@ -91,7 +91,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AnchorConfigEntry) -> bo
         name=entry.title,
         manufacturer=NAME,
         model="Anchor watch",
-        sw_version=VERSION,
+        sw_version=str((await async_get_integration(hass, DOMAIN)).version),
     )
     runtime = BoatRuntime(hass, entry)
     entry.runtime_data = runtime

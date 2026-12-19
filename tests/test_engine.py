@@ -178,7 +178,7 @@ def test_duplicate_evaluation_does_not_count_as_second_fix() -> None:
     assert not snap.position_alarm
 
 
-def test_critical_latched_on_gps_loss_cleared_by_inside_fix() -> None:
+def test_critical_latched_on_gps_loss_cleared_by_inside_fixes() -> None:
     h = Harness()
     h.anchor()
     h.t += 1
@@ -189,8 +189,127 @@ def test_critical_latched_on_gps_loss_cleared_by_inside_fix() -> None:
     assert snap.position_alarm and snap.gps_stale
     h.t += 1
     snap = h.fix(270, 30)
+    assert snap.position_alarm  # one inside fix is not enough
+    for _ in range(5):
+        h.t += 1
+        snap = h.fix(270, 30)
     assert not snap.position_alarm
+    assert snap.level == c.LEVEL_WARNING  # warning latch still holding
+    for _ in range(30):
+        h.t += 1
+        snap = h.fix(270, 30)
     assert snap.level == c.LEVEL_OK
+
+
+def test_critical_does_not_clear_on_boundary_jitter() -> None:
+    h = Harness()
+    snap = h.anchor()
+    radius = snap.radius
+    h.t += 1
+    h.fix(270, radius + 3)
+    h.t += 1
+    assert h.fix(270, radius + 3).position_alarm
+    # GPS noise around the boundary: inside fixes closer than the clear margin never clear it
+    for i in range(60):
+        h.t += 1
+        snap = h.fix(270, radius - 3 if i % 2 else radius + 2)
+        assert snap.position_alarm and snap.level == c.LEVEL_CRITICAL
+    for i in range(20):
+        h.t += 1
+        snap = h.fix(270, radius - 6 if i % 2 else radius + 1)
+        assert snap.position_alarm  # alternating outside resets the clear evidence
+
+
+def test_critical_clear_margin_follows_accuracy() -> None:
+    h = Harness()
+    snap = h.anchor()
+    radius = snap.radius
+    h.t += 1
+    h.fix(270, radius + 3)
+    h.t += 1
+    h.fix(270, radius + 3)
+    for _ in range(10):
+        h.t += 1
+        snap = h.fix(270, radius - 8, acc=12)
+    assert snap.position_alarm  # 8 m inside is within the 12 m accuracy
+    for _ in range(6):
+        h.t += 1
+        snap = h.fix(270, radius - 13, acc=12)
+    assert not snap.position_alarm
+
+
+def test_critical_clear_needs_two_fixes_not_just_time() -> None:
+    h = Harness()
+    snap = h.anchor()
+    radius = snap.radius
+    h.t += 1
+    h.fix(270, radius + 3)
+    h.t += 1
+    h.fix(270, radius + 3)
+    h.t += 1
+    h.fix(270, radius - 10)
+    snap = h.tick(20)  # stale fix, no new evidence
+    assert snap.position_alarm
+
+
+def test_warning_line_jitter_does_not_flap() -> None:
+    h = Harness()
+    snap = h.anchor()
+    line = snap.radius - 10  # warning band 15 - 5
+    levels = []
+    for i in range(120):
+        h.t += 1
+        levels.append(h.fix(270, line + (-1.5 if i % 2 else 1.5)).level)
+    assert set(levels) == {c.LEVEL_WARNING}  # latched from the first crossing, no flapping
+    for _ in range(30):
+        h.t += 1
+        assert h.fix(270, line - 2.5).level == c.LEVEL_WARNING
+    h.t += 1
+    assert h.fix(270, line - 2.5).level == c.LEVEL_OK
+
+
+def test_warning_release_needs_more_than_two_metres() -> None:
+    h = Harness()
+    snap = h.anchor()
+    line = snap.radius - 10
+    h.t += 1
+    assert h.fix(270, line + 1).position_warning
+    for _ in range(60):
+        h.t += 1
+        snap = h.fix(270, line - 1.5)
+    assert snap.position_warning
+
+
+def test_low_wind_fallback_has_hysteresis() -> None:
+    h = _wind_harness()
+    h.engine.update_settings(h.engine.clone_settings(zone_shape=c.SHAPE_WIND_SHAPED))
+    assert _feed(h, 2, wind_speed=12, wind_dir=90, awa=0, sog=0).effective_shape == c.SHAPE_WIND_SHAPED
+    snap = _feed(h, 1, wind_speed=4.5, wind_dir=90, awa=0, sog=0)  # min_wind 5, hysteresis 1 kn
+    assert snap.effective_shape == c.SHAPE_WIND_SHAPED
+    snap = _feed(h, 1, wind_speed=3.9, wind_dir=90, awa=0, sog=0)
+    assert snap.fallback_reason == "low_wind"
+    snap = _feed(h, 1, wind_speed=4.5, wind_dir=90, awa=0, sog=0)
+    assert snap.effective_shape == c.SHAPE_CIRCLE
+    assert _feed(h, 1, wind_speed=5, wind_dir=90, awa=0, sog=0).effective_shape == c.SHAPE_WIND_SHAPED
+
+
+def test_shape_flip_keeps_pending_when_outside_both_zones() -> None:
+    h = _wind_harness()
+    h.engine.update_settings(h.engine.clone_settings(zone_shape=c.SHAPE_WIND_SHAPED))
+    radius = _feed(h, 2, wind_speed=12, wind_dir=90, awa=0, sog=0).radius
+    h.t += 1
+    h.engine.on_reading("wind_speed", 12, h.t)
+    h.engine.on_reading("wind_dir", 90, h.t)
+    snap = h.fix(270, radius + 5)
+    assert snap.position_pending and snap.effective_shape == c.SHAPE_WIND_SHAPED
+    h.t += 1
+    h.engine.on_reading("wind_speed", 1, h.t)  # flips to circle; boat still outside
+    snap = h.engine.evaluate(h.t)
+    assert snap.effective_shape == c.SHAPE_CIRCLE and snap.position_pending
+    h.t += 1
+    h.engine.on_reading("wind_speed", 12, h.t)
+    snap = h.fix(270, radius + 5)
+    assert snap.position_alarm  # second outside fix confirms despite the flips
 
 
 def test_gps_staleness_timeline() -> None:
