@@ -65,6 +65,7 @@ def _level_attrs(rt: BoatRuntime, s: Snapshot) -> dict[str, Any]:
         "position_pending": s.position_pending,
         "unavailable_inputs": sorted(rt.unavailable_inputs),
         "wind_gate_open": s.wind_gate_open,
+        "snoozed_until": rt.snoozed_until.isoformat() if rt.snoozed_until else None,
     }
 
 

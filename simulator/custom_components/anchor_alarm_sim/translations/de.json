@@ -12,14 +12,14 @@
       }
     },
     "create_entry": {
-      "dashboard": "Um das Dashboard hinzuzufügen, gehe zu Einstellungen → Dashboards → Dashboard hinzufügen → Community-Dashboards → Ankeralarm-Simulator und wähle dann Erstellen. Lade die Home-Assistant-Seite neu, falls die Option noch nicht aufgeführt ist. Füge danach in Smart Anchor Alarm ein Testboot hinzu, das den Tracker dieses Simulators verwendet, und verknüpfe es in den Simulator-Optionen, damit Szenarien „Anker werfen“ und „Anker eingefahren“ drücken können."
+      "dashboard": "Um das Dashboard hinzuzufügen, gehe zu Einstellungen → Dashboards → Dashboard hinzufügen → Community-Dashboards → Ankeralarm-Simulator und wähle Erstellen. Lade die Home-Assistant-Seite neu, falls die Option noch nicht aufgeführt ist. Füge dann ein Smart-Anchor-Alarm-Testboot hinzu, das den Tracker dieses Simulators nutzt. Szenarien steuern dieses Boot automatisch; binde nur dann eines in den Simulator-Optionen, wenn mehrere Boote den Tracker nutzen."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Verknüpfte Testwache",
-        "description": "Szenarien dürfen Anker werfen, einfahren und lichten nur für diese Wache auslösen, und nur, wenn sie den Tracker dieses Simulators verwendet.",
+        "description": "Szenarien dürfen nur diese Wache ankern, setzen und beenden, und nur, wenn sie den Tracker dieses Simulators nutzt. Leer lassen, um das einzige Boot mit diesem Tracker zu verwenden.",
         "data": {
           "bound_watch": "Testwache"
         }
@@ -203,7 +203,7 @@
   },
   "exceptions": {
     "binding_required": {
-      "message": "Dieses Szenario benötigt eine verknüpfte Testwache, die den Tracker dieses Simulators verwendet (Simulator-Optionen)."
+      "message": "Szenarien brauchen eine Testwache, die den Tracker dieses Simulators nutzt. Füge ein Smart-Anchor-Alarm-Boot mit diesem Tracker hinzu oder binde eines in den Simulator-Optionen, wenn mehrere Boote ihn nutzen."
     },
     "bad_scenario": {
       "message": "Unbekanntes Szenario oder unbekannte Geschwindigkeit."

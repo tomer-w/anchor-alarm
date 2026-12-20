@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.translation import async_get_translations
 
+from . import const as c
 from .const import CONF_NOTIFY_TARGETS, CONF_REPEAT_MINUTES, DOMAIN
 
 if TYPE_CHECKING:
@@ -54,6 +55,7 @@ class NotificationDispatcher:
         self._repeat_episode: int | None = None
         self._translations: dict[str, str] = {}
         self._language: str | None = None
+        self._services_event = asyncio.Event()
 
     @property
     def targets(self) -> list[str]:
@@ -130,6 +132,47 @@ class NotificationDispatcher:
         self.runtime.entry.async_create_background_task(
             self.hass, self.async_send(message, critical, event=event), f"{DOMAIN}_notify"
         )
+
+    def services_changed(self) -> None:
+        """A notify service was registered or removed."""
+        self._services_event.set()
+
+    async def async_send_when_available(self, message: str, critical: bool = False, *, event: str) -> None:
+        """Send to each target once its notify service exists; flag targets still missing at the deadline."""
+        pending = self.targets
+        if not pending:
+            return
+        title = await self.async_text("notify_title", boat=self.runtime.boat_name)
+        timed_out = False
+
+        @callback
+        def _expire(_now: Any) -> None:
+            nonlocal timed_out
+            timed_out = True
+            self._services_event.set()
+
+        cancel = async_call_later(self.hass, c.RESTART_NOTIFY_TIMEOUT_S, _expire)
+        try:
+            while pending:
+                self._services_event.clear()
+                ready = [t for t in pending if self.hass.services.has_service("notify", t)]
+                if ready:
+                    await asyncio.gather(*(self._send_one(t, title, message, critical, event) for t in ready))
+                    pending = [t for t in pending if t not in ready]
+                    self.runtime.notify_state_changed()
+                    continue
+                if timed_out:
+                    break
+                _LOGGER.debug("Waiting for notify services: event=%s targets=%d", event, len(pending))
+                await self._services_event.wait()
+        finally:
+            cancel()
+        for target in pending:
+            _LOGGER.warning("Notification failed: %s (service_missing)", event)
+            self.failed[target] = f"{event} notification not delivered: {_missing_error(target)}"
+            self.last_error = "service_missing"
+        if pending:
+            self.runtime.notify_state_changed()
 
     # ------------------------------------------------------------------ repeats
     @property

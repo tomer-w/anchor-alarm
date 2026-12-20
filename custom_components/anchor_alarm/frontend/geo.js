@@ -101,16 +101,18 @@ export function metersPerPixel(lat, zoom) {
   return (40075016.686 * Math.max(0.01, Math.cos(lat * RAD))) / (256 * 2 ** zoom);
 }
 
-const GRID_STEPS_M = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const GRID_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const MIN_GRID_PX = 24;
+export const FOOT_M = 0.3048;
 
-// Grid spacing for the no-basemap graticule: {step (m), px}, or null when even the largest
-// step would be denser than MIN_GRID_PX (so the line count is always bounded by size/24).
-export function gridSpacing(mpp, targetPx = 80) {
+// Grid spacing for the no-basemap graticule: {step (in the display unit), unit, px}, or null when
+// even the largest step would be denser than MIN_GRID_PX (so the line count is bounded by size/24).
+export function gridSpacing(mpp, targetPx = 80, imperial = false) {
   if (!(mpp > 0) || !Number.isFinite(mpp)) return null;
-  const step = GRID_STEPS_M.find((s) => s / mpp >= targetPx) || GRID_STEPS_M[GRID_STEPS_M.length - 1];
-  const px = step / mpp;
-  return px >= MIN_GRID_PX ? { step, px } : null;
+  const unitM = imperial ? FOOT_M : 1;
+  const step = GRID_STEPS.find((s) => (s * unitM) / mpp >= targetPx) || GRID_STEPS[GRID_STEPS.length - 1];
+  const px = (step * unitM) / mpp;
+  return px >= MIN_GRID_PX ? { step, unit: imperial ? "ft" : "m", px } : null;
 }
 
 export const LEVEL_COLORS = {

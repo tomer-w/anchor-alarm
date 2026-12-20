@@ -187,14 +187,27 @@ class SimRuntime:
             self.status = "real_time" if frame.realtime and self.speed > 1 else "running"
 
     def bound_target(self) -> str | None:
-        """Entity of the bound test watch, if valid for this simulator's tracker."""
+        """Entity of the test watch scenarios drive.
+
+        The bound watch from the options, or, with nothing bound, the only loaded boat that
+        uses this simulator's tracker.
+        """
+        tracker = self.tracker_entity_id
         bound = self.entry.options.get(CONF_BOUND_ENTRY)
-        if not bound:
-            return None
-        main = self.hass.config_entries.async_get_entry(bound)
+        if bound:
+            candidates = [self.hass.config_entries.async_get_entry(bound)]
+        else:
+            candidates = [
+                e
+                for e in self.hass.config_entries.async_entries(MAIN_DOMAIN)
+                if e.data.get("tracker") == tracker
+            ]
+            if len(candidates) != 1:
+                return None
+        main = candidates[0]
         if main is None or main.domain != MAIN_DOMAIN or main.state is not ConfigEntryState.LOADED:
             return None
-        if main.data.get("tracker") != self.tracker_entity_id:
+        if main.data.get("tracker") != tracker:
             return None
         return er.async_get(self.hass).async_get_entity_id(
             "sensor", MAIN_DOMAIN, f"{main.entry_id}:anchor_watch_state"

@@ -222,6 +222,9 @@
           },
           "wind_gate_open": {
             "name": "Wind boven minimum"
+          },
+          "snoozed_until": {
+            "name": "Gesluimerd tot"
           }
         }
       },
@@ -305,7 +308,7 @@
             "name": "Bron",
             "state": {
               "sensor": "Sensor",
-                            "tracker": "GPS-tracker",
+              "tracker": "GPS-tracker",
               "derived": "Afgeleid van GPS"
             }
           }
@@ -437,7 +440,7 @@
             "name": "Bron snelheid",
             "state": {
               "sensor": "Sensor",
-                            "tracker": "GPS-tracker",
+              "tracker": "GPS-tracker",
               "derived": "Afgeleid van GPS"
             }
           }
@@ -537,6 +540,14 @@
       },
       "reset_sector_bearing": {
         "name": "Sectorpeiling resetten"
+      },
+      "snooze_alarm": {
+        "name": "Alarm sluimeren",
+        "state_attributes": {
+          "snoozed_until": {
+            "name": "Gesluimerd tot"
+          }
+        }
       }
     },
     "select": {
@@ -697,10 +708,10 @@
       "message": "Melding mislukt voor: {targets}."
     },
     "margin_order": {
-      "message": "De kritieke marge ({critical} m) moet groter zijn dan de waarschuwingsmarge ({warning} m)."
+      "message": "De kritieke marge ({critical}) moet groter zijn dan de waarschuwingsmarge ({warning})."
     },
     "inner_radius_too_large": {
-      "message": "De binnenradius mag niet groter zijn dan de alarmradius ({radius} m)."
+      "message": "De binnenradius mag niet groter zijn dan de alarmradius ({radius})."
     },
     "no_target": {
       "message": "Selecteer één ankeralarmboot (apparaat of entiteit)."
@@ -711,20 +722,26 @@
     "confirm_required": {
       "message": "Stel confirm: true in om het anker te lichten."
     },
+    "not_critical": {
+      "message": "Er is geen kritiek alarm om te sluimeren."
+    },
     "notify_title": {
       "message": "Ankeralarm – {boat}"
     },
     "notify_warning": {
-      "message": "⚠️ Waarschuwing: {reasons}. Afstand {distance} m, radius {radius} m."
+      "message": "⚠️ Waarschuwing: {reasons}. Afstand {distance}, radius {radius}."
     },
     "notify_critical": {
-      "message": "🚨 KRITIEK: {reasons}. Afstand {distance} m, radius {radius} m, GPS-nauwkeurigheid {accuracy} m."
+      "message": "🚨 KRITIEK: {reasons}. Afstand {distance}, radius {radius}, GPS-nauwkeurigheid {accuracy}."
+    },
+    "notify_critical_no_fix": {
+      "message": "🚨 KRITIEK: {reasons}. Al {age} s geen GPS-fix; laatst bekende afstand {distance}, radius {radius}."
     },
     "notify_critical_repeat": {
-      "message": "🚨 Nog steeds kritiek: {reasons}. Afstand {distance} m, radius {radius} m."
+      "message": "🚨 Nog steeds kritiek: {reasons}. Afstand {distance}, radius {radius}."
     },
     "notify_all_clear": {
-      "message": "✅ Alles veilig. Afstand {distance} m, radius {radius} m."
+      "message": "✅ Alles veilig. Afstand {distance}, radius {radius}."
     },
     "notify_gps_stale": {
       "message": "📡 GPS verouderd: al {age} s geen fix."
@@ -742,7 +759,7 @@
       "message": "De windgevormde zone is weer actief."
     },
     "notify_anchor_set": {
-      "message": "⚓ Ankerwacht actief — radius {radius} m, ankerlijn {rode} m, scope {scope}:1, zone {shape}."
+      "message": "⚓ Ankerwacht actief — radius {radius}, ankerlijn {rode}, scope {scope}:1, zone {shape}."
     },
     "notify_targets_missing_note": {
       "message": "⚠️ Deze meldingsdoelen bestaan niet en ontvangen geen alarmen: {targets}."
@@ -751,7 +768,7 @@
       "message": "De boegafstand is niet toegepast (geen bruikbare koers); de GPS-positie is als boeg gebruikt."
     },
     "notify_marina_on": {
-      "message": "Jachthavenmodus aan — radius {radius} m."
+      "message": "Jachthavenmodus aan — radius {radius}."
     },
     "notify_marina_off": {
       "message": "Jachthavenmodus uit; ankerwacht beëindigd."
@@ -763,10 +780,13 @@
       "message": "Home Assistant is herstart tijdens een actieve sessie ({mode}). GPS: {gps}. Niveau: {level}."
     },
     "notify_heartbeat": {
-      "message": "Ankerwacht actief: niveau {level}, afstand {distance} m van {radius} m, GPS-leeftijd {age} s, positie {lat}, {lon}."
+      "message": "Ankerwacht actief: niveau {level}, afstand {distance} van {radius}, GPS-leeftijd {age} s, positie {lat}, {lon}."
     },
     "notify_test": {
       "message": "Testmelding van Smart Anchor Alarm."
+    },
+    "notify_snoozed": {
+      "message": "🔕 Kritiek alarm {minutes} min gesluimerd. Het blijft actief en zichtbaar; herhalingen komen terug als het daarna nog kritiek is."
     },
     "mode_idle": {
       "message": "inactief"
@@ -990,6 +1010,24 @@
         "entity_id": {
           "name": "Entiteit",
           "description": "Een willekeurige entiteit van de boot."
+        }
+      }
+    },
+    "snooze_alarm": {
+      "name": "Alarm sluimeren",
+      "description": "Pauzeert de herhaalmeldingen van het actieve kritieke alarm. Het alarm blijft actief en zichtbaar; een nieuw kritiek alarm meldt zich opnieuw.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Het apparaat van de boot."
+        },
+        "entity_id": {
+          "name": "Entiteit",
+          "description": "Een willekeurige entiteit van de boot."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "Hoe lang stil blijven (standaard 15)."
         }
       }
     }

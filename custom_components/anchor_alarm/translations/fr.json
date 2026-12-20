@@ -222,6 +222,9 @@
           },
           "wind_gate_open": {
             "name": "Vent au-dessus du minimum"
+          },
+          "snoozed_until": {
+            "name": "En sourdine jusqu'à"
           }
         }
       },
@@ -305,7 +308,7 @@
             "name": "Source",
             "state": {
               "sensor": "Capteur",
-                            "tracker": "Traceur GPS",
+              "tracker": "Traceur GPS",
               "derived": "Calculée à partir du GPS"
             }
           }
@@ -437,7 +440,7 @@
             "name": "Source de la vitesse",
             "state": {
               "sensor": "Capteur",
-                            "tracker": "Traceur GPS",
+              "tracker": "Traceur GPS",
               "derived": "Calculée à partir du GPS"
             }
           }
@@ -537,6 +540,14 @@
       },
       "reset_sector_bearing": {
         "name": "Réinitialiser le relèvement du secteur"
+      },
+      "snooze_alarm": {
+        "name": "Mettre l'alarme en sourdine",
+        "state_attributes": {
+          "snoozed_until": {
+            "name": "En sourdine jusqu'à"
+          }
+        }
       }
     },
     "select": {
@@ -697,10 +708,10 @@
       "message": "Échec de la notification pour : {targets}."
     },
     "margin_order": {
-      "message": "La marge critique ({critical} m) doit être supérieure à la marge d'avertissement ({warning} m)."
+      "message": "La marge critique ({critical}) doit être supérieure à la marge d'avertissement ({warning})."
     },
     "inner_radius_too_large": {
-      "message": "Le rayon intérieur ne doit pas dépasser le rayon d'alarme ({radius} m)."
+      "message": "Le rayon intérieur ne doit pas dépasser le rayon d'alarme ({radius})."
     },
     "no_target": {
       "message": "Sélectionnez un bateau d'alarme de mouillage (appareil ou entité)."
@@ -711,20 +722,26 @@
     "confirm_required": {
       "message": "Définissez confirm: true pour relever l'ancre."
     },
+    "not_critical": {
+      "message": "Aucune alarme critique à mettre en sourdine."
+    },
     "notify_title": {
       "message": "Alarme de mouillage – {boat}"
     },
     "notify_warning": {
-      "message": "⚠️ Avertissement : {reasons}. Distance {distance} m, rayon {radius} m."
+      "message": "⚠️ Avertissement : {reasons}. Distance {distance}, rayon {radius}."
     },
     "notify_critical": {
-      "message": "🚨 CRITIQUE : {reasons}. Distance {distance} m, rayon {radius} m, précision GPS {accuracy} m."
+      "message": "🚨 CRITIQUE : {reasons}. Distance {distance}, rayon {radius}, précision GPS {accuracy}."
+    },
+    "notify_critical_no_fix": {
+      "message": "🚨 CRITIQUE : {reasons}. Aucune position GPS depuis {age} s ; dernière distance connue {distance}, rayon {radius}."
     },
     "notify_critical_repeat": {
-      "message": "🚨 Toujours critique : {reasons}. Distance {distance} m, rayon {radius} m."
+      "message": "🚨 Toujours critique : {reasons}. Distance {distance}, rayon {radius}."
     },
     "notify_all_clear": {
-      "message": "✅ Fin d'alerte. Distance {distance} m, rayon {radius} m."
+      "message": "✅ Fin d'alerte. Distance {distance}, rayon {radius}."
     },
     "notify_gps_stale": {
       "message": "📡 GPS obsolète : aucun point depuis {age} s."
@@ -742,7 +759,7 @@
       "message": "La zone orientée au vent est de nouveau active."
     },
     "notify_anchor_set": {
-      "message": "⚓ Veille au mouillage active — rayon {radius} m, mouillage {rode} m, touée {scope}:1, zone {shape}."
+      "message": "⚓ Veille au mouillage active — rayon {radius}, mouillage {rode}, touée {scope}:1, zone {shape}."
     },
     "notify_targets_missing_note": {
       "message": "⚠️ Ces destinataires de notification n'existent pas et ne recevront pas les alarmes : {targets}."
@@ -751,7 +768,7 @@
       "message": "Le décalage d'étrave n'a pas été appliqué (aucun cap exploitable) ; la position GPS a été utilisée comme étrave."
     },
     "notify_marina_on": {
-      "message": "Mode port activé — rayon {radius} m."
+      "message": "Mode port activé — rayon {radius}."
     },
     "notify_marina_off": {
       "message": "Mode port désactivé ; veille terminée."
@@ -763,10 +780,13 @@
       "message": "Home Assistant a redémarré pendant une session active ({mode}). GPS : {gps}. Niveau : {level}."
     },
     "notify_heartbeat": {
-      "message": "Veille au mouillage en cours : niveau {level}, distance {distance} m sur {radius} m, âge GPS {age} s, position {lat}, {lon}."
+      "message": "Veille au mouillage en cours : niveau {level}, distance {distance} sur {radius}, âge GPS {age} s, position {lat}, {lon}."
     },
     "notify_test": {
       "message": "Notification de test de Smart Anchor Alarm."
+    },
+    "notify_snoozed": {
+      "message": "🔕 Alarme critique en sourdine pour {minutes} min. Elle reste active et affichée ; les rappels reprennent si elle est encore critique ensuite."
     },
     "mode_idle": {
       "message": "inactive"
@@ -990,6 +1010,24 @@
         "entity_id": {
           "name": "Entité",
           "description": "N'importe quelle entité du bateau."
+        }
+      }
+    },
+    "snooze_alarm": {
+      "name": "Mettre l'alarme en sourdine",
+      "description": "Suspend les rappels de l'alarme critique en cours. L'alarme reste active et affichée ; une nouvelle alarme critique notifie à nouveau.",
+      "fields": {
+        "device_id": {
+          "name": "Bateau",
+          "description": "L'appareil du bateau."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "N'importe quelle entité du bateau."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Durée de la sourdine (15 par défaut)."
         }
       }
     }

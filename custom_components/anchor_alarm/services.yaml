@@ -123,3 +123,21 @@ test_notification:
       selector:
         entity:
           integration: anchor_alarm
+snooze_alarm:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: anchor_alarm
+    entity_id:
+      selector:
+        entity:
+          integration: anchor_alarm
+    minutes:
+      selector:
+        number:
+          min: 1
+          max: 120
+          step: 1
+          unit_of_measurement: min
+          mode: box

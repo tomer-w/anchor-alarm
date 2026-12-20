@@ -15,22 +15,30 @@ from homeassistant.helpers.entity import Entity, EntityDescription
 from .const import DOMAIN
 from .runtime import BoatRuntime
 
-# Entities that only make sense when a depth sensor is configured.
+# Entities that only make sense with a given optional input configured.
 DEPTH_KEYS = frozenset({"suggested_rode", "target_scope"})
+WIND_DIR_KEYS = frozenset({"wind_shift_delta", "wind_shift", "rebaseline_wind"})
+AWA_KEYS = frozenset({"awa_out_of_window"})
 
 
 def available_keys(
     hass: HomeAssistant, runtime: BoatRuntime, platform: Platform, keys: Iterable[str]
 ) -> set[str]:
-    """Return keys to create; drop registry entries of depth-only entities without depth."""
+    """Return keys to create; drop registry entries of entities whose input is not configured."""
     keys = set(keys)
-    if runtime.engine.settings.has_depth:
-        return keys
+    settings = runtime.engine.settings
+    unused: set[str] = set()
+    if not settings.has_depth:
+        unused |= DEPTH_KEYS
+    if not settings.has_wind_dir:
+        unused |= WIND_DIR_KEYS
+    if not settings.has_awa:
+        unused |= AWA_KEYS
     ent_reg = er.async_get(hass)
-    for key in keys & DEPTH_KEYS:
+    for key in keys & unused:
         if old := ent_reg.async_get_entity_id(platform, DOMAIN, f"{runtime.entry.entry_id}:{key}"):
             ent_reg.async_remove(old)
-    return keys - DEPTH_KEYS
+    return keys - unused
 
 
 class AnchorEntity(Entity):

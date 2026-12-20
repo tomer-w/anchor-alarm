@@ -33,6 +33,10 @@ const pick = (boat, keys) =>
     .filter(Boolean)
     .map((entity) => ({ entity, name: ENTITY_NAME }));
 
+// Show a row only while another entity is in one of the given states.
+const when = (rows, entity, states) =>
+  entity ? rows.map((row) => ({ type: "conditional", conditions: [{ entity, state: states }], row })) : rows;
+
 const press = ({ entity }) => ({
   type: "button",
   entity,
@@ -48,6 +52,13 @@ export function boatCards(boat, lang = "en") {
   const cards = [];
   if (e["sensor.anchor_location"]) {
     cards.push({ type: "custom:anchor-alarm-map-card", entity: e["sensor.anchor_location"], title: boat.name });
+  }
+  if (e["button.snooze_alarm"] && e["sensor.alarm_level"]) {
+    cards.push({
+      type: "conditional",
+      conditions: [{ entity: e["sensor.alarm_level"], state: "critical" }],
+      card: press({ entity: e["button.snooze_alarm"] }),
+    });
   }
   const status = pick(boat, [
     "sensor.anchor_watch_state",
@@ -75,17 +86,22 @@ export function boatCards(boat, lang = "en") {
   if (actions.length) {
     cards.push({ type: "grid", columns: Math.min(actions.length, 3), square: false, cards: actions.map(press) });
   }
-  const zone = pick(boat, [
-    "select.zone_shape",
-    "select.sector_direction_mode",
-    "number.sector_half_angle",
-    "number.inner_safe_radius",
-    "number.fixed_sector_bearing",
-    "button.reset_sector_bearing",
-    "number.alarm_radius_override",
-    "number.warning_margin",
-    "number.critical_margin",
-  ]);
+  const shape = e["select.zone_shape"];
+  const zone = [
+    ...pick(boat, ["select.zone_shape"]),
+    ...when(
+      pick(boat, [
+        "select.sector_direction_mode",
+        "number.sector_half_angle",
+        "number.inner_safe_radius",
+        "number.fixed_sector_bearing",
+        "button.reset_sector_bearing",
+      ]),
+      shape,
+      ["wind_shaped"],
+    ),
+    ...pick(boat, ["number.alarm_radius_override", "number.warning_margin", "number.critical_margin"]),
+  ];
   if (zone.length) cards.push({ type: "entities", title: t("safeZone"), entities: zone });
   const warnings = pick(boat, [
     "binary_sensor.position_warning",

@@ -89,6 +89,10 @@ test("graticule spacing stays bounded at world zoom (no main-thread freeze)", ()
   const g = gridSpacing(metersPerPixel(36.13, 18));
   assert.ok(g.px >= 24 && [10, 20, 50].includes(g.step), JSON.stringify(g));
   assert.ok(Math.abs(metersPerPixel(0, 0) - 156543.03) < 0.1);
+  const ft = gridSpacing(metersPerPixel(36.13, 18), 80, true);
+  assert.equal(ft.unit, "ft");
+  assert.ok(ft.px >= 24 && [100, 200].includes(ft.step), JSON.stringify(ft));
+  assert.equal(gridSpacing(metersPerPixel(36.13, 18)).unit, "m");
 });
 
 const fakeHass = () => {
@@ -138,4 +142,21 @@ test("strategy shows suggested rode and target scope only when present", () => {
 test("strategy shows guidance with no boats", () => {
   const dash = generateDashboard({ entities: {}, states: {}, devices: {} });
   assert.equal(dash.views[0].cards[0].type, "markdown");
+});
+
+test("strategy shows sector controls only for the wind-shaped zone and snooze only while critical", () => {
+  const hass = fakeHass();
+  for (const [domain, key] of [["number", "sector_half_angle"], ["number", "warning_margin"], ["button", "snooze_alarm"]]) {
+    const id = `${domain}.boat_${key}`;
+    hass.entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: "dev1", translation_key: key };
+    hass.states[id] = { state: "1", attributes: {} };
+  }
+  const cards = generateDashboard(hass).views[0].cards;
+  const zone = cards.find((c) => c.title === "Safe zone").entities;
+  const half = zone.find((r) => r.row && r.row.entity === "number.boat_sector_half_angle");
+  assert.deepEqual(half.conditions, [{ entity: "select.boat_zone_shape", state: ["wind_shaped"] }]);
+  assert.ok(zone.some((r) => r.entity === "number.boat_warning_margin"));
+  const snooze = cards.find((c) => c.type === "conditional");
+  assert.deepEqual(snooze.conditions, [{ entity: "sensor.boat_alarm_level", state: "critical" }]);
+  assert.equal(snooze.card.entity, "button.boat_snooze_alarm");
 });

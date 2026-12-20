@@ -12,14 +12,14 @@
       }
     },
     "create_entry": {
-      "dashboard": "Om het dashboard toe te voegen, ga je naar Instellingen → Dashboards → Dashboard toevoegen → Community-dashboards → Ankeralarm-simulator en kies je Aanmaken. Herlaad de Home Assistant-pagina als de optie nog niet in de lijst staat. Voeg daarna een Smart Anchor Alarm-testboot toe die de tracker van deze simulator gebruikt en koppel die in de simulatoropties, zodat scenario's Laten vallen/Vast kunnen indrukken."
+      "dashboard": "Om het dashboard toe te voegen, ga naar Instellingen → Dashboards → Dashboard toevoegen → Community-dashboards → Ankeralarm-simulator en kies Aanmaken. Herlaad de Home Assistant-pagina als de optie nog niet in de lijst staat. Voeg daarna een Smart Anchor Alarm-testboot toe die de tracker van deze simulator gebruikt. Scenario's sturen die boot automatisch aan; koppel er alleen een in de simulatoropties als meerdere boten de tracker gebruiken."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Gekoppelde testankerwacht",
-        "description": "Scenario's mogen alleen deze ankerwacht laten vallen, vastzetten en lichten, en alleen als deze de tracker van deze simulator gebruikt.",
+        "description": "Scenario's mogen alleen deze ankerwacht laten ankeren, instellen en opheffen, en alleen als die de tracker van deze simulator gebruikt. Laat leeg om de enige boot met deze tracker te gebruiken.",
         "data": {
           "bound_watch": "Testankerwacht"
         }
@@ -203,7 +203,7 @@
   },
   "exceptions": {
     "binding_required": {
-      "message": "Dit scenario heeft een gekoppelde testankerwacht nodig die de tracker van deze simulator gebruikt (simulatoropties)."
+      "message": "Scenario's hebben een testankerwacht nodig die de tracker van deze simulator gebruikt. Voeg een Smart Anchor Alarm-boot met deze tracker toe, of koppel er een in de simulatoropties als meerdere boten hem gebruiken."
     },
     "bad_scenario": {
       "message": "Onbekend scenario of onbekende snelheid."

@@ -6,7 +6,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.anchor_alarm import const as c
 from custom_components.anchor_alarm.geometry import haversine
@@ -100,12 +104,29 @@ async def test_slow_drag_warning_then_critical(hass: HomeAssistant, clock: FakeC
     assert levels.index(c.LEVEL_WARNING) < levels.index(c.LEVEL_CRITICAL)
 
 
-async def test_slow_drag_sector_critical_at_arc(hass: HomeAssistant, clock: FakeClock) -> None:
+@pytest.mark.parametrize("speed", [1, 10])
+async def test_slow_drag_sector_critical_at_arc(hass: HomeAssistant, clock: FakeClock, speed: int) -> None:
     sim, boat = await _setup(hass, {c.CONF_ZONE_SHAPE: c.SHAPE_WIND_SHAPED})
-    history = await _run(hass, clock, sim, boat, "slow_drag", 10)
+    history = await _run(hass, clock, sim, boat, "slow_drag", speed)
     crit = [s for _p, lvl, _r, s in history if lvl == c.LEVEL_CRITICAL]
     assert crit and crit[0].effective_shape == c.SHAPE_WIND_SHAPED
     assert crit[0].distance > crit[0].radius
+
+
+async def test_sector_after_wind_shift_no_false_critical(hass: HomeAssistant, clock: FakeClock) -> None:
+    """Live test: wind_shift_swing then slow_drag raised critical 1 s after Anchor Set."""
+    sim, boat = await _setup(hass, {c.CONF_ZONE_SHAPE: c.SHAPE_WIND_SHAPED})
+    await _run(hass, clock, sim, boat, "wind_shift_swing", 1)
+    history = await _run(hass, clock, sim, boat, "slow_drag", 1)
+    crit = [s for _p, lvl, _r, s in history if lvl == c.LEVEL_CRITICAL]
+    assert crit and crit[0].distance > crit[0].radius
+
+
+async def test_fast_drag_sector_no_critical_while_upwind(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, boat = await _setup(hass, {c.CONF_ZONE_SHAPE: c.SHAPE_WIND_SHAPED})
+    history = await _run(hass, clock, sim, boat, "fast_drag", 1)
+    upwind = [lvl for p, lvl, _r, _s in history if p in ("set", "swing_upwind")]
+    assert c.LEVEL_CRITICAL not in upwind
 
 
 async def test_fast_drag_combined_before_boundary(hass: HomeAssistant, clock: FakeClock) -> None:
@@ -129,11 +150,26 @@ async def test_gps_dropout(hass: HomeAssistant, clock: FakeClock, speed: int) ->
     assert history[-1][1] == c.LEVEL_OK
 
 
-async def test_gps_noise_no_critical(hass: HomeAssistant, clock: FakeClock) -> None:
-    sim, boat = await _setup(hass)
+async def test_gps_noise_no_critical_and_no_notifications(hass: HomeAssistant, clock: FakeClock) -> None:
+    calls = async_mock_service(hass, "notify", "phone")
+    sim, boat = await _setup(hass, {c.CONF_NOTIFY_TARGETS: ["phone"]})
     history = await _run(hass, clock, sim, boat, "gps_noise", 1)
+    await hass.async_block_till_done()
     assert c.LEVEL_CRITICAL not in _levels(history)
     assert any(s.low_accuracy for _p, _l, _r, s in history)
+    assert not any(s.position_warning for _p, _l, _r, s in history)
+    sent = [call.data["message"] for call in calls if "Anchor Watch Active" not in call.data["message"]]
+    assert sent == []
+
+
+async def test_wind_shift_swing_sector_no_position_flapping(hass: HomeAssistant, clock: FakeClock) -> None:
+    calls = async_mock_service(hass, "notify", "phone")
+    sim, boat = await _setup(hass, {c.CONF_ZONE_SHAPE: c.SHAPE_WIND_SHAPED, c.CONF_NOTIFY_TARGETS: ["phone"]})
+    history = await _run(hass, clock, sim, boat, "wind_shift_swing", 1)
+    await hass.async_block_till_done()
+    assert not any(s.position_warning or s.position_pending for _p, _l, _r, s in history)
+    warnings = [call for call in calls if "Warning" in call.data["message"]]
+    assert len(warnings) <= 1  # the wind-shift warning, not position flapping
 
 
 async def test_wind_shift_swing_sector(hass: HomeAssistant, clock: FakeClock) -> None:
@@ -182,13 +218,30 @@ async def test_marina_drift(hass: HomeAssistant, clock: FakeClock) -> None:
     assert not any(s.wind_shift_alarm or s.awa_alarm for _p, _l, _r, s in history)
 
 
-async def test_drop_and_set_requires_binding(hass: HomeAssistant, clock: FakeClock) -> None:
+async def test_scenarios_need_a_watch_and_auto_bind_the_only_boat(
+    hass: HomeAssistant, clock: FakeClock
+) -> None:
     from homeassistant.exceptions import ServiceValidationError
 
-    sim, _boat = await _setup(hass)
+    sim, boat = await _setup(hass)
     hass.config_entries.async_update_entry(sim.entry, options={CONF_BOUND_ENTRY: ""})
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(SIM, "sim_run_scenario", {"scenario": "drop_and_set"}, blocking=True)
+    target = _eid(hass, "sensor", c.DOMAIN, f"{boat.entry.entry_id}:anchor_watch_state")
+    assert sim.bound_target() == target  # the only boat on this tracker
+    second = MockConfigEntry(
+        domain=c.DOMAIN,
+        title="Second boat",
+        data={c.CONF_BOAT_NAME: "Second boat", c.CONF_TRACKER: sim.tracker_entity_id},
+        options=dict(c.DEFAULTS),
+    )
+    second.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(second.entry_id)
+    await hass.async_block_till_done()
+    assert sim.bound_target() is None  # ambiguous: bind one in the options
+    for scenario in ("drop_and_set", "slow_drag", "marina_drift"):
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(SIM, "sim_run_scenario", {"scenario": scenario}, blocking=True)
+    hass.config_entries.async_update_entry(sim.entry, options={CONF_BOUND_ENTRY: boat.entry.entry_id})
+    assert sim.bound_target() == target
 
 
 async def test_sim_services_and_entities(hass: HomeAssistant, clock: FakeClock) -> None:
