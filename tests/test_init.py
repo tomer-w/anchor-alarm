@@ -684,3 +684,93 @@ async def test_depth_only_entities_removed_without_depth(hass: HomeAssistant, cl
     reg = er.async_get(hass)
     assert reg.async_get_entity_id("number", c.DOMAIN, f"{entry.entry_id}:target_scope") is None
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _marina_on_tracker(hass: HomeAssistant, tracker: str):
+    entry = await setup_boat(hass, data={c.CONF_TRACKER: tracker})
+    await hass.services.async_call(
+        c.DOMAIN, "marina_mode", {"entity_id": eid(hass, "sensor", "alarm_level", entry)}, blocking=True
+    )
+    return entry
+
+
+async def _report(hass: HomeAssistant, clock: FakeClock, tracker: str, attrs: dict, seconds: float) -> None:
+    clock.tick(seconds)
+    hass.states.async_set(tracker, "not_home", attrs)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def test_replayed_receiver_time_is_not_a_fresh_fix(
+    hass: HomeAssistant, clock: FakeClock, victron_tracker
+) -> None:
+    tracker, attrs = victron_tracker
+    attrs = {**attrs, "utc_time": 36_000_000}
+    hass.states.async_set(tracker, "not_home", attrs)
+    entry = await _marina_on_tracker(hass, tracker)
+    rt = entry.runtime_data
+    for step in range(1, 4):  # advancing clock on a stationary boat: fresh
+        await _report(hass, clock, tracker, {**attrs, "utc_time": 36_000_000 + step * 20_000}, 20)
+        assert rt.snapshot.gps_status == "ok" and rt.snapshot.gps_age == 0
+    assert rt.recent_decisions()[-1]["gps_freshness"] == "receiver_clock"
+    replay = {**attrs, "utc_time": 36_060_000}
+    for seconds, expected in ((15, c.LEVEL_OK), (15, c.LEVEL_WARNING), (30, c.LEVEL_CRITICAL)):
+        await _report(hass, clock, tracker, replay, seconds)  # reported, but the same fix
+        assert rt.snapshot.level == expected
+    assert rt.receiver_clock.last_verdict == "repeated"
+    await _report(hass, clock, tracker, {**attrs, "utc_time": 36_200_000}, 1)
+    assert rt.snapshot.gps_status == "ok"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_receiver_time_midnight_rollover_and_disappearing(
+    hass: HomeAssistant, clock: FakeClock, victron_tracker
+) -> None:
+    tracker, attrs = victron_tracker
+    hass.states.async_set(tracker, "not_home", {**attrs, "utc_time": 86_390_000})
+    entry = await _marina_on_tracker(hass, tracker)
+    rt = entry.runtime_data
+    await _report(hass, clock, tracker, {**attrs, "utc_time": 5_000}, 15)  # crossed UTC midnight
+    assert rt.snapshot.gps_age == 0
+    await _report(hass, clock, tracker, {**attrs, "utc_time": 1_000}, 15)  # other backwards jump
+    assert rt.snapshot.gps_age == 15
+    await _report(hass, clock, tracker, attrs, 15)  # attribute vanished while the fix stays
+    assert rt.snapshot.gps_age == 30 and rt.snapshot.gps_stale
+    hass.states.async_set(tracker, "unavailable")  # fix lost: the source is decided again
+    await hass.async_block_till_done()
+    await _report(hass, clock, tracker, attrs, 1)
+    assert rt.snapshot.gps_status == "ok"
+    assert rt.recent_decisions()[-1]["gps_freshness"] == "report_time"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_null_receiver_time_uses_report_time(hass: HomeAssistant, clock: FakeClock) -> None:
+    """Core's Victron tracker reports utc_time null until its library is updated."""
+    attrs = {"latitude": LAT, "longitude": LON, "gps_accuracy": 0, "source_type": "gps", "utc_time": None}
+    hass.states.async_set(TRACKER, "not_home", attrs)
+    entry = await _marina_on_tracker(hass, TRACKER)
+    rt = entry.runtime_data
+    for _ in range(4):
+        await _report(hass, clock, TRACKER, attrs, 25)
+        assert rt.snapshot.gps_status == "ok"
+    assert rt.receiver_clock.source == "report_time"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_receiver_time_after_restart_is_one_sample(
+    hass: HomeAssistant, clock: FakeClock, victron_tracker
+) -> None:
+    tracker, attrs = victron_tracker
+    attrs = {**attrs, "utc_time": 1_000}
+    hass.states.async_set(tracker, "not_home", attrs)
+    entry = await _marina_on_tracker(hass, tracker)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = entry.runtime_data
+    assert rt.receiver_clock.last_verdict == "first"
+    for _ in range(2):  # the same receiver time keeps arriving: no proof of a new fix
+        await _report(hass, clock, tracker, attrs, 20)
+    assert rt.snapshot.gps_stale
+    assert await hass.config_entries.async_unload(entry.entry_id)

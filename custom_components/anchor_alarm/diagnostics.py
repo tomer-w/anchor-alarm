@@ -55,6 +55,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AnchorC
             },
             "unavailable_inputs": sorted(runtime.unavailable_inputs),
             "unitless_inputs": sorted(runtime.unitless_inputs),
+            "gps_freshness": {
+                "source": runtime.receiver_clock.source,
+                "last_verdict": runtime.receiver_clock.last_verdict,
+                "stale_reports": runtime.stale_reports,
+            },
             "notifications": {
                 "targets": len(runtime.notifier.targets),
                 "failed": len(runtime.notifier.failed),

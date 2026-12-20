@@ -30,6 +30,7 @@ from .engine import CommandError, WatchEngine
 from .inputs import is_unitless, numeric_reading, tracker_position, tracker_sog
 from .models import Session, Settings, Snapshot
 from .notifications import NotificationDispatcher
+from .receiver_clock import FRESH_VERDICTS, ReceiverClock, receiver_time
 from .samples import SampleBuffer
 from .storage import CHECKPOINT_DELAY, CorruptStore, samples_store, session_store
 
@@ -137,6 +138,8 @@ class BoatRuntime:
         self.entry = entry
         self.engine = WatchEngine(settings_from_entry(entry))
         self.samples = SampleBuffer()
+        self.receiver_clock = ReceiverClock()
+        self.stale_reports = 0
         self.notifier = NotificationDispatcher(hass, self)
         self.signal = f"{c.DOMAIN}_update_{entry.entry_id}"
         self._store = session_store(hass, entry.entry_id)
@@ -399,7 +402,13 @@ class BoatRuntime:
     def _apply_tracker(self, state: State | None, mono: float, reported: datetime) -> None:
         pos = tracker_position(state)
         if state is None or pos is None:
+            self.receiver_clock.fix_lost()
             self.engine.on_gps_unavailable(mono)
+            return
+        verdict = self.receiver_clock.observe(receiver_time(state.attributes))
+        if verdict not in FRESH_VERDICTS:
+            # Same fix replayed (or no receiver time any more): GPS age keeps growing.
+            self.stale_reports += 1
             return
         lat, lon, acc = pos
         sog = None if self.engine.settings.has_sog else tracker_sog(state)
@@ -547,6 +556,8 @@ class BoatRuntime:
             "inner_radius_m": _rounded(snap.zone.inner_radius) if snap.zone else None,
             "sector_half_angle_deg": _rounded(snap.zone.half_angle) if snap.zone else None,
             "gps_age_s": _rounded(snap.gps_age),
+            "gps_freshness": self.receiver_clock.source,
+            "receiver_clock_verdict": self.receiver_clock.last_verdict,
             "accuracy_m": _rounded(snap.accuracy),
             "sog_kt": _rounded(snap.sog),
             "sog_source": snap.sog_source,
