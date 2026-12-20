@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow the `version` in `custom_components/anchor_alarm/manifest.json`.
 
-## 0.1.1 (2026-12-20)
+## 2026.12.0 (2026-12-20)
 
 First public release.
 

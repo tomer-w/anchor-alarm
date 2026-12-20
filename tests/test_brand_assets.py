@@ -26,7 +26,7 @@ def test_brand_icon_sizes(component: str) -> None:
 def test_simulator_zip_includes_brand_assets(tmp_path: Path) -> None:
     """The release archive retains all three assets at the install path."""
     brand = "custom_components/anchor_alarm_sim/brand"
-    with zipfile.ZipFile(build(tmp_path / "anchor_alarm_sim.zip", "0.1.1")) as archive:
+    with zipfile.ZipFile(build(tmp_path / "anchor_alarm_sim.zip", "2026.12.0")) as archive:
         for filename in ("icon.png", "icon@2x.png", "icon.svg"):
             asset = f"{brand}/{filename}"
             assert archive.read(asset) == (ROOT / "simulator" / asset).read_bytes()
