@@ -1,0 +1,124 @@
+name: Release Drafter
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  update_release_draft:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Find previous release tag
+        id: prev_tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          prev=$(gh release list --json tagName,isDraft -q '[.[] | select(.isDraft | not)] | .[0].tagName')
+          echo "Previous release tag: $prev"
+          echo "tag=$prev" >> "$GITHUB_OUTPUT"
+
+      - name: Get commit messages since previous tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          prev_tag="${{ steps.prev_tag.outputs.tag }}"
+          if [ -z "$prev_tag" ]; then
+            prev_tag=$(git rev-list --max-parents=0 HEAD)
+          fi
+          # Version bumps made by the release workflow are not changes.
+          COMMITS=$(git log "$prev_tag"..HEAD --pretty=format:"- %s" | grep -v '^- Bump version to ' | head -20 || true)
+          echo "COMMITS<<EOF" >> "$GITHUB_ENV"
+          echo "$COMMITS" >> "$GITHUB_ENV"
+          echo "EOF" >> "$GITHUB_ENV"
+
+          # Collect unique commit authors as GitHub usernames
+          AUTHORS=$(git log "$prev_tag"..HEAD --pretty=format:"%an" | grep -v '^github-actions\[bot\]$' | sort -u | while read -r name; do
+            email=$(git log --author="$name" --pretty=format:"%ae" -1)
+            username=$(echo "$email" | sed -n 's/.*+\(.*\)@users.noreply.github.com/\1/p')
+            if [ -n "$username" ]; then
+              echo "@$username"
+            else
+              username=$(gh api "/search/users?q=$email+in:email" --jq '.items[0].login // empty' 2>&1 || echo "")
+              # If gh api failed, username holds error JSON: accept only a simple login
+              if [[ "$username" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+                echo "@$username"
+              else
+                echo "@$name"
+              fi
+            fi
+          done | sort -u | paste -sd ',' | sed 's/,/, /g')
+          echo "AUTHORS=$AUTHORS" >> "$GITHUB_ENV"
+
+      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add direct commits to the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DRAFT_TAG=$(gh release list --limit 50 --json isDraft,tagName -q '[.[] | select(.isDraft)] | .[0].tagName')
+          if [ -z "$DRAFT_TAG" ] || [ "$DRAFT_TAG" = "null" ]; then
+            echo "No draft release found"
+            exit 0
+          fi
+
+          BODY=$(gh release view "$DRAFT_TAG" --json body -q .body)
+
+          if [ -n "$COMMITS" ]; then
+            export BODY
+            BODY=$(python3 -c "
+          import os, re
+          body = os.environ['BODY']
+          commits = os.environ['COMMITS']
+          authors = os.environ.get('AUTHORS', '').strip()
+
+          # Remove release-drafter's empty placeholders
+          body = body.replace('No changes\n', '').replace('No changes', '')
+          body = body.replace('No contributors\n', '').replace('No contributors', '')
+
+          parts = re.split(r'(## [^\n]+)', body)
+          for i, part in enumerate(parts):
+              if part.strip() == '## Changes' and i + 1 < len(parts):
+                  existing = parts[i + 1].strip()
+                  if existing == '*':
+                      existing = ''
+                  items = [existing] if existing else []
+                  items.append(commits)
+                  parts[i + 1] = '\n\n' + '\n'.join(items) + '\n\n'
+              elif part.strip() == '## Contributors' and i + 1 < len(parts):
+                  if not parts[i + 1].strip() and authors:
+                      parts[i + 1] = '\n\n' + authors + '\n'
+          body = ''.join(parts)
+
+          if '## Contributors' not in body and authors:
+              body = body.rstrip() + '\n\n## Contributors\n\n' + authors
+
+          print(body.rstrip())
+          ")
+          fi
+
+          gh release edit "$DRAFT_TAG" --notes "$BODY"
+
+  autolabeler:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0

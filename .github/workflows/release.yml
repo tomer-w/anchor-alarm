@@ -1,5 +1,9 @@
 name: Release
 
+# Publishing a release (normally the draft kept by Release Drafter) writes its version into
+# the manifests and pyproject.toml, commits that to main, moves the tag to the commit and
+# attaches the ZIPs built from it. One job, so the ZIPs always match the bumped commit.
+
 on:
   release:
     types: [published]
@@ -7,24 +11,76 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release-zips:
+  bump-and-package:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - name: Tag matches manifest version
+      - name: Version from tag
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          manifest=$(jq -r .version custom_components/anchor_alarm/manifest.json)
-          test "${GITHUB_REF_NAME#v}" = "$manifest" || { echo "Tag $GITHUB_REF_NAME != manifest.json $manifest"; exit 1; }
-      - name: Build simulator ZIP
-        run: python scripts/build_sim_zip.py --version "${GITHUB_REF_NAME#v}" --out dist/anchor_alarm_sim.zip
-      - name: Build integration ZIP
-        # HACS zip_release (hacs.json) installs this archive; its contents sit at the root.
-        run: python scripts/build_integration_zip.py --version "${GITHUB_REF_NAME#v}" --out dist/anchor_alarm.zip
+          VERSION="${TAG#v}"
+          if ! [[ "$TAG" == v* && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$TAG' is not v<year>.<month>.<patch>"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if ! grep -q "^## $VERSION " CHANGELOG.md; then
+            echo "::warning::CHANGELOG.md has no '## $VERSION (...)' section"
+          fi
+      - name: Write version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          for f in custom_components/anchor_alarm/manifest.json simulator/custom_components/anchor_alarm_sim/manifest.json; do
+            jq --arg v "$VERSION" '.version = $v' "$f" > tmp.json && mv tmp.json "$f"
+          done
+          python - <<'PY'
+          import os, re, tomllib
+          path, version = "pyproject.toml", os.environ["VERSION"]
+          text = open(path, encoding="utf-8").read()
+          text, count = re.subn(r'(?m)^(\[project\][^\[]*?^version = )"[^"]*"', rf'\g<1>"{version}"', text)
+          assert count == 1, "pyproject.toml [project] version not found"
+          open(path, "w", encoding="utf-8").write(text)
+          assert tomllib.load(open(path, "rb"))["project"]["version"] == version
+          PY
+      - name: Commit to main and move the tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add custom_components/anchor_alarm/manifest.json simulator/custom_components/anchor_alarm_sim/manifest.json pyproject.toml
+          if git diff --cached --quiet; then
+            echo "Version already $VERSION"
+          else
+            git commit -m "Bump version to $VERSION"
+            git push origin HEAD:main
+          fi
+          git tag -f "$TAG"
+          git push -f origin "refs/tags/$TAG"
+      - name: Build ZIPs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python scripts/build_sim_zip.py --version "$VERSION" --out dist/anchor_alarm_sim.zip
+          # HACS zip_release (hacs.json) installs this archive; its contents sit at the root.
+          python scripts/build_integration_zip.py --version "$VERSION" --out dist/anchor_alarm.zip
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/anchor_alarm.zip dist/anchor_alarm_sim.zip --clobber
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/anchor_alarm.zip dist/anchor_alarm_sim.zip --clobber
