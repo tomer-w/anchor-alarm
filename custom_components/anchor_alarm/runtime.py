@@ -30,6 +30,13 @@ from .engine import CommandError, WatchEngine
 from .inputs import is_unitless, numeric_reading, tracker_position, tracker_sog
 from .models import Session, Settings, Snapshot
 from .notifications import NotificationDispatcher
+from .receiver_clock import (
+    FRESH_VERDICTS,
+    MISSING_FALLBACK_S,
+    VERDICT_FELL_BACK,
+    ReceiverClock,
+    receiver_time,
+)
 from .samples import SampleBuffer
 from .storage import CHECKPOINT_DELAY, CorruptStore, samples_store, session_store
 
@@ -137,6 +144,8 @@ class BoatRuntime:
         self.entry = entry
         self.engine = WatchEngine(settings_from_entry(entry))
         self.samples = SampleBuffer()
+        self.receiver_clock = ReceiverClock()
+        self.stale_reports = 0
         self.notifier = NotificationDispatcher(hass, self)
         self.signal = f"{c.DOMAIN}_update_{entry.entry_id}"
         self._store = session_store(hass, entry.entry_id)
@@ -146,6 +155,7 @@ class BoatRuntime:
         self._recent_decisions: deque[dict[str, Any]] = deque(maxlen=DECISION_HISTORY_SIZE)
         self._last_decision_trace = float("-inf")
         self._last_confirmation_counts: tuple[int | float | None, ...] = ()
+        self._last_traced_freshness: str | None = None
         self._suppressed_evaluations = 0
         self._episode = 0
         self._critical_episode: int | None = None
@@ -154,6 +164,7 @@ class BoatRuntime:
         self._snooze_cancel: Callable[[], None] | None = None
         self._sampled_seq = -1
         self._fallback_notified = False
+        self._startup_quiet = True
         self._heartbeat_date: str | None = None
         self.store_fault: str | None = None
         self.samples_fault: str | None = None
@@ -272,6 +283,16 @@ class BoatRuntime:
         if snap.mode != c.MODE_IDLE:
             # Notify services may not be registered yet while Home Assistant is starting.
             self._unsubs.append(async_at_started(self.hass, self._async_restart_notify))
+        self._unsubs.append(async_at_started(self.hass, self._start_input_grace))
+
+    @callback
+    def _start_input_grace(self, _hass: HomeAssistant) -> None:
+        self._unsubs.append(async_call_later(self.hass, c.STARTUP_INPUT_GRACE_S, self._end_input_grace))
+
+    @callback
+    def _end_input_grace(self, _now: datetime) -> None:
+        _LOGGER.debug("Start-up input grace over: zone fallback notifications enabled")
+        self._startup_quiet = False
 
     async def _async_restart_notify(self, _hass: HomeAssistant) -> None:
         snap = self.snapshot
@@ -291,14 +312,18 @@ class BoatRuntime:
 
     def _read_initial_states(self, now: float) -> None:
         utc = dt_util.utcnow()
-        state = self.hass.states.get(self.tracker)
-        if state is not None:
-            age = max(0.0, (utc - state.last_reported).total_seconds())
-            self._apply_tracker(state, now - age, state.last_reported)
+        self._read_tracker_state(now)
         for key, entity_id in input_entities(self.entry).items():
             st = self.hass.states.get(entity_id)
             age = 0.0 if st is None else max(0.0, (utc - st.last_reported).total_seconds())
             self._apply_reading(key, entity_id, st, now - age)
+
+    @callback
+    def _read_tracker_state(self, now: float) -> None:
+        state = self.hass.states.get(self.tracker)
+        if state is not None:
+            age = max(0.0, (dt_util.utcnow() - state.last_reported).total_seconds())
+            self._apply_tracker(state, now - age, state.last_reported)
 
     @callback
     def _subscribe(self) -> None:
@@ -399,7 +424,18 @@ class BoatRuntime:
     def _apply_tracker(self, state: State | None, mono: float, reported: datetime) -> None:
         pos = tracker_position(state)
         if state is None or pos is None:
+            self.receiver_clock.fix_lost()
             self.engine.on_gps_unavailable(mono)
+            return
+        verdict = self.receiver_clock.observe(receiver_time(state.attributes), self.now())
+        if verdict == VERDICT_FELL_BACK:
+            _LOGGER.info(
+                "GPS receiver time missing for %.0f s while reports continue; using report time",
+                MISSING_FALLBACK_S,
+            )
+        if verdict not in FRESH_VERDICTS:
+            # Same fix replayed (or no receiver time any more): GPS age keeps growing.
+            self.stale_reports += 1
             return
         lat, lon, acc = pos
         sog = None if self.engine.settings.has_sog else tracker_sog(state)
@@ -445,6 +481,9 @@ class BoatRuntime:
         self.evaluate(trigger="optional_input")
 
     async def _async_tick(self, _now: datetime) -> None:
+        if self.receiver_clock.fallback_due(self.now()):
+            # Switch before the GPS age reaches the lost threshold, not on the next report.
+            self._read_tracker_state(self.now())
         self.evaluate(trigger="tick")
 
     # ------------------------------------------------------------------ evaluation
@@ -526,6 +565,9 @@ class BoatRuntime:
         confirmation_counts = (progress["pending_count"], progress["clear_count"])
         if self._last_confirmation_counts and confirmation_counts != self._last_confirmation_counts:
             changes.append("confirmation_counts")
+        freshness = self.receiver_clock.source
+        if self._last_traced_freshness is not None and freshness != self._last_traced_freshness:
+            changes.append("gps_freshness")
         initial = trigger == "startup"
         if not initial and not changes and now - self._last_decision_trace < DECISION_TRACE_INTERVAL:
             self._suppressed_evaluations += 1
@@ -547,6 +589,9 @@ class BoatRuntime:
             "inner_radius_m": _rounded(snap.zone.inner_radius) if snap.zone else None,
             "sector_half_angle_deg": _rounded(snap.zone.half_angle) if snap.zone else None,
             "gps_age_s": _rounded(snap.gps_age),
+            "gps_freshness": freshness,
+            "receiver_clock_verdict": self.receiver_clock.last_verdict,
+            "receiver_clock_fallbacks": self.receiver_clock.fallbacks,
             "accuracy_m": _rounded(snap.accuracy),
             "sog_kt": _rounded(snap.sog),
             "sog_source": snap.sog_source,
@@ -565,6 +610,7 @@ class BoatRuntime:
         }
         self._recent_decisions.append(decision)
         self._last_confirmation_counts = confirmation_counts
+        self._last_traced_freshness = freshness
         self._last_decision_trace = now
         self._suppressed_evaluations = 0
         _LOGGER.debug("Watch decision: %s", decision)
@@ -665,7 +711,11 @@ class BoatRuntime:
         if snap.wind_shift_alarm and not prev.wind_shift_alarm:
             keys.append(("notify_wind_shift", {"delta": _fmt(snap.wind_shift_delta)}))
         in_fallback = snap.fallback_reason in DATA_FALLBACKS
-        if snap.mode == c.MODE_ANCHORED and in_fallback != self._fallback_notified:
+        if (
+            not self._startup_quiet
+            and snap.mode == c.MODE_ANCHORED
+            and in_fallback != self._fallback_notified
+        ):
             self._fallback_notified = in_fallback
             reason = snap.fallback_reason or prev.fallback_reason or ""
             keys.append(
@@ -695,7 +745,13 @@ class BoatRuntime:
                     **extra,
                 )
             )
-        await self.notifier.async_send("\n".join(parts), critical, event=",".join(key for key, _ in keys))
+        message = "\n".join(parts)
+        event = ",".join(key for key, _ in keys)
+        if not self.hass.is_running:
+            # Starting up: notify services may not be registered yet.
+            await self.notifier.async_send_when_available(message, critical, event=event)
+            return
+        await self.notifier.async_send(message, critical, event=event)
 
     async def _async_save_session(self, raise_errors: bool = True) -> None:
         _LOGGER.debug("Saving anchor watch session: mode=%s", self.engine.session.mode)

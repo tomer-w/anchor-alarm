@@ -152,6 +152,9 @@ SNOOZE_DEFAULT_MIN = 15
 SNOOZE_MAX_MIN = 120
 # A restart notification waits this long for its notify service before it counts as failed.
 RESTART_NOTIFY_TIMEOUT_S = 120.0
+# After Home Assistant starts (or the entry reloads) wind inputs need time to load: zone
+# fallback and recovery notifications wait this long, so a start-up blip is not announced.
+STARTUP_INPUT_GRACE_S = 60.0
 SOG_WINDOW_S = 30.0
 SOG_MIN_BASELINE_S = 5.0
 

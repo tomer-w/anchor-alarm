@@ -136,6 +136,36 @@ async def test_options_flow(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_options_flow_lengths_in_feet_on_us_installs(hass: HomeAssistant) -> None:
+    from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    entry = await setup_boat(hass, options={c.CONF_ROLLER_HEIGHT: 1.0, c.CONF_BOW_OFFSET: 2.0})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    schema = result["data_schema"].schema
+    defaults = {str(k): k.default() for k in schema if callable(getattr(k, "default", None))}
+    assert defaults[c.CONF_ROLLER_HEIGHT] == 3.3 and defaults[c.CONF_BOW_OFFSET] == 6.6
+    roller_selector = next(v for k, v in schema.items() if str(k) == c.CONF_ROLLER_HEIGHT)
+    assert roller_selector.config["unit_of_measurement"] == "ft"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {c.CONF_ROLLER_HEIGHT: 3.3, c.CONF_BOW_OFFSET: 10, c.CONF_NOTIFY_TARGETS: []}
+    )
+    thresholds = {str(k): k.default() for k in result["data_schema"].schema if str(k) != c.CONF_HEARTBEAT}
+    assert thresholds[c.CONF_MARINA_RADIUS] == round(c.DEFAULTS[c.CONF_MARINA_RADIUS] / 0.3048, 1)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**thresholds, c.CONF_WARNING_MARGIN: 10, c.CONF_CRITICAL_MARGIN: 50}
+    )
+    zone = {str(k): k.default() for k in result["data_schema"].schema}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], zone)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[c.CONF_ROLLER_HEIGHT] == 1.0  # unchanged: kept exactly
+    assert entry.options[c.CONF_BOW_OFFSET] == 3.048
+    assert entry.options[c.CONF_CRITICAL_MARGIN] == 15.24
+    assert entry.options[c.CONF_MARINA_RADIUS] == c.DEFAULTS[c.CONF_MARINA_RADIUS]
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_migrate_margins(hass: HomeAssistant) -> None:
     set_fix(hass, 36, -5)
     entry = MockConfigEntry(

@@ -816,7 +816,7 @@
       "message": "GPS verloren"
     },
     "reason_position_pending": {
-      "message": "außerhalb, wird bestätigt"
+      "message": "außerhalb der Sicherheitszone, wird bestätigt"
     },
     "reason_position_warning": {
       "message": "nahe der Grenze"

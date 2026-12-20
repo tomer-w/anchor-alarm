@@ -87,6 +87,8 @@ export function boatCards(boat, lang = "en") {
     cards.push({ type: "grid", columns: Math.min(actions.length, 3), square: false, cards: actions.map(press) });
   }
   const shape = e["select.zone_shape"];
+  const direction = e["select.sector_direction_mode"];
+  const fixedOnly = pick(boat, ["number.fixed_sector_bearing", "button.reset_sector_bearing"]);
   const zone = [
     ...pick(boat, ["select.zone_shape"]),
     ...when(
@@ -94,12 +96,20 @@ export function boatCards(boat, lang = "en") {
         "select.sector_direction_mode",
         "number.sector_half_angle",
         "number.inner_safe_radius",
-        "number.fixed_sector_bearing",
-        "button.reset_sector_bearing",
       ]),
       shape,
       ["wind_shaped"],
     ),
+    ...(shape && direction
+      ? fixedOnly.map((row) => ({
+          type: "conditional",
+          conditions: [
+            { entity: shape, state: ["wind_shaped"] },
+            { entity: direction, state: ["fixed_bearing"] },
+          ],
+          row,
+        }))
+      : when(fixedOnly, shape, ["wind_shaped"])),
     ...pick(boat, ["number.alarm_radius_override", "number.warning_margin", "number.critical_margin"]),
   ];
   if (zone.length) cards.push({ type: "entities", title: t("safeZone"), entities: zone });

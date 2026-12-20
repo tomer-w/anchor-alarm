@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.const import UnitOfLength
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
@@ -24,6 +26,16 @@ INPUT_FIELDS = [
 SENSOR_SELECTOR = selector.EntitySelector(
     selector.EntitySelectorConfig(domain=["sensor", "number", "input_number"])
 )
+FOOT_M = 0.3048
+# Lengths stored in metres but entered in feet on installs that use US customary units.
+LENGTH_KEYS = {
+    c.CONF_ROLLER_HEIGHT,
+    c.CONF_BOW_OFFSET,
+    c.CONF_WARNING_MARGIN,
+    c.CONF_CRITICAL_MARGIN,
+    c.CONF_MARINA_RADIUS,
+    c.CONF_INNER_RADIUS,
+}
 
 
 def _num(min_v: float, max_v: float, step: float, unit: str | None = None) -> selector.NumberSelector:
@@ -33,6 +45,33 @@ def _num(min_v: float, max_v: float, step: float, unit: str | None = None) -> se
     if unit:
         config["unit_of_measurement"] = unit
     return selector.NumberSelector(config)
+
+
+def _feet(hass: HomeAssistant, key: str) -> bool:
+    return key in LENGTH_KEYS and hass.config.units.length_unit == UnitOfLength.MILES
+
+
+def _shown(hass: HomeAssistant, key: str, metres: Any) -> Any:
+    """Value to show in the form: feet for lengths on US installs."""
+    if metres is None or not _feet(hass, key):
+        return metres
+    return round(float(metres) / FOOT_M, 1)
+
+
+def _stored(hass: HomeAssistant, key: str, shown: Any, previous: Any = None) -> float:
+    """Value to store in metres; an unchanged length keeps its exact previous value."""
+    value = float(shown)
+    if not _feet(hass, key):
+        return value
+    if previous is not None and _shown(hass, key, previous) == value:
+        return float(previous)
+    return round(value * FOOT_M, 3)
+
+
+def _length_num(hass: HomeAssistant, key: str, min_v: float, max_v: float, step: float, unit: str | None):
+    if not _feet(hass, key):
+        return _num(min_v, max_v, step, unit)
+    return _num(math.ceil(min_v / FOOT_M), math.floor(max_v / FOOT_M), step, "ft")
 
 
 def _notify_selector(hass: HomeAssistant) -> selector.SelectSelector:
@@ -51,12 +90,10 @@ def _inputs_schema(hass: HomeAssistant, values: dict[str, Any]) -> vol.Schema:
     schema: dict[Any, Any] = {}
     for key in INPUT_FIELDS:
         schema[vol.Optional(key, description={"suggested_value": values.get(key)})] = SENSOR_SELECTOR
-    schema[vol.Optional(c.CONF_ROLLER_HEIGHT, default=values.get(c.CONF_ROLLER_HEIGHT, 1.0))] = _num(
-        0, 20, 0.1, "m"
-    )
-    schema[vol.Optional(c.CONF_BOW_OFFSET, default=values.get(c.CONF_BOW_OFFSET, 0.0))] = _num(
-        0, 100, 0.1, "m"
-    )
+    for key, default, max_v in ((c.CONF_ROLLER_HEIGHT, 1.0, 20), (c.CONF_BOW_OFFSET, 0.0, 100)):
+        schema[vol.Optional(key, default=_shown(hass, key, values.get(key, default)))] = _length_num(
+            hass, key, 0, max_v, 0.1, "m"
+        )
     schema[
         vol.Optional(
             c.CONF_MANUAL_DECLINATION,
@@ -183,7 +220,7 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
                     options[key] = user_input[key]
             for key in (c.CONF_ROLLER_HEIGHT, c.CONF_BOW_OFFSET, c.CONF_MANUAL_DECLINATION):
                 if key in user_input:
-                    options[key] = float(user_input[key])
+                    options[key] = _stored(self.hass, key, user_input[key], options.get(key))
             options[c.CONF_NOTIFY_TARGETS] = list(user_input.get(c.CONF_NOTIFY_TARGETS, []))
             options[c.CONF_DIRECTION_MODE] = (
                 c.DIRECTION_FOLLOW_WIND if options.get(c.CONF_WIND_DIR) else c.DIRECTION_FIXED
@@ -256,6 +293,9 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
         current = {**self.config_entry.options}
         if user_input is not None:
             user_input = _clean(user_input)
+            for key in (c.CONF_ROLLER_HEIGHT, c.CONF_BOW_OFFSET):
+                if key in user_input:
+                    user_input[key] = _stored(self.hass, key, user_input[key], current.get(key))
             options = {
                 k: v for k, v in current.items() if k not in INPUT_FIELDS and k != c.CONF_MANUAL_DECLINATION
             }
@@ -278,14 +318,19 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
             elif float(user_input[c.CONF_CRITICAL_MARGIN]) <= float(user_input[c.CONF_WARNING_MARGIN]):
                 errors[c.CONF_CRITICAL_MARGIN] = "margin_order"
             else:
-                self._options.update({k: float(v) for k, v in user_input.items() if k != c.CONF_HEARTBEAT})
+                self._options.update(
+                    {
+                        k: _stored(self.hass, k, v, self._options.get(k, c.DEFAULTS.get(k)))
+                        for k, v in user_input.items()
+                        if k != c.CONF_HEARTBEAT
+                    }
+                )
                 self._options[c.CONF_HEARTBEAT] = user_input.get(c.CONF_HEARTBEAT) or ""
                 return await self.async_step_zone()
         schema: dict[Any, Any] = {}
         for key, lo, hi, step, unit in THRESHOLDS:
-            schema[vol.Required(key, default=self._options.get(key, c.DEFAULTS[key]))] = _num(
-                lo, hi, step, unit
-            )
+            default = _shown(self.hass, key, self._options.get(key, c.DEFAULTS[key]))
+            schema[vol.Required(key, default=default)] = _length_num(self.hass, key, lo, hi, step, unit)
         schema[
             vol.Optional(
                 c.CONF_HEARTBEAT, description={"suggested_value": self._options.get(c.CONF_HEARTBEAT) or None}
@@ -299,7 +344,9 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
             self._options[c.CONF_ZONE_SHAPE] = user_input[c.CONF_ZONE_SHAPE]
             self._options[c.CONF_DIRECTION_MODE] = user_input[c.CONF_DIRECTION_MODE]
             for key, *_ in ZONE:
-                self._options[key] = float(user_input[key])
+                self._options[key] = _stored(
+                    self.hass, key, user_input[key], self._options.get(key, c.DEFAULTS[key])
+                )
             return self.async_create_entry(data=self._options)
         opts = self._options
         default_mode = opts.get(c.CONF_DIRECTION_MODE) or (
@@ -318,5 +365,6 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
             ),
         }
         for key, lo, hi, step, unit in ZONE:
-            schema[vol.Required(key, default=opts.get(key, c.DEFAULTS[key]))] = _num(lo, hi, step, unit)
+            default = _shown(self.hass, key, opts.get(key, c.DEFAULTS[key]))
+            schema[vol.Required(key, default=default)] = _length_num(self.hass, key, lo, hi, step, unit)
         return self.async_show_form(step_id="zone", data_schema=vol.Schema(schema))
