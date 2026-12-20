@@ -816,7 +816,7 @@
       "message": "GPS lost"
     },
     "reason_position_pending": {
-      "message": "outside, confirming"
+      "message": "outside the safe zone, confirming"
     },
     "reason_position_warning": {
       "message": "near the edge"

@@ -14,9 +14,9 @@ First public release.
 - Wind-shaped zone: automatic inner circle of at least half the alarm radius, and a sector that starts from the wind at Anchor set and widens while the smoothed wind catches up with a shift.
 - Snooze for repeating critical alarms (dashboard button and `anchor_alarm.snooze_alarm`); the alarm stays active and visible.
 - Single low-accuracy fixes and unconfirmed excursions no longer send notifications; messages name each problem once.
-- The restart notification waits for notify services to load and reports a fault if a target never appears.
-- Distances in notifications, number inputs and the map grid follow Home Assistant's unit system.
-- GPS freshness from the receiver clock for Victron (`utc_time`) and NMEA 2000 PGN 129029 (`last_fix_at`) trackers, so replayed fixes cannot hide GPS loss.
+- The restart notification waits for notify services to load and reports a fault if a target never appears. Zone fallback notifications wait for wind inputs to load after a restart.
+- Distances in notifications, number inputs, setup and options forms, and the map grid follow Home Assistant's unit system.
+- GPS freshness from the receiver clock for Victron (`utc_time`) and NMEA 2000 PGN 129029 (`last_fix_at`) trackers, so replayed fixes cannot hide GPS loss; falls back to report time if the receiver time stops for 60 seconds.
 - Tracker `speed` attribute used as SOG when no SOG sensor is configured.
 - Wind-only entities are created only when their sensors are configured.
 - Translations: English, German, French and Dutch, including notification texts in the Home Assistant system language.

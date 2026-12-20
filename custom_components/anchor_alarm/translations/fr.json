@@ -816,7 +816,7 @@
       "message": "GPS perdu"
     },
     "reason_position_pending": {
-      "message": "hors zone, confirmation en cours"
+      "message": "hors de la zone de sécurité, confirmation en cours"
     },
     "reason_position_warning": {
       "message": "près de la limite"

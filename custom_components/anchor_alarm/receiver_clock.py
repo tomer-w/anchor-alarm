@@ -14,6 +14,8 @@ from typing import Any
 DAY_MS = 86_400_000
 # A utc_time this much lower than the previous one wrapped past UTC midnight.
 ROLLOVER_MIN_DROP_MS = DAY_MS // 2
+# Reports without a receiver time for this long switch freshness back to report time.
+MISSING_FALLBACK_S = 60.0
 
 SOURCE_RECEIVER = "receiver_clock"
 SOURCE_REPORT = "report_time"
@@ -23,8 +25,9 @@ VERDICT_FIRST = "first"
 VERDICT_REPEATED = "repeated"
 VERDICT_BACKWARDS = "backwards"
 VERDICT_MISSING = "missing"
+VERDICT_FELL_BACK = "fell_back_to_report_time"
 VERDICT_NONE = "no_receiver_clock"
-FRESH_VERDICTS = {VERDICT_ADVANCED, VERDICT_FIRST, VERDICT_NONE}
+FRESH_VERDICTS = {VERDICT_ADVANCED, VERDICT_FIRST, VERDICT_NONE, VERDICT_FELL_BACK}
 
 
 def receiver_time(attributes: dict[str, Any]) -> tuple[str, float] | None:
@@ -58,8 +61,11 @@ class ReceiverClock:
     def __init__(self) -> None:
         """Initialize."""
         self._last: tuple[str, float] | None = None
+        self._last_seen: float | None = None
         self.active = False
         self.last_verdict: str | None = None
+        self.fallbacks = 0
+        self.returns = 0
 
     @property
     def source(self) -> str:
@@ -73,14 +79,34 @@ class ReceiverClock:
         """
         self.active = False
 
-    def observe(self, value: tuple[str, float] | None) -> str:
-        """Classify one tracker report that has a position."""
+    def fallback_due(self, now: float) -> bool:
+        """True when the receiver time has been missing long enough to use report time."""
+        return (
+            self.active
+            and self.last_verdict == VERDICT_MISSING
+            and self._last_seen is not None
+            and now - self._last_seen >= MISSING_FALLBACK_S
+        )
+
+    def observe(self, value: tuple[str, float] | None, now: float) -> str:
+        """Classify one tracker report that has a position (`now` in monotonic seconds)."""
         if value is None:
-            # A receiver time that vanished while the fix stays is not evidence of a new fix.
-            verdict = VERDICT_MISSING if self.active else VERDICT_NONE
+            if not self.active:
+                verdict = VERDICT_NONE
+            elif self._last_seen is not None and now - self._last_seen >= MISSING_FALLBACK_S:
+                # Reports keep coming without a receiver time: trust report time again.
+                self.active = False
+                self.fallbacks += 1
+                verdict = VERDICT_FELL_BACK
+            else:
+                # A receiver time that vanished while the fix stays is not evidence of a new fix.
+                verdict = VERDICT_MISSING
             self.last_verdict = verdict
             return verdict
+        if not self.active and self.fallbacks > self.returns:
+            self.returns += 1
         self.active = True
+        self._last_seen = now
         last = self._last
         self._last = value
         if last is None or last[0] != value[0]:

@@ -146,7 +146,7 @@ test("strategy shows guidance with no boats", () => {
 
 test("strategy shows sector controls only for the wind-shaped zone and snooze only while critical", () => {
   const hass = fakeHass();
-  for (const [domain, key] of [["number", "sector_half_angle"], ["number", "warning_margin"], ["button", "snooze_alarm"]]) {
+  for (const [domain, key] of [["number", "sector_half_angle"], ["number", "warning_margin"], ["button", "snooze_alarm"], ["select", "sector_direction_mode"], ["number", "fixed_sector_bearing"]]) {
     const id = `${domain}.boat_${key}`;
     hass.entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: "dev1", translation_key: key };
     hass.states[id] = { state: "1", attributes: {} };
@@ -155,6 +155,11 @@ test("strategy shows sector controls only for the wind-shaped zone and snooze on
   const zone = cards.find((c) => c.title === "Safe zone").entities;
   const half = zone.find((r) => r.row && r.row.entity === "number.boat_sector_half_angle");
   assert.deepEqual(half.conditions, [{ entity: "select.boat_zone_shape", state: ["wind_shaped"] }]);
+  const fixed = zone.find((r) => r.row && r.row.entity === "number.boat_fixed_sector_bearing");
+  assert.deepEqual(fixed.conditions, [
+    { entity: "select.boat_zone_shape", state: ["wind_shaped"] },
+    { entity: "select.boat_sector_direction_mode", state: ["fixed_bearing"] },
+  ]);
   assert.ok(zone.some((r) => r.entity === "number.boat_warning_margin"));
   const snooze = cards.find((c) => c.type === "conditional");
   assert.deepEqual(snooze.conditions, [{ entity: "sensor.boat_alarm_level", state: "critical" }]);

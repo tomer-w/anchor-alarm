@@ -816,7 +816,7 @@
       "message": "GPS kwijt"
     },
     "reason_position_pending": {
-      "message": "buiten, wordt bevestigd"
+      "message": "buiten de veilige zone, wordt bevestigd"
     },
     "reason_position_warning": {
       "message": "dicht bij de rand"

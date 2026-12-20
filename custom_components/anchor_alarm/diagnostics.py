@@ -59,6 +59,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AnchorC
                 "source": runtime.receiver_clock.source,
                 "last_verdict": runtime.receiver_clock.last_verdict,
                 "stale_reports": runtime.stale_reports,
+                "fallbacks_to_report_time": runtime.receiver_clock.fallbacks,
+                "returns_to_receiver_clock": runtime.receiver_clock.returns,
             },
             "notifications": {
                 "targets": len(runtime.notifier.targets),
