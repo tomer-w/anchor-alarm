@@ -21,7 +21,7 @@ Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anch
 
 ### Install through Home Assistant Marketplace
 
-1. [Open Smart Anchor Alarm in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tomer-w&repository=anchor-alarm&category=integration).
+1. [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tomer-w&repository=anchor-alarm&category=integration)
 2. If prompted, add it as a custom repository. Select **Install** to start the integration setup.
 
 ### Manual installation (alternative)
