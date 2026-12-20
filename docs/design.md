@@ -44,7 +44,7 @@ Backend text comes from `strings.json` and `translations/<lang>.json`: config an
 
 ## Simulator and verification
 
-[`simulator/custom_components/anchor_alarm_sim`](../simulator/custom_components/anchor_alarm_sim) is a separate integration with its own tracker, instruments, controls, and dashboard strategy. It advances scenario phases and publishes readings through Home Assistant. Every scenario needs a watch that uses its tracker: the one bound in its options, or, with nothing bound, the only loaded boat that uses the tracker. The simulator does not replace or bypass watch evaluation. Release automation packages it as `anchor_alarm_sim.zip`.
+[`simulator/custom_components/anchor_alarm_sim`](../simulator/custom_components/anchor_alarm_sim) is a separate integration with its own tracker, instruments, controls, and dashboard strategy. It advances scenario phases and publishes readings through Home Assistant. Every scenario needs a watch that uses its tracker: the one bound in its options, or, with nothing bound, the only loaded boat that uses the tracker. The simulator does not replace or bypass watch evaluation. Release automation packages it as `anchor_alarm_sim.zip`, next to `anchor_alarm.zip`, which holds the main integration's files at the archive root for HACS `zip_release` installs.
 
 Python tests cover engine, geometry, configuration, integration lifecycle, and simulator scenarios. JavaScript tests cover frontend geometry and strategy generation. The [development commands](../README.md#development) run the suites locally.
 ## Troubleshooting traces

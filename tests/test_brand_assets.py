@@ -1,4 +1,4 @@
-"""Check the bundled Home Assistant branding and simulator release archive."""
+"""Check the bundled Home Assistant branding and the release archives."""
 
 from pathlib import Path
 import struct
@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 
+from scripts import build_integration_zip
 from scripts.build_sim_zip import build
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,3 +31,15 @@ def test_simulator_zip_includes_brand_assets(tmp_path: Path) -> None:
         for filename in ("icon.png", "icon@2x.png", "icon.svg"):
             asset = f"{brand}/{filename}"
             assert archive.read(asset) == (ROOT / "simulator" / asset).read_bytes()
+
+
+def test_integration_zip_has_contents_at_root(tmp_path: Path) -> None:
+    """HACS zip_release extracts the archive into custom_components/anchor_alarm."""
+    src = ROOT / "custom_components" / "anchor_alarm"
+    with zipfile.ZipFile(build_integration_zip.build(tmp_path / "anchor_alarm.zip", None)) as archive:
+        names = set(archive.namelist())
+        for name in ("manifest.json", "__init__.py", "brand/icon.png", "frontend/anchor-alarm.js"):
+            assert archive.read(name) == (src / name).read_bytes()
+        assert not any(n.startswith("custom_components/") or "__pycache__" in n for n in names)
+    with pytest.raises(SystemExit):
+        build_integration_zip.build(tmp_path / "bad.zip", "0.0.0")

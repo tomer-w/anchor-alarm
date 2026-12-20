@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 jobs:
-  simulator-zip:
+  release-zips:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -21,7 +21,10 @@ jobs:
           test "${GITHUB_REF_NAME#v}" = "$manifest" || { echo "Tag $GITHUB_REF_NAME != manifest.json $manifest"; exit 1; }
       - name: Build simulator ZIP
         run: python scripts/build_sim_zip.py --version "${GITHUB_REF_NAME#v}" --out dist/anchor_alarm_sim.zip
-      - name: Upload release asset
+      - name: Build integration ZIP
+        # HACS zip_release (hacs.json) installs this archive; its contents sit at the root.
+        run: python scripts/build_integration_zip.py --version "${GITHUB_REF_NAME#v}" --out dist/anchor_alarm.zip
+      - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/anchor_alarm_sim.zip --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/anchor_alarm.zip dist/anchor_alarm_sim.zip --clobber

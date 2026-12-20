@@ -2,6 +2,10 @@
 
 All notable changes are listed here. Versions follow the `version` in `custom_components/anchor_alarm/manifest.json`.
 
+## 2026.12.1 (2026-12-20)
+
+- The integration is now distributed as a release ZIP (`anchor_alarm.zip`), which HACS installs and counts downloads for.
+
 ## 2026.12.0 (2026-12-20)
 
 First public release.

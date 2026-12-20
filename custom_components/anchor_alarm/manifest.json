@@ -12,5 +12,5 @@
   "issue_tracker": "https://github.com/tomer-w/anchor-alarm/issues",
   "loggers": ["custom_components.anchor_alarm"],
   "requirements": [],
-  "version": "2026.12.0"
+  "version": "2026.12.1"
 }
