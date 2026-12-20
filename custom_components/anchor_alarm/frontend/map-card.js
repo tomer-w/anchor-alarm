@@ -409,9 +409,10 @@ export class AnchorZoneMap {
 
   drawGraticule(ctx, size) {
     const c = this.map.getCenter();
-    const grid = gridSpacing(metersPerPixel(c.lat, this.map.getZoom()));
+    const imperial = !!(this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi");
+    const grid = gridSpacing(metersPerPixel(c.lat, this.map.getZoom()), 80, imperial);
     if (!grid) return;
-    const { step, px } = grid;
+    const { step, unit, px } = grid;
     ctx.save();
     ctx.strokeStyle = "rgba(0,0,0,0.12)";
     ctx.lineWidth = 1;
@@ -428,7 +429,7 @@ export class AnchorZoneMap {
     ctx.stroke();
     ctx.fillStyle = "rgba(0,0,0,0.55)";
     ctx.font = "11px sans-serif";
-    ctx.fillText(`grid ${step} m`, 8, size.y - 8);
+    ctx.fillText(this.t("grid", { step, unit }), 8, size.y - 8);
     ctx.restore();
   }
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from homeassistant.core import HomeAssistant
@@ -54,9 +55,17 @@ async def test_setup_creates_entities(hass: HomeAssistant, clock: FakeClock) -> 
     loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
     assert "latitude" not in loc.attributes
     ent_count = len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
-    assert ent_count == 12 + 8 + 6 + 2 + 6  # no depth sensor: no suggested rode / target scope
+    # no depth/wind/AWA sensors: no suggested rode, target scope, wind shift, AWA or re-baseline
+    assert ent_count == 11 + 6 + 6 + 2 + 6
     reg = er.async_get(hass)
-    for platform, key in (("sensor", "suggested_rode"), ("number", "target_scope")):
+    for platform, key in (
+        ("sensor", "suggested_rode"),
+        ("number", "target_scope"),
+        ("sensor", "wind_shift_delta"),
+        ("binary_sensor", "wind_shift"),
+        ("binary_sensor", "awa_out_of_window"),
+        ("button", "rebaseline_wind"),
+    ):
         assert reg.async_get_entity_id(platform, c.DOMAIN, f"{entry.entry_id}:{key}") is None
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -78,9 +87,9 @@ async def test_full_watch_flow_with_notifications(hass: HomeAssistant, clock: Fa
     assert any("Anchor Watch Active" in call.data["message"] for call in calls)
     assert events[-1].data["level"] == c.LEVEL_OK
 
-    # drag out: two outside fixes -> critical
+    # drag out: two outside fixes at least 5 s apart -> critical
     await move(hass, clock, 270, 45)
-    await move(hass, clock, 270, 46)
+    await move(hass, clock, 270, 46, dt=c.CONFIRM_SECONDS)
     await hass.async_block_till_done()
     assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_CRITICAL
     assert hass.states.get(eid(hass, "binary_sensor", "position_alarm", entry)).state == "on"
@@ -164,7 +173,7 @@ async def test_critical_repeat(hass: HomeAssistant, clock: FakeClock, freezer) -
     entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["mobile_app_phone"]})
     await anchor(hass, clock, entry)
     await move(hass, clock, 270, 50)
-    await move(hass, clock, 270, 51)
+    await move(hass, clock, 270, 51, dt=c.CONFIRM_SECONDS)
     await hass.async_block_till_done()
     first = [call for call in calls if "CRITICAL" in call.data["message"]]
     assert len(first) == 1
@@ -398,6 +407,141 @@ async def test_restart_restores_session(hass: HomeAssistant, clock: FakeClock) -
     assert len(latest) == 1
     assert (latest[0]["event"], latest[0]["mode"]) == ("startup", c.MODE_ANCHORED)
     assert any("restarted" in call.data["message"] for call in calls)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _restart_without_notify(hass: HomeAssistant, clock: FakeClock):
+    """Arm a watch, then restart while the notify service is not registered yet."""
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["phone"]})
+    await anchor(hass, clock, entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_restart_notification_waits_for_notify_service(hass: HomeAssistant, clock: FakeClock) -> None:
+    entry = await _restart_without_notify(hass, clock)
+    calls = async_mock_service(hass, "notify", "phone")  # notify loads after this integration
+    await hass.async_block_till_done()
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+    assert [call for call in calls if "restarted" in call.data["message"]]
+    assert hass.states.get(eid(hass, "binary_sensor", "notification_fault", entry)).state == "off"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_restart_notification_never_delivered_sets_fault(hass: HomeAssistant, clock: FakeClock) -> None:
+    entry = await _restart_without_notify(hass, clock)
+    clock.tick(c.RESTART_NOTIFY_TIMEOUT_S + 1)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+    calls = async_mock_service(hass, "notify", "phone")  # too late for the restart message
+    await hass.async_block_till_done()
+    fault = hass.states.get(eid(hass, "binary_sensor", "notification_fault", entry))
+    assert fault.state == "on" and fault.attributes["failed_targets"] == ["phone"]
+    assert not calls
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _go_critical(hass: HomeAssistant, clock: FakeClock, entry) -> None:
+    await anchor(hass, clock, entry)
+    await move(hass, clock, 270, 50)
+    await move(hass, clock, 270, 51, dt=c.CONFIRM_SECONDS)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "sensor", "alarm_level", entry)).state == c.LEVEL_CRITICAL
+
+
+async def test_snooze_silences_repeats_but_keeps_alarm(
+    hass: HomeAssistant, clock: FakeClock, freezer
+) -> None:
+    calls = async_mock_service(hass, "notify", "phone")
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["phone"]})
+    level = eid(hass, "sensor", "alarm_level", entry)
+    snooze = eid(hass, "button", "snooze_alarm", entry)
+    with pytest.raises(ServiceValidationError):
+        await press(hass, snooze)  # nothing to snooze
+    await _go_critical(hass, clock, entry)
+    critical = [call.data["message"] for call in calls if "CRITICAL" in call.data["message"]]
+    assert len(critical) == 1
+    assert "near the edge" not in critical[0] and "confirming" not in critical[0]
+    await hass.services.async_call(
+        c.DOMAIN, "snooze_alarm", {"entity_id": level, "minutes": 5}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(level).attributes["snoozed_until"]
+    assert any("snoozed for 5 min" in call.data["message"] for call in calls)
+
+    def repeats() -> int:
+        return sum("Still critical" in call.data["message"] for call in calls)
+
+    for _ in range(2):  # 4 minutes: repeats are silent, the alarm stays critical
+        clock.tick(121)
+        set_fix(hass, *destination(LAT, LON, 270, 51))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert repeats() == 0
+    assert hass.states.get(level).state == c.LEVEL_CRITICAL
+    clock.tick(60)
+    set_fix(hass, *destination(LAT, LON, 270, 51))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert repeats() == 1  # snooze over, still critical: repeats resume
+    assert hass.states.get(level).attributes["snoozed_until"] is None
+
+    await press(hass, snooze)  # snooze ends with the critical episode
+    assert hass.states.get(level).attributes["snoozed_until"]
+    for _ in range(int(c.CONFIRM_SECONDS) + 1):
+        await move(hass, clock, 270, 20)
+    assert hass.states.get(level).state != c.LEVEL_CRITICAL
+    assert hass.states.get(level).attributes["snoozed_until"] is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_gps_lost_critical_message_has_no_stale_accuracy(
+    hass: HomeAssistant, clock: FakeClock, freezer
+) -> None:
+    calls = async_mock_service(hass, "notify", "phone")
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["phone"]})
+    await anchor(hass, clock, entry)
+    for _ in range(2):
+        clock.tick(30)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    message = next(call.data["message"] for call in calls if "CRITICAL" in call.data["message"])
+    assert "No GPS fix for 60 s" in message and "accuracy" not in message
+    assert "GPS stale" not in message  # implied by GPS lost
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_imperial_units_in_notifications_and_numbers(hass: HomeAssistant, clock: FakeClock) -> None:
+    from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    calls = async_mock_service(hass, "notify", "phone")
+    entry = await setup_boat(hass, options={c.CONF_NOTIFY_TARGETS: ["phone"]})
+    await anchor(hass, clock, entry)
+    await hass.async_block_till_done()
+    message = next(call.data["message"] for call in calls if "Anchor Watch Active" in call.data["message"])
+    assert "radius 148 ft, rode 98 ft" in message  # 45 m and 30 m
+    margin = hass.states.get(eid(hass, "number", "warning_margin", entry))
+    assert margin.attributes["unit_of_measurement"] == "ft"
+    assert float(margin.state) == pytest.approx(16.4, abs=0.1)
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": margin.entity_id, "value": 20}, blocking=True
+    )
+    assert entry.options[c.CONF_WARNING_MARGIN] == pytest.approx(6.096, abs=0.01)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": eid(hass, "number", "critical_margin", entry), "value": 10},
+            blocking=True,
+        )
+    assert err.value.translation_placeholders == {"warning": "20 ft", "critical": "10 ft"}
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

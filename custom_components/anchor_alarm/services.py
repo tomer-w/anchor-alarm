@@ -15,7 +15,7 @@ from homeassistant.helpers import (
 )
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import DOMAIN, SNOOZE_MAX_MIN
 from .runtime import BoatRuntime
 
 ATTR_DEVICE_ID = "device_id"
@@ -28,6 +28,12 @@ TARGET = {
 BASE_SCHEMA = vol.Schema(TARGET)
 DROP_SCHEMA = vol.Schema({**TARGET, vol.Optional("depth_m"): vol.All(vol.Coerce(float), vol.Range(min=0))})
 LIFT_SCHEMA = vol.Schema({**TARGET, vol.Required("confirm"): cv.boolean})
+SNOOZE_SCHEMA = vol.Schema(
+    {
+        **TARGET,
+        vol.Optional("minutes"): vol.All(vol.Coerce(float), vol.Range(min=1, max=SNOOZE_MAX_MIN)),
+    }
+)
 SET_ANCHOR_SCHEMA = vol.Schema(
     {
         **TARGET,
@@ -134,6 +140,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def test_notification(call: ServiceCall) -> None:
         await (await _runtime(hass, call)).async_test_notification()
 
+    async def snooze_alarm(call: ServiceCall) -> None:
+        await (await _runtime(hass, call)).async_snooze(call.data.get("minutes"))
+
+    hass.services.async_register(DOMAIN, "snooze_alarm", snooze_alarm, SNOOZE_SCHEMA)
     hass.services.async_register(DOMAIN, "drop_anchor", drop_anchor, DROP_SCHEMA)
     hass.services.async_register(DOMAIN, "anchor_set", anchor_set, BASE_SCHEMA)
     hass.services.async_register(DOMAIN, "marina_mode", marina_mode, BASE_SCHEMA)

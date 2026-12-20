@@ -12,14 +12,14 @@
       }
     },
     "create_entry": {
-      "dashboard": "Pour ajouter le tableau de bord, allez dans Paramètres → Tableaux de bord → Ajouter un tableau de bord → Tableaux de bord de la communauté → Simulateur d'alarme de mouillage, puis sélectionnez Créer. Rechargez la page de Home Assistant si l'option n'apparaît pas encore. Ajoutez ensuite un bateau de test Smart Anchor Alarm qui utilise le traceur de ce simulateur, et liez-le dans les options du simulateur pour que les scénarios puissent appuyer sur Mouiller/Ancre crochée."
+      "dashboard": "Pour ajouter le tableau de bord, allez dans Paramètres → Tableaux de bord → Ajouter un tableau de bord → Tableaux de bord de la communauté → Simulateur d'alarme de mouillage, puis sélectionnez Créer. Rechargez la page Home Assistant si l'option n'apparaît pas encore. Ajoutez ensuite un bateau de test Smart Anchor Alarm qui utilise le traceur de ce simulateur. Les scénarios pilotent ce bateau automatiquement ; n'en associez un dans les options du simulateur que si plusieurs bateaux utilisent ce traceur."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Veille de test liée",
-        "description": "Les scénarios peuvent mouiller l'ancre, la déclarer crochée et la relever uniquement pour cette veille, et seulement si elle utilise le traceur de ce simulateur.",
+        "description": "Les scénarios ne peuvent mouiller, armer et lever que cette veille, et seulement si elle utilise le traceur de ce simulateur. Laissez vide pour utiliser le seul bateau qui utilise ce traceur.",
         "data": {
           "bound_watch": "Veille de test"
         }
@@ -203,7 +203,7 @@
   },
   "exceptions": {
     "binding_required": {
-      "message": "Ce scénario nécessite une veille de test liée qui utilise le traceur de ce simulateur (options du simulateur)."
+      "message": "Les scénarios ont besoin d'une veille de test qui utilise le traceur de ce simulateur. Ajoutez un bateau Smart Anchor Alarm avec ce traceur, ou associez-en un dans les options du simulateur si plusieurs bateaux l'utilisent."
     },
     "bad_scenario": {
       "message": "Scénario ou vitesse inconnu."

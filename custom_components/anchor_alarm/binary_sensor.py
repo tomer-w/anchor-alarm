@@ -11,11 +11,11 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .entity import AnchorEntity
+from .entity import AnchorEntity, available_keys
 from .runtime import AnchorConfigEntry, BoatRuntime
 
 
@@ -102,7 +102,8 @@ async def async_setup_entry(
 ) -> None:
     """Set up binary sensors."""
     runtime = entry.runtime_data
-    async_add_entities(AnchorBinarySensor(runtime, d) for d in BINARY_SENSORS)
+    keys = available_keys(hass, runtime, Platform.BINARY_SENSOR, (d.key for d in BINARY_SENSORS))
+    async_add_entities(AnchorBinarySensor(runtime, d) for d in BINARY_SENSORS if d.key in keys)
 
 
 class AnchorBinarySensor(AnchorEntity, BinarySensorEntity):

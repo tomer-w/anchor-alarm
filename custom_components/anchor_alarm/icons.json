@@ -1,6 +1,9 @@
 {
   "entity": {
     "button": {
+      "snooze_alarm": {
+        "default": "mdi:bell-sleep"
+      },
       "reset_sector_bearing": {
         "default": "mdi:compass-rose"
       },
@@ -128,6 +131,9 @@
     },
     "test_notification": {
       "service": "mdi:bell-ring"
+    },
+    "snooze_alarm": {
+      "service": "mdi:bell-sleep"
     }
   }
 }

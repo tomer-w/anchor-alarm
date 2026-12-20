@@ -5,10 +5,17 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from homeassistant.components.number import NumberEntity, NumberEntityDescription, NumberMode
-from homeassistant.const import DEGREE, EntityCategory, Platform, UnitOfLength
+from homeassistant.components.number import (
+    DOMAIN as NUMBER_DOMAIN,
+    NumberDeviceClass,
+    NumberEntity,
+    NumberEntityDescription,
+    NumberMode,
+)
+from homeassistant.const import CONF_UNIT_OF_MEASUREMENT, DEGREE, EntityCategory, Platform, UnitOfLength
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import const as c
@@ -50,7 +57,10 @@ def _set_margin(key: str) -> Callable[[BoatRuntime, float], None]:
             raise ServiceValidationError(
                 translation_domain=c.DOMAIN,
                 translation_key="margin_order",
-                translation_placeholders={"warning": f"{warning:g}", "critical": f"{critical:g}"},
+                translation_placeholders={
+                    "warning": rt.fmt_length(warning),
+                    "critical": rt.fmt_length(critical),
+                },
             )
         rt.async_set_option(key, float(value))
 
@@ -63,7 +73,7 @@ def _set_inner(rt: BoatRuntime, value: float) -> None:
         raise ServiceValidationError(
             translation_domain=c.DOMAIN,
             translation_key="inner_radius_too_large",
-            translation_placeholders={"radius": f"{radius:.0f}"},
+            translation_placeholders={"radius": rt.fmt_length(radius)},
         )
     rt.async_set_option(c.CONF_INNER_RADIUS, float(value))
 
@@ -75,6 +85,7 @@ NUMBERS: tuple[AnchorNumberDescription, ...] = (
         native_max_value=MAX_RADIUS,
         native_step=1,
         native_unit_of_measurement=UnitOfLength.METERS,
+        device_class=NumberDeviceClass.DISTANCE,
         mode=NumberMode.BOX,
         value_fn=lambda rt: rt.engine.session.radius_override or 0.0,
         set_fn=lambda rt, v: rt.async_set_radius_override(v or None),
@@ -85,6 +96,7 @@ NUMBERS: tuple[AnchorNumberDescription, ...] = (
         native_max_value=200,
         native_step=1,
         native_unit_of_measurement=UnitOfLength.METERS,
+        device_class=NumberDeviceClass.DISTANCE,
         entity_category=EntityCategory.CONFIG,
         mode=NumberMode.BOX,
         value_fn=_option(c.CONF_WARNING_MARGIN),
@@ -96,6 +108,7 @@ NUMBERS: tuple[AnchorNumberDescription, ...] = (
         native_max_value=300,
         native_step=1,
         native_unit_of_measurement=UnitOfLength.METERS,
+        device_class=NumberDeviceClass.DISTANCE,
         entity_category=EntityCategory.CONFIG,
         mode=NumberMode.BOX,
         value_fn=_option(c.CONF_CRITICAL_MARGIN),
@@ -126,6 +139,7 @@ NUMBERS: tuple[AnchorNumberDescription, ...] = (
         native_max_value=MAX_RADIUS,
         native_step=1,
         native_unit_of_measurement=UnitOfLength.METERS,
+        device_class=NumberDeviceClass.DISTANCE,
         mode=NumberMode.SLIDER,
         value_fn=_option(c.CONF_INNER_RADIUS),
         set_fn=_set_inner,
@@ -160,6 +174,20 @@ class AnchorNumber(AnchorEntity, NumberEntity):
     """Adjustable value."""
 
     entity_description: AnchorNumberDescription
+
+    async def async_added_to_hass(self) -> None:
+        """Show distances in feet on US customary systems, like distance sensors do."""
+        await super().async_added_to_hass()
+        entry = self.registry_entry
+        if (
+            self.device_class == NumberDeviceClass.DISTANCE
+            and entry is not None
+            and not entry.options.get(NUMBER_DOMAIN)
+            and self.hass.config.units.length_unit == UnitOfLength.MILES
+        ):
+            er.async_get(self.hass).async_update_entity_options(
+                entry.entity_id, NUMBER_DOMAIN, {CONF_UNIT_OF_MEASUREMENT: UnitOfLength.FEET}
+            )
 
     def _update_from_runtime(self) -> None:
         self._attr_native_value = self.entity_description.value_fn(self.runtime)

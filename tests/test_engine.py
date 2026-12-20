@@ -130,7 +130,15 @@ def test_suggested_rode_without_depth_sensor() -> None:
     assert h.engine.evaluate(h.t).suggested_rode is None
 
 
-def test_warning_then_two_fix_confirmation() -> None:
+def _confirm_outside(h: Harness, dist: float):
+    """Two outside fixes five seconds apart: the minimum evidence for a critical alarm."""
+    h.t += 1
+    h.fix(270, dist)
+    h.t += c.CONFIRM_SECONDS
+    return h.fix(270, dist)
+
+
+def test_warning_then_confirmation_needs_two_fixes_and_five_seconds() -> None:
     h = Harness()
     h.anchor()
     h.t += 1
@@ -141,6 +149,11 @@ def test_warning_then_two_fix_confirmation() -> None:
     snap = h.fix(270, 50)
     assert snap.position_pending and not snap.position_alarm
     assert snap.level == c.LEVEL_WARNING
+    h.t += 1
+    snap = h.fix(270, 51)  # two fixes, but only 1 s outside (a fast multipath excursion)
+    assert snap.position_pending and not snap.position_alarm
+    h.t += 3
+    assert not h.fix(270, 51).position_alarm
     h.t += 1
     snap = h.fix(270, 51)
     assert snap.position_alarm and snap.level == c.LEVEL_CRITICAL
@@ -157,15 +170,15 @@ def test_single_outlier_then_inside_no_critical() -> None:
     assert not snap.position_pending and not snap.position_alarm
 
 
-def test_five_second_confirmation_without_new_fix() -> None:
+def test_time_alone_does_not_confirm_without_second_fix() -> None:
     h = Harness()
     h.anchor()
     h.t += 1
     h.fix(270, 50)
-    snap = h.tick(4)
-    assert not snap.position_alarm
-    snap = h.tick(1)
-    assert snap.position_alarm
+    snap = h.tick(10)
+    assert snap.position_pending and not snap.position_alarm
+    h.t += 1
+    assert h.fix(270, 50).position_alarm
 
 
 def test_duplicate_evaluation_does_not_count_as_second_fix() -> None:
@@ -181,10 +194,7 @@ def test_duplicate_evaluation_does_not_count_as_second_fix() -> None:
 def test_critical_latched_on_gps_loss_cleared_by_inside_fixes() -> None:
     h = Harness()
     h.anchor()
-    h.t += 1
-    h.fix(270, 50)
-    h.t += 1
-    assert h.fix(270, 50).position_alarm
+    assert _confirm_outside(h, 50).position_alarm
     snap = h.tick(40)
     assert snap.position_alarm and snap.gps_stale
     h.t += 1
@@ -205,10 +215,7 @@ def test_critical_does_not_clear_on_boundary_jitter() -> None:
     h = Harness()
     snap = h.anchor()
     radius = snap.radius
-    h.t += 1
-    h.fix(270, radius + 3)
-    h.t += 1
-    assert h.fix(270, radius + 3).position_alarm
+    assert _confirm_outside(h, radius + 3).position_alarm
     # GPS noise around the boundary: inside fixes closer than the clear margin never clear it
     for i in range(60):
         h.t += 1
@@ -224,10 +231,7 @@ def test_critical_clear_margin_follows_accuracy() -> None:
     h = Harness()
     snap = h.anchor()
     radius = snap.radius
-    h.t += 1
-    h.fix(270, radius + 3)
-    h.t += 1
-    h.fix(270, radius + 3)
+    assert _confirm_outside(h, radius + 3).position_alarm
     for _ in range(10):
         h.t += 1
         snap = h.fix(270, radius - 8, acc=12)
@@ -242,10 +246,7 @@ def test_critical_clear_needs_two_fixes_not_just_time() -> None:
     h = Harness()
     snap = h.anchor()
     radius = snap.radius
-    h.t += 1
-    h.fix(270, radius + 3)
-    h.t += 1
-    h.fix(270, radius + 3)
+    assert _confirm_outside(h, radius + 3).position_alarm
     h.t += 1
     h.fix(270, radius - 10)
     snap = h.tick(20)  # stale fix, no new evidence
@@ -306,7 +307,7 @@ def test_shape_flip_keeps_pending_when_outside_both_zones() -> None:
     h.engine.on_reading("wind_speed", 1, h.t)  # flips to circle; boat still outside
     snap = h.engine.evaluate(h.t)
     assert snap.effective_shape == c.SHAPE_CIRCLE and snap.position_pending
-    h.t += 1
+    h.t += c.CONFIRM_SECONDS
     h.engine.on_reading("wind_speed", 12, h.t)
     snap = h.fix(270, radius + 5)
     assert snap.position_alarm  # second outside fix confirms despite the flips
@@ -418,7 +419,7 @@ def test_sector_follow_wind_and_fallbacks() -> None:
     snap = _feed(h, 2, wind_speed=12, wind_dir=90, awa=0, sog=0)
     assert snap.effective_shape == c.SHAPE_WIND_SHAPED
     assert snap.sector_axis == pytest.approx(270)
-    assert snap.zone.inner_radius == pytest.approx(9.0)  # 1.5 * (5 + 1)
+    assert snap.zone.inner_radius == pytest.approx(snap.radius / 2)  # half R beats 1.5 * (5 + 1)
     snap = _feed(h, 1, wind_speed=2, wind_dir=90, awa=0, sog=0)
     assert snap.effective_shape == c.SHAPE_CIRCLE and snap.fallback_reason == "low_wind"
     h.engine.on_reading("wind_dir", None, h.t)
@@ -458,6 +459,88 @@ def test_inner_disk_protects_upwind_crossing() -> None:
     h.t += 1
     snap = h.fix(90, 5)
     assert snap.level == c.LEVEL_OK and not snap.position_warning
+
+
+def _wind_sector_harness(prior_wind: float) -> Harness:
+    """Wind-shaped, follow wind; the wind blew from prior_wind for minutes before the drop."""
+    h = Harness(
+        zone_shape=c.SHAPE_WIND_SHAPED,
+        direction_mode=c.DIRECTION_FOLLOW_WIND,
+        has_wind_speed=True,
+        has_wind_dir=True,
+    )
+    h.reading("wind_speed", 12)
+    for _ in range(150):
+        h.t += 1
+        h.reading("wind_dir", prior_wind)
+    h.reading("wind_dir", 90)
+    h.anchor(back=26)
+    return h
+
+
+def _wind_step(h: Harness, bearing: float, dist: float, wind: float = 90):
+    h.t += 1
+    h.engine.on_reading("wind_speed", 12, h.t)
+    h.engine.on_reading("wind_dir", wind, h.t)
+    return h.fix(bearing, dist)
+
+
+def test_sector_ignores_wind_from_before_the_set() -> None:
+    """Live test slow_drag: critical 1 s after Anchor Set at 26 m from a stale smoothed axis."""
+    h = _wind_sector_harness(prior_wind=270)
+    for _ in range(20):
+        snap = _wind_step(h, 270, 26)
+        assert snap.effective_shape == c.SHAPE_WIND_SHAPED
+        assert snap.level == c.LEVEL_OK, snap.reasons
+
+
+def test_boat_upwind_within_rode_reach_is_not_critical() -> None:
+    """Live test repro: boat 20 m upwind of the anchor (rode ~27 m, R ~42 m) went critical."""
+    h = _wind_sector_harness(prior_wind=90)
+    for _ in range(20):
+        _wind_step(h, 270, 26)
+    for _ in range(20):
+        snap = _wind_step(h, 90, 20)
+        assert snap.zone.inner_radius >= 20
+        assert not snap.position_alarm and not snap.position_pending and not snap.position_warning
+
+
+def test_sector_covers_boat_that_follows_a_wind_shift_before_the_average() -> None:
+    h = _wind_sector_harness(prior_wind=90)
+    for _ in range(30):
+        _wind_step(h, 270, 26)
+    for _ in range(60):  # wind veers 90° at once; the boat swings with it (outside the inner disk)
+        snap = _wind_step(h, 0, 30, wind=180)
+        assert not (snap.position_warning or snap.position_pending or snap.position_alarm), snap.reasons
+    assert snap.zone.half_angle > 60  # widened while the smoothed axis catches up
+
+
+def test_sector_still_alarms_outside_the_wind_cone() -> None:
+    h = _wind_sector_harness(prior_wind=90)
+    for _ in range(10):
+        _wind_step(h, 270, 26)
+    snap = _wind_step(h, 0, 35)  # beam-on to the steady wind, beyond the inner disk
+    assert snap.position_pending
+    for _ in range(int(c.CONFIRM_SECONDS)):
+        snap = _wind_step(h, 0, 35)
+    assert snap.position_alarm and snap.level == c.LEVEL_CRITICAL
+
+
+def test_low_accuracy_outlier_does_not_latch_warning_but_still_counts() -> None:
+    h = Harness()
+    h.anchor()
+    h.t += 1
+    snap = h.fix(270, 85, acc=150)
+    assert snap.position_pending and not snap.position_warning
+    h.t += 1
+    snap = h.fix(270, 30)
+    assert snap.level == c.LEVEL_OK
+    # repeated low-accuracy fixes outside still confirm a critical alarm
+    h.t += 1
+    h.fix(270, 85, acc=150)
+    h.t += c.CONFIRM_SECONDS
+    snap = h.fix(270, 85, acc=150)
+    assert snap.position_alarm and snap.position_warning
 
 
 def test_bow_offset_with_magnetic_heading() -> None:
@@ -514,7 +597,7 @@ def test_marina_mode() -> None:
     assert snap.mode == c.MODE_MARINA and snap.radius == 15
     h.t += 1
     h.fix(0, 20)
-    h.t += 1
+    h.t += c.CONFIRM_SECONDS
     snap = h.fix(0, 21)
     assert snap.level == c.LEVEL_CRITICAL
 

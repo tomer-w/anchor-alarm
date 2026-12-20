@@ -222,6 +222,9 @@
           },
           "wind_gate_open": {
             "name": "Wind above minimum"
+          },
+          "snoozed_until": {
+            "name": "Snoozed until"
           }
         }
       },
@@ -305,7 +308,7 @@
             "name": "Source",
             "state": {
               "sensor": "Sensor",
-                            "tracker": "GPS tracker",
+              "tracker": "GPS tracker",
               "derived": "Derived from GPS"
             }
           }
@@ -437,7 +440,7 @@
             "name": "Speed source",
             "state": {
               "sensor": "Sensor",
-                            "tracker": "GPS tracker",
+              "tracker": "GPS tracker",
               "derived": "Derived from GPS"
             }
           }
@@ -537,6 +540,14 @@
       },
       "reset_sector_bearing": {
         "name": "Reset sector bearing"
+      },
+      "snooze_alarm": {
+        "name": "Snooze alarm",
+        "state_attributes": {
+          "snoozed_until": {
+            "name": "Snoozed until"
+          }
+        }
       }
     },
     "select": {
@@ -697,10 +708,10 @@
       "message": "Notification failed for: {targets}."
     },
     "margin_order": {
-      "message": "The critical margin ({critical} m) must be larger than the warning margin ({warning} m)."
+      "message": "The critical margin ({critical}) must be larger than the warning margin ({warning})."
     },
     "inner_radius_too_large": {
-      "message": "The inner radius must not exceed the alarm radius ({radius} m)."
+      "message": "The inner radius must not exceed the alarm radius ({radius})."
     },
     "no_target": {
       "message": "Select one anchor alarm boat (device or entity)."
@@ -711,20 +722,26 @@
     "confirm_required": {
       "message": "Set confirm: true to lift the anchor."
     },
+    "not_critical": {
+      "message": "There is no critical alarm to snooze."
+    },
     "notify_title": {
       "message": "Anchor alarm – {boat}"
     },
     "notify_warning": {
-      "message": "⚠️ Warning: {reasons}. Distance {distance} m, radius {radius} m."
+      "message": "⚠️ Warning: {reasons}. Distance {distance}, radius {radius}."
     },
     "notify_critical": {
-      "message": "🚨 CRITICAL: {reasons}. Distance {distance} m, radius {radius} m, GPS accuracy {accuracy} m."
+      "message": "🚨 CRITICAL: {reasons}. Distance {distance}, radius {radius}, GPS accuracy {accuracy}."
+    },
+    "notify_critical_no_fix": {
+      "message": "🚨 CRITICAL: {reasons}. No GPS fix for {age} s; last known distance {distance}, radius {radius}."
     },
     "notify_critical_repeat": {
-      "message": "🚨 Still critical: {reasons}. Distance {distance} m, radius {radius} m."
+      "message": "🚨 Still critical: {reasons}. Distance {distance}, radius {radius}."
     },
     "notify_all_clear": {
-      "message": "✅ All clear. Distance {distance} m, radius {radius} m."
+      "message": "✅ All clear. Distance {distance}, radius {radius}."
     },
     "notify_gps_stale": {
       "message": "📡 GPS stale: no fix for {age} s."
@@ -742,7 +759,7 @@
       "message": "The wind-shaped zone is active again."
     },
     "notify_anchor_set": {
-      "message": "⚓ Anchor Watch Active — radius {radius} m, rode {rode} m, scope {scope}:1, zone {shape}."
+      "message": "⚓ Anchor Watch Active — radius {radius}, rode {rode}, scope {scope}:1, zone {shape}."
     },
     "notify_targets_missing_note": {
       "message": "⚠️ These notification targets do not exist and will not get alarms: {targets}."
@@ -751,7 +768,7 @@
       "message": "Bow offset was not applied (no usable heading); the GPS position was used as the bow."
     },
     "notify_marina_on": {
-      "message": "Marina mode on — radius {radius} m."
+      "message": "Marina mode on — radius {radius}."
     },
     "notify_marina_off": {
       "message": "Marina mode off; watch ended."
@@ -763,10 +780,13 @@
       "message": "Home Assistant restarted during an active session ({mode}). GPS: {gps}. Level: {level}."
     },
     "notify_heartbeat": {
-      "message": "Anchor watch running: level {level}, distance {distance} m of {radius} m, GPS age {age} s, position {lat}, {lon}."
+      "message": "Anchor watch running: level {level}, distance {distance} of {radius}, GPS age {age} s, position {lat}, {lon}."
     },
     "notify_test": {
       "message": "Test notification from Smart Anchor Alarm."
+    },
+    "notify_snoozed": {
+      "message": "🔕 Critical alarm snoozed for {minutes} min. It stays active and is still shown; repeat notifications resume if it is still critical then."
     },
     "mode_idle": {
       "message": "idle"
@@ -990,6 +1010,24 @@
         "entity_id": {
           "name": "Entity",
           "description": "Any entity of the boat."
+        }
+      }
+    },
+    "snooze_alarm": {
+      "name": "Snooze alarm",
+      "description": "Pause repeat notifications for the active critical alarm. The alarm stays active and visible; a new critical alarm notifies again.",
+      "fields": {
+        "device_id": {
+          "name": "Boat",
+          "description": "The boat device."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the boat."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "How long to stay silent (default 15)."
         }
       }
     }

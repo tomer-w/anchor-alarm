@@ -222,6 +222,9 @@
           },
           "wind_gate_open": {
             "name": "Wind über Minimum"
+          },
+          "snoozed_until": {
+            "name": "Stumm bis"
           }
         }
       },
@@ -305,7 +308,7 @@
             "name": "Quelle",
             "state": {
               "sensor": "Sensor",
-                            "tracker": "GPS-Tracker",
+              "tracker": "GPS-Tracker",
               "derived": "Aus GPS berechnet"
             }
           }
@@ -437,7 +440,7 @@
             "name": "Geschwindigkeitsquelle",
             "state": {
               "sensor": "Sensor",
-                            "tracker": "GPS-Tracker",
+              "tracker": "GPS-Tracker",
               "derived": "Aus GPS berechnet"
             }
           }
@@ -537,6 +540,14 @@
       },
       "reset_sector_bearing": {
         "name": "Sektorpeilung zurücksetzen"
+      },
+      "snooze_alarm": {
+        "name": "Alarm stummschalten",
+        "state_attributes": {
+          "snoozed_until": {
+            "name": "Stumm bis"
+          }
+        }
       }
     },
     "select": {
@@ -697,10 +708,10 @@
       "message": "Benachrichtigung fehlgeschlagen für: {targets}."
     },
     "margin_order": {
-      "message": "Der kritische Zuschlag ({critical} m) muss größer als der Warnzuschlag ({warning} m) sein."
+      "message": "Der kritische Zuschlag ({critical}) muss größer als der Warnzuschlag ({warning}) sein."
     },
     "inner_radius_too_large": {
-      "message": "Der Innenradius darf den Alarmradius ({radius} m) nicht überschreiten."
+      "message": "Der Innenradius darf den Alarmradius ({radius}) nicht überschreiten."
     },
     "no_target": {
       "message": "Wähle ein Ankeralarm-Boot aus (Gerät oder Entität)."
@@ -711,20 +722,26 @@
     "confirm_required": {
       "message": "Setze confirm: true, um den Anker zu lichten."
     },
+    "not_critical": {
+      "message": "Es gibt keinen kritischen Alarm zum Stummschalten."
+    },
     "notify_title": {
       "message": "Ankeralarm – {boat}"
     },
     "notify_warning": {
-      "message": "⚠️ Warnung: {reasons}. Abstand {distance} m, Radius {radius} m."
+      "message": "⚠️ Warnung: {reasons}. Abstand {distance}, Radius {radius}."
     },
     "notify_critical": {
-      "message": "🚨 KRITISCH: {reasons}. Abstand {distance} m, Radius {radius} m, GPS-Genauigkeit {accuracy} m."
+      "message": "🚨 KRITISCH: {reasons}. Abstand {distance}, Radius {radius}, GPS-Genauigkeit {accuracy}."
+    },
+    "notify_critical_no_fix": {
+      "message": "🚨 KRITISCH: {reasons}. Seit {age} s kein GPS-Fix; zuletzt bekannter Abstand {distance}, Radius {radius}."
     },
     "notify_critical_repeat": {
-      "message": "🚨 Weiterhin kritisch: {reasons}. Abstand {distance} m, Radius {radius} m."
+      "message": "🚨 Weiterhin kritisch: {reasons}. Abstand {distance}, Radius {radius}."
     },
     "notify_all_clear": {
-      "message": "✅ Entwarnung. Abstand {distance} m, Radius {radius} m."
+      "message": "✅ Entwarnung. Abstand {distance}, Radius {radius}."
     },
     "notify_gps_stale": {
       "message": "📡 GPS veraltet: seit {age} s kein Fix."
@@ -742,7 +759,7 @@
       "message": "Die Windsektor-Zone ist wieder aktiv."
     },
     "notify_anchor_set": {
-      "message": "⚓ Ankerwache aktiv — Radius {radius} m, Kette {rode} m, Kettenverhältnis {scope}:1, Zone {shape}."
+      "message": "⚓ Ankerwache aktiv — Radius {radius}, Kette {rode}, Kettenverhältnis {scope}:1, Zone {shape}."
     },
     "notify_targets_missing_note": {
       "message": "⚠️ Diese Benachrichtigungsziele existieren nicht und erhalten keine Alarme: {targets}."
@@ -751,7 +768,7 @@
       "message": "Der Bug-Versatz wurde nicht angewendet (kein verwertbarer Steuerkurs); die GPS-Position wurde als Bug verwendet."
     },
     "notify_marina_on": {
-      "message": "Hafenmodus an — Radius {radius} m."
+      "message": "Hafenmodus an — Radius {radius}."
     },
     "notify_marina_off": {
       "message": "Hafenmodus aus; Wache beendet."
@@ -763,10 +780,13 @@
       "message": "Home Assistant wurde während einer aktiven Sitzung neu gestartet ({mode}). GPS: {gps}. Stufe: {level}."
     },
     "notify_heartbeat": {
-      "message": "Ankerwache läuft: Stufe {level}, Abstand {distance} m von {radius} m, GPS-Alter {age} s, Position {lat}, {lon}."
+      "message": "Ankerwache läuft: Stufe {level}, Abstand {distance} von {radius}, GPS-Alter {age} s, Position {lat}, {lon}."
     },
     "notify_test": {
       "message": "Testbenachrichtigung von Smart Anchor Alarm."
+    },
+    "notify_snoozed": {
+      "message": "🔕 Kritischer Alarm für {minutes} min stummgeschaltet. Er bleibt aktiv und sichtbar; ist er danach noch kritisch, folgen wieder Wiederholungen."
     },
     "mode_idle": {
       "message": "inaktiv"
@@ -990,6 +1010,24 @@
         "entity_id": {
           "name": "Entität",
           "description": "Eine beliebige Entität des Boots."
+        }
+      }
+    },
+    "snooze_alarm": {
+      "name": "Alarm stummschalten",
+      "description": "Pausiert die Wiederholungsbenachrichtigungen des aktiven kritischen Alarms. Der Alarm bleibt aktiv und sichtbar; ein neuer kritischer Alarm meldet sich wieder.",
+      "fields": {
+        "device_id": {
+          "name": "Boot",
+          "description": "Das Boot-Gerät."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Eine beliebige Entität des Boots."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "Wie lange stumm bleiben (Standard 15)."
         }
       }
     }

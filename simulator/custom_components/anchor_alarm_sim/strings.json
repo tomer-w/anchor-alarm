@@ -12,14 +12,14 @@
       }
     },
     "create_entry": {
-      "dashboard": "To add the dashboard, go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Alarm Simulator, then select Create. Reload the Home Assistant page if the option isn't listed yet. Then add a Smart Anchor Alarm test boat that uses this simulator's tracker and bind it in the simulator options to let scenarios press Drop/Set."
+      "dashboard": "To add the dashboard, go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Alarm Simulator, then select Create. Reload the Home Assistant page if the option isn't listed yet. Then add a Smart Anchor Alarm test boat that uses this simulator's tracker. Scenarios drive that boat automatically; bind one in the simulator options only if several boats use the tracker."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Bound test watch",
-        "description": "Scenarios may drop, set and lift only this watch, and only if it uses this simulator's tracker.",
+        "description": "Scenarios may drop, set and lift only this watch, and only if it uses this simulator's tracker. Leave empty to use the only boat that uses this tracker.",
         "data": {
           "bound_watch": "Test watch"
         }
@@ -203,7 +203,7 @@
   },
   "exceptions": {
     "binding_required": {
-      "message": "This scenario needs a bound test watch that uses this simulator's tracker (simulator options)."
+      "message": "Scenarios need a test watch that uses this simulator's tracker. Add a Smart Anchor Alarm boat with this tracker, or bind one in the simulator options if several boats use it."
     },
     "bad_scenario": {
       "message": "Unknown scenario or speed."

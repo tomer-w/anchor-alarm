@@ -27,7 +27,7 @@ SCENARIOS = [
     "marina_drift",
 ]
 SPEEDS = [1, 10, 60]
-REQUIRES_BINDING = {"drop_and_set"}
+REQUIRES_BINDING = set(SCENARIOS)  # every scenario drops/sets or enters marina mode
 KNOT = 1852.0 / 3600.0
 
 WIND_FROM = 90.0  # wind from the east; the boat lies to the west of the anchor

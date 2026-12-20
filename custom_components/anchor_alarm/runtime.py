@@ -10,17 +10,19 @@ import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED
+from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED, UnitOfLength
 from homeassistant.core import Context, Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
+    async_call_later,
     async_track_state_change_event,
     async_track_state_report_event,
     async_track_time_change,
     async_track_time_interval,
 )
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import const as c
@@ -35,6 +37,7 @@ _LOGGER = logging.getLogger(__name__)
 _monotonic = time.monotonic
 DECISION_HISTORY_SIZE = 32
 DECISION_TRACE_INTERVAL = 10
+FOOT_M = 0.3048
 
 
 @callback
@@ -105,6 +108,22 @@ def _fmt(value: float | None, digits: int = 0) -> str:
     return f"{value:.{digits}f}"
 
 
+def notification_reasons(reasons: list[str]) -> list[str]:
+    """Drop reasons another active reason already implies, so a message names each problem once."""
+    active = set(reasons)
+    if c.REASON_POSITION_CRITICAL in active:
+        active -= {c.REASON_POSITION_PENDING, c.REASON_POSITION_WARNING}
+    if c.REASON_POSITION_PENDING in active:
+        active.discard(c.REASON_POSITION_WARNING)
+    if c.REASON_COMBINED in active:
+        active -= {c.REASON_DRAG, c.REASON_AWA, c.REASON_WIND_SHIFT}
+    if active & {c.REASON_GPS_LOST, c.REASON_GPS_UNAVAILABLE}:
+        active.discard(c.REASON_GPS_STALE)
+    if c.REASON_GPS_LOST in active:
+        active.discard(c.REASON_GPS_UNAVAILABLE)
+    return [r for r in reasons if r in active]
+
+
 def _rounded(value: float | None) -> float | None:
     return round(value, 1) if value is not None else None
 
@@ -130,6 +149,9 @@ class BoatRuntime:
         self._suppressed_evaluations = 0
         self._episode = 0
         self._critical_episode: int | None = None
+        self._announced = c.LEVEL_OFF
+        self.snoozed_until: datetime | None = None
+        self._snooze_cancel: Callable[[], None] | None = None
         self._sampled_seq = -1
         self._fallback_notified = False
         self._heartbeat_date: str | None = None
@@ -165,6 +187,14 @@ class BoatRuntime:
     def now(self) -> float:
         """Monotonic seconds."""
         return self.clock()
+
+    def fmt_length(self, value: float | None) -> str:
+        """Format a length in metres in Home Assistant's unit system (m or ft)."""
+        if value is None:
+            return "?"
+        if self.hass.config.units.length_unit == UnitOfLength.MILES:
+            return f"{value / FOOT_M:.0f} ft"
+        return f"{value:.0f} m"
 
     # ------------------------------------------------------------------ setup
     async def async_setup(self) -> None:
@@ -233,20 +263,31 @@ class BoatRuntime:
         snap = self.engine.evaluate(now)
         self._trace_decision(self._prev, snap, now, "startup")
         self._prev = snap
+        self._announced = snap.level
         self.check_notify_targets()
         if snap.level == c.LEVEL_CRITICAL:
             self._episode += 1
             self._critical_episode = self._episode
             self.notifier.start_repeat(self._episode)
         if snap.mode != c.MODE_IDLE:
-            mode_text = await self.notifier.async_text(f"mode_{snap.mode}")
-            message = await self.notifier.async_text(
-                "notify_restart",
-                mode=mode_text,
-                gps=await self.notifier.async_text(f"gps_{snap.gps_status}"),
-                level=await self.notifier.async_text(f"level_{snap.level}"),
-            )
-            self.notifier.dispatch(message, critical=snap.level == c.LEVEL_CRITICAL, event="restart")
+            # Notify services may not be registered yet while Home Assistant is starting.
+            self._unsubs.append(async_at_started(self.hass, self._async_restart_notify))
+
+    async def _async_restart_notify(self, _hass: HomeAssistant) -> None:
+        snap = self.snapshot
+        if snap.mode == c.MODE_IDLE:
+            return
+        message = await self.notifier.async_text(
+            "notify_restart",
+            mode=await self.notifier.async_text(f"mode_{snap.mode}"),
+            gps=await self.notifier.async_text(f"gps_{snap.gps_status}"),
+            level=await self.notifier.async_text(f"level_{snap.level}"),
+        )
+        self.entry.async_create_background_task(
+            self.hass,
+            self.notifier.async_send_when_available(message, snap.level == c.LEVEL_CRITICAL, event="restart"),
+            f"{c.DOMAIN}_restart_notify",
+        )
 
     def _read_initial_states(self, now: float) -> None:
         utc = dt_util.utcnow()
@@ -276,6 +317,7 @@ class BoatRuntime:
             unsub()
         self._unsubs.clear()
         self.notifier.stop_repeat()
+        self._end_snooze()
         self.listeners_ready = False
         ir.async_delete_issue(self.hass, c.DOMAIN, self._targets_issue_id)
         await self._async_flush()
@@ -286,6 +328,7 @@ class BoatRuntime:
 
     @callback
     def _notify_services_changed(self, _event: Event) -> None:
+        self.notifier.services_changed()
         self.check_notify_targets()
 
     @callback
@@ -410,18 +453,22 @@ class BoatRuntime:
         return self._critical_episode == episode and self.snapshot.level == c.LEVEL_CRITICAL
 
     async def _reason_text(self, reasons: list[str]) -> str:
-        labels = [await self.notifier.async_text(f"reason_{r}") for r in reasons]
+        labels = [await self.notifier.async_text(f"reason_{r}") for r in notification_reasons(reasons)]
         return ", ".join(labels) if labels else "-"
 
     async def async_critical_message(self, repeat: bool = False) -> str:
         """Compose a critical message for the current snapshot."""
         snap = self.snapshot
+        key = "notify_critical_repeat" if repeat else "notify_critical"
+        if not repeat and snap.gps_status != "ok":
+            key = "notify_critical_no_fix"
         return await self.notifier.async_text(
-            "notify_critical_repeat" if repeat else "notify_critical",
+            key,
             reasons=await self._reason_text(snap.reasons),
-            distance=_fmt(snap.distance),
-            radius=_fmt(snap.radius),
-            accuracy=_fmt(snap.accuracy),
+            distance=self.fmt_length(snap.distance),
+            radius=self.fmt_length(snap.radius),
+            accuracy=self.fmt_length(snap.accuracy),
+            age=_fmt(snap.gps_age),
         )
 
     @callback
@@ -439,9 +486,12 @@ class BoatRuntime:
             self._fire_level_event(prev, snap, context)
         if snap.mode == prev.mode and snap.mode in (c.MODE_ANCHORED, c.MODE_MARINA):
             self._handle_transitions(prev, snap)
-        elif snap.level != c.LEVEL_CRITICAL:
-            self.notifier.stop_repeat()
-            self._critical_episode = None
+        else:
+            self._announced = snap.level
+            if snap.level != c.LEVEL_CRITICAL:
+                self.notifier.stop_repeat()
+                self._critical_episode = None
+                self._end_snooze()
         if snap.mode != prev.mode:
             self.check_notify_targets()
         async_dispatcher_send(self.hass, self.signal)
@@ -579,6 +629,12 @@ class BoatRuntime:
         )
         return device.id if device else None
 
+    def _announce_level(self, snap: Snapshot) -> str:
+        """Level to tell the crew about; an unconfirmed excursion alone is not announced."""
+        if snap.level == c.LEVEL_WARNING and set(snap.reasons) <= {c.REASON_POSITION_PENDING}:
+            return c.LEVEL_WARNING if self._announced == c.LEVEL_WARNING else c.LEVEL_OK
+        return snap.level
+
     @callback
     def _handle_transitions(self, prev: Snapshot, snap: Snapshot) -> None:
         keys: list[tuple[str, dict[str, Any]]] = []
@@ -587,17 +643,21 @@ class BoatRuntime:
             if snap.level == c.LEVEL_CRITICAL:
                 self._episode += 1
                 self._critical_episode = self._episode
+                self._end_snooze()
                 self.notifier.start_repeat(self._episode)
                 critical = True
                 keys.append(("__critical__", {}))
-            else:
-                if prev.level == c.LEVEL_CRITICAL:
-                    self.notifier.stop_repeat()
-                    self._critical_episode = None
-                if snap.level == c.LEVEL_WARNING:
-                    keys.append(("notify_warning", {}))
-                elif snap.level == c.LEVEL_OK and prev.level in (c.LEVEL_WARNING, c.LEVEL_CRITICAL):
-                    keys.append(("notify_all_clear", {}))
+            elif prev.level == c.LEVEL_CRITICAL:
+                self.notifier.stop_repeat()
+                self._critical_episode = None
+                self._end_snooze()
+        announce = self._announce_level(snap)
+        if announce != self._announced:
+            if announce == c.LEVEL_WARNING:
+                keys.append(("notify_warning", {}))
+            elif announce == c.LEVEL_OK and self._announced in (c.LEVEL_WARNING, c.LEVEL_CRITICAL):
+                keys.append(("notify_all_clear", {}))
+            self._announced = announce
         if snap.gps_stale and not prev.gps_stale:
             keys.append(("notify_gps_stale", {}))
         elif prev.gps_stale and not snap.gps_stale:
@@ -629,8 +689,8 @@ class BoatRuntime:
                 await self.notifier.async_text(
                     key,
                     reasons=await self._reason_text(snap.reasons),
-                    distance=_fmt(snap.distance),
-                    radius=_fmt(snap.radius),
+                    distance=self.fmt_length(snap.distance),
+                    radius=self.fmt_length(snap.radius),
                     age=_fmt(snap.gps_age),
                     **extra,
                 )
@@ -672,8 +732,8 @@ class BoatRuntime:
         message = await self.notifier.async_text(
             "notify_heartbeat",
             level=await self.notifier.async_text(f"level_{snap.level}"),
-            distance=_fmt(snap.distance),
-            radius=_fmt(snap.radius),
+            distance=self.fmt_length(snap.distance),
+            radius=self.fmt_length(snap.radius),
             age=_fmt(snap.gps_age),
             lat=_fmt(snap.bow_lat, 5),
             lon=_fmt(snap.bow_lon, 5),
@@ -715,8 +775,8 @@ class BoatRuntime:
         shape = await self.notifier.async_text(f"shape_{snap.effective_shape or c.SHAPE_CIRCLE}")
         message = await self.notifier.async_text(
             "notify_anchor_set",
-            radius=_fmt(snap.radius),
-            rode=_fmt(snap.rode),
+            radius=self.fmt_length(snap.radius),
+            rode=self.fmt_length(snap.rode),
             scope=_fmt(snap.scope, 1),
             shape=shape,
         )
@@ -731,7 +791,9 @@ class BoatRuntime:
         self.samples.reset(self.engine.session.session_id)
         self._sampled_seq = -1
         self._record_sample(self.snapshot)
-        message = await self.notifier.async_text("notify_marina_on", radius=_fmt(self.snapshot.radius))
+        message = await self.notifier.async_text(
+            "notify_marina_on", radius=self.fmt_length(self.snapshot.radius)
+        )
         self.notifier.dispatch(message + await self._targets_note(), event="marina_on")
 
     async def async_lift_press(self, context: Context | None = None) -> bool:
@@ -751,6 +813,7 @@ class BoatRuntime:
     async def _after_lift(self, was_marina: bool) -> None:
         self.notifier.stop_repeat()
         self._critical_episode = None
+        self._end_snooze()
         self.samples.reset(None)
         self._sampled_seq = -1
         try:
@@ -772,6 +835,42 @@ class BoatRuntime:
     async def async_rebaseline(self, context: Context | None = None) -> None:
         """Re-baseline wind reference."""
         await self._async_command(lambda: self.engine.rebaseline_wind(self.now(), dt_util.utcnow()), context)
+
+    # ------------------------------------------------------------------ snooze
+    async def async_snooze(self, minutes: float | None = None) -> None:
+        """Silence critical repeat notifications for a while; the alarm itself stays active."""
+        episode = self._critical_episode
+        if episode is None or not self.critical_episode_active(episode):
+            raise ServiceValidationError(translation_domain=c.DOMAIN, translation_key="not_critical")
+        minutes = float(minutes or c.SNOOZE_DEFAULT_MIN)
+        self.notifier.stop_repeat()
+        self._end_snooze()
+        self.snoozed_until = dt_util.utcnow() + timedelta(minutes=minutes)
+        self._snooze_cancel = async_call_later(self.hass, minutes * 60.0, self._async_snooze_expired)
+        _LOGGER.debug("Critical repeats snoozed: minutes=%s", minutes)
+        self.notify_state_changed()
+        message = await self.notifier.async_text("notify_snoozed", minutes=_fmt(minutes))
+        self.notifier.dispatch(message, event="snoozed")
+
+    async def _async_snooze_expired(self, _now: datetime) -> None:
+        self._snooze_cancel = None
+        self.snoozed_until = None
+        self.notify_state_changed()
+        episode = self._critical_episode
+        if episode is None or not self.critical_episode_active(episode):
+            return
+        _LOGGER.debug("Critical repeat snooze ended")
+        if self.notifier.repeat_interval > 0:
+            message = await self.async_critical_message(repeat=True)
+            self.notifier.dispatch(message, critical=True, event="critical_repeat")
+            self.notifier.start_repeat(episode)
+
+    @callback
+    def _end_snooze(self) -> None:
+        if self._snooze_cancel is not None:
+            self._snooze_cancel()
+            self._snooze_cancel = None
+        self.snoozed_until = None
 
     async def async_set_radius_override(self, value: float | None) -> None:
         """Session radius override (0/None clears)."""

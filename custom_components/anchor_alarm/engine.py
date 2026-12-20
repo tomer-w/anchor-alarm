@@ -294,7 +294,7 @@ class WatchEngine:
         vertical = self._vertical()
         value = c.DEFAULT_INNER_NO_DEPTH if vertical is None else c.INNER_DEPTH_FACTOR * vertical
         if radius is not None:
-            value = min(value, radius)
+            value = min(max(value, c.INNER_RADIUS_FRACTION * radius), radius)
         return value
 
     # ------------------------------------------------------------------ commands
@@ -371,6 +371,10 @@ class WatchEngine:
         wind = self._fresh("wind_dir", now) if self.settings.has_wind_dir else None
         s.wind_ref = wind
         s.wind_ref_utc = _iso(utc) if wind is not None else None
+        if wind is not None:
+            # Wind from before the set (another anchorage, a previous swing) must not steer the sector.
+            self._smoother.reset()
+            self._smoother.add(now, wind)
         s.mode = c.MODE_ANCHORED
         self._armed_mono = now
         self._reset_alarm_state()
@@ -503,6 +507,7 @@ class WatchEngine:
         requested = cfg.requested_direction_mode
         reason = None
         axis = None
+        widen = 0.0
         mode = requested
         if requested == c.DIRECTION_FOLLOW_WIND and not cfg.has_wind_dir:
             mode = c.DIRECTION_FIXED
@@ -537,7 +542,12 @@ class WatchEngine:
                 min_wind = max(0.0, min_wind - c.MIN_WIND_HYSTERESIS_KN)
             if self.readings["wind_speed"].value < min_wind:
                 return circle, c.SHAPE_CIRCLE, mode, "low_wind", None
-            axis = normalize_bearing(self._smoother.value(now) + 180.0)
+            smoothed = self._smoother.value(now)
+            # The smoothed axis lags a real shift. Widen the sector to cover both the smoothed
+            # and the current wind, so a boat that already follows the new wind stays inside.
+            lag = (self.readings["wind_dir"].value - smoothed + 540.0) % 360.0 - 180.0
+            axis = normalize_bearing(smoothed + lag / 2.0 + 180.0)
+            widen = abs(lag) / 2.0
         inner = cfg.inner_radius if cfg.inner_radius > 0 else self.auto_inner_radius(radius)
         inner = min(inner, radius)
         zone = ZoneDescriptor(
@@ -547,7 +557,7 @@ class WatchEngine:
             radius,
             inner,
             axis,
-            min(180.0, max(0.0, cfg.half_angle)),
+            min(180.0, max(0.0, cfg.half_angle + widen)),
             self.warning_band(radius),
         )
         return zone, c.SHAPE_WIND_SHAPED, mode, reason, axis
@@ -569,10 +579,20 @@ class WatchEngine:
             self._reset_clear()
 
     def _update_warning(
-        self, zone: ZoneDescriptor, rng: float, brg: float, boundary: float, now: float
+        self, zone: ZoneDescriptor, rng: float, brg: float, boundary: float, now: float, weak: bool
     ) -> None:
-        """Latch the position warning; release it after a sustained margin inside the warning line."""
-        if zone.in_warning(rng, brg) or self.session.position_critical:
+        """Latch the position warning; release it after a sustained margin inside the warning line.
+
+        A weak (low-accuracy) fix alone does not latch the warning: it still counts toward
+        confirming a critical alarm, but a single outlier must not raise and clear a warning.
+        """
+        if self.session.position_critical:
+            self._warning_latched = True
+            self._sustain_warning_clear.reset()
+            return
+        if zone.in_warning(rng, brg):
+            if weak:
+                return
             self._warning_latched = True
             self._sustain_warning_clear.reset()
             return
@@ -716,13 +736,14 @@ class WatchEngine:
                         self._pending_count += 1
                     if (
                         self._pending_count >= c.CONFIRM_FIXES
-                        or now - self._pending_since >= c.CONFIRM_SECONDS
+                        and now - self._pending_since >= c.CONFIRM_SECONDS
                     ):
                         s.position_critical = True
                         self._pending_since = None
                         self._pending_count = 0
             self._counted_seq = fix.seq
-            self._update_warning(zone, rng, brg, boundary, now)
+            weak = fix.accuracy is not None and fix.accuracy > cfg.accuracy_limit
+            self._update_warning(zone, rng, brg, boundary, now, weak)
             snap.position_warning = self._warning_latched
         else:
             self._pending_since = None

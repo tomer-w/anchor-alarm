@@ -144,6 +144,14 @@ WARNING_CLEAR_S = 30.0
 MIN_WIND_HYSTERESIS_KN = 1.0
 DEFAULT_INNER_NO_DEPTH = 5.0
 INNER_DEPTH_FACTOR = 1.5
+# The automatic inner safe circle covers at least this fraction of the alarm radius, so a boat
+# lying anywhere close to the anchor never needs to be inside the sector.
+INNER_RADIUS_FRACTION = 0.5
+# Minutes a critical alarm's repeat notifications stay silent after a snooze.
+SNOOZE_DEFAULT_MIN = 15
+SNOOZE_MAX_MIN = 120
+# A restart notification waits this long for its notify service before it counts as failed.
+RESTART_NOTIFY_TIMEOUT_S = 120.0
 SOG_WINDOW_S = 30.0
 SOG_MIN_BASELINE_S = 5.0
 
