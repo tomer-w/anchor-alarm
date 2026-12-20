@@ -1,16 +1,30 @@
 {
   "domain": "anchor_alarm",
   "name": "Smart Anchor Alarm",
-  "after_dependencies": ["frontend", "notify"],
-  "categories": ["security_safety", "vehicles_transport", "presence_location"],
-  "codeowners": ["@tomer-w"],
+  "after_dependencies": [
+    "frontend",
+    "notify"
+  ],
+  "categories": [
+    "security_safety",
+    "vehicles_transport",
+    "presence_location"
+  ],
+  "codeowners": [
+    "@tomer-w"
+  ],
   "config_flow": true,
-  "dependencies": ["http", "websocket_api"],
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/tomer-w/anchor-alarm",
   "integration_type": "device",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/tomer-w/anchor-alarm/issues",
-  "loggers": ["custom_components.anchor_alarm"],
+  "loggers": [
+    "custom_components.anchor_alarm"
+  ],
   "requirements": [],
   "version": "2026.12.1"
 }

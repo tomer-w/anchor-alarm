@@ -1,11 +1,19 @@
 {
   "domain": "anchor_alarm_sim",
   "name": "Smart Anchor Alarm Simulator",
-  "after_dependencies": ["frontend"],
-  "categories": ["helpers"],
-  "codeowners": ["@tomer-w"],
+  "after_dependencies": [
+    "frontend"
+  ],
+  "categories": [
+    "helpers"
+  ],
+  "codeowners": [
+    "@tomer-w"
+  ],
   "config_flow": true,
-  "dependencies": ["http"],
+  "dependencies": [
+    "http"
+  ],
   "documentation": "https://github.com/tomer-w/anchor-alarm#simulator",
   "integration_type": "device",
   "iot_class": "calculated",
