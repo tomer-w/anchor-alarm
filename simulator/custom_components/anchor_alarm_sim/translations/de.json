@@ -12,7 +12,7 @@
       }
     },
     "create_entry": {
-      "dashboard": "Lade nach der Installation oder einem Update zuerst den Browser ohne Cache neu (Strg+Umschalt+R, auf dem Mac Cmd+Umschalt+R); in der Companion-App unter Einstellungen → Companion-App → Debugging → Frontend-Cache zurücksetzen. Gehe erst dann zu [Einstellungen → Dashboards](https://my.home-assistant.io/redirect/lovelace_dashboards/) → Dashboard hinzufügen → Community-Dashboards → Ankeralarm-Simulator. Name und Symbol sind bereits ausgefüllt; wähle Erstellen. Füge dann ein Smart-Anchor-Alarm-Testboot hinzu, das den Tracker dieses Simulators nutzt. Szenarien steuern dieses Boot automatisch; binde nur dann eines in den Simulator-Optionen, wenn mehrere Boote den Tracker nutzen."
+      "dashboard": "Lade nach der Installation oder einem Update zuerst den Browser ohne Cache neu (Strg+Umschalt+R, auf dem Mac Cmd+Umschalt+R); in der Companion-App unter Einstellungen → Companion-App → Debugging → Frontend-Cache zurücksetzen. Gehe erst dann zu [Einstellungen → Dashboards]({dashboards_url}) → Dashboard hinzufügen → Community-Dashboards → Ankeralarm-Simulator. Name und Symbol sind bereits ausgefüllt; wähle Erstellen. Füge dann ein Smart-Anchor-Alarm-Testboot hinzu, das den Tracker dieses Simulators nutzt. Szenarien steuern dieses Boot automatisch; binde nur dann eines in den Simulator-Optionen, wenn mehrere Boote den Tracker nutzen."
     }
   },
   "options": {

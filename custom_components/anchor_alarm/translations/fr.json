@@ -56,7 +56,7 @@
       "reconfigure_successful": "Le bateau a été reconfiguré."
     },
     "create_entry": {
-      "dashboard": "Après l'installation ou une mise à jour, rechargez d'abord le navigateur sans cache (Ctrl+Maj+R, ou Cmd+Maj+R sur Mac) ; dans l'application Companion, utilisez Paramètres → Companion app → Débogage → Réinitialiser le cache du frontend. Ensuite seulement, allez dans [Paramètres → Tableaux de bord](https://my.home-assistant.io/redirect/lovelace_dashboards/) → Ajouter un tableau de bord → Tableaux de bord de la communauté → Veille au mouillage. Le nom et l'icône sont déjà remplis ; sélectionnez Créer."
+      "dashboard": "Après l'installation ou une mise à jour, rechargez d'abord le navigateur sans cache (Ctrl+Maj+R, ou Cmd+Maj+R sur Mac) ; dans l'application Companion, utilisez Paramètres → Companion app → Débogage → Réinitialiser le cache du frontend. Ensuite seulement, allez dans [Paramètres → Tableaux de bord]({dashboards_url}) → Ajouter un tableau de bord → Tableaux de bord de la communauté → Veille au mouillage. Le nom et l'icône sont déjà remplis ; sélectionnez Créer."
     }
   },
   "options": {

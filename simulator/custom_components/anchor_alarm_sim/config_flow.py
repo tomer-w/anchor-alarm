@@ -11,6 +11,8 @@ import voluptuous as vol
 
 from .const import CONF_BOUND_ENTRY, CONF_LATITUDE, CONF_LONGITUDE, DOMAIN, MAIN_DOMAIN
 
+DASHBOARDS_URL = "https://my.home-assistant.io/redirect/lovelace_dashboards/"
+
 
 class SimConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add a simulator."""
@@ -33,6 +35,7 @@ class SimConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_LONGITUDE: user_input[CONF_LONGITUDE],
                 },
                 description="dashboard",
+                description_placeholders={"dashboards_url": DASHBOARDS_URL},
             )
         schema = vol.Schema(
             {

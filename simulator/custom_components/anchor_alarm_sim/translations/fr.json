@@ -12,7 +12,7 @@
       }
     },
     "create_entry": {
-      "dashboard": "Après l'installation ou une mise à jour, rechargez d'abord le navigateur sans cache (Ctrl+Maj+R, ou Cmd+Maj+R sur Mac) ; dans l'application Companion, utilisez Paramètres → Companion app → Débogage → Réinitialiser le cache du frontend. Ensuite seulement, allez dans [Paramètres → Tableaux de bord](https://my.home-assistant.io/redirect/lovelace_dashboards/) → Ajouter un tableau de bord → Tableaux de bord de la communauté → Simulateur d'alarme de mouillage. Le nom et l'icône sont déjà remplis ; sélectionnez Créer. Ajoutez ensuite un bateau de test Smart Anchor Alarm qui utilise le traceur de ce simulateur. Les scénarios pilotent ce bateau automatiquement ; n'en associez un dans les options du simulateur que si plusieurs bateaux utilisent ce traceur."
+      "dashboard": "Après l'installation ou une mise à jour, rechargez d'abord le navigateur sans cache (Ctrl+Maj+R, ou Cmd+Maj+R sur Mac) ; dans l'application Companion, utilisez Paramètres → Companion app → Débogage → Réinitialiser le cache du frontend. Ensuite seulement, allez dans [Paramètres → Tableaux de bord]({dashboards_url}) → Ajouter un tableau de bord → Tableaux de bord de la communauté → Simulateur d'alarme de mouillage. Le nom et l'icône sont déjà remplis ; sélectionnez Créer. Ajoutez ensuite un bateau de test Smart Anchor Alarm qui utilise le traceur de ce simulateur. Les scénarios pilotent ce bateau automatiquement ; n'en associez un dans les options du simulateur que si plusieurs bateaux utilisent ce traceur."
     }
   },
   "options": {

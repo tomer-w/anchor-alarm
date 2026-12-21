@@ -37,6 +37,8 @@ LENGTH_KEYS = {
     c.CONF_INNER_RADIUS,
 }
 
+DASHBOARDS_URL = "https://my.home-assistant.io/redirect/lovelace_dashboards/"
+
 
 def _num(min_v: float, max_v: float, step: float, unit: str | None = None) -> selector.NumberSelector:
     config = selector.NumberSelectorConfig(
@@ -230,6 +232,7 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
                 data=data,
                 options=options,
                 description="dashboard",
+                description_placeholders={"dashboards_url": DASHBOARDS_URL},
             )
         return self.async_show_form(step_id="inputs", data_schema=_inputs_schema(self.hass, {}))
 

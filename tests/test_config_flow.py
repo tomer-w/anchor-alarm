@@ -28,6 +28,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["description"] == "dashboard"
+    assert result["description_placeholders"]["dashboards_url"].startswith("https://my.home-assistant.io/")
     assert result["options"][c.CONF_DIRECTION_MODE] == c.DIRECTION_FOLLOW_WIND
     assert result["options"][c.CONF_BOW_OFFSET] == 5
 

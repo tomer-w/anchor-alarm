@@ -56,7 +56,7 @@
       "reconfigure_successful": "The boat was reconfigured."
     },
     "create_entry": {
-      "dashboard": "After installing or updating, first hard-reload the browser (Ctrl+Shift+R, or Cmd+Shift+R on Mac); in the Companion app, use Settings → Companion app → Debugging → Reset frontend cache. Only then go to [Settings → Dashboards](https://my.home-assistant.io/redirect/lovelace_dashboards/) → Add dashboard → Community dashboards → Anchor Watch. The name and icon are filled in; select Create."
+      "dashboard": "After installing or updating, first hard-reload the browser (Ctrl+Shift+R, or Cmd+Shift+R on Mac); in the Companion app, use Settings → Companion app → Debugging → Reset frontend cache. Only then go to [Settings → Dashboards]({dashboards_url}) → Add dashboard → Community dashboards → Anchor Watch. The name and icon are filled in; select Create."
     }
   },
   "options": {
