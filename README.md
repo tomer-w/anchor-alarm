@@ -38,7 +38,11 @@ For the companion integration, follow the [simulator installation steps](#simula
 1. If the setup form hasn't opened, go to **Settings → Devices & services → Add integration** and choose **Smart Anchor Alarm**.
 2. Give the watch a name, such as **My boat**, and choose its GPS tracker. Add any optional instruments and notification targets. Create a separate entry for each boat; change inputs and thresholds later under **Configure**.
 3. Hard-reload the browser (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac) so it loads the new dashboard; in the Companion app, use **Settings → Companion app → Debugging → Reset frontend cache**. Without this, **Anchor Watch** is missing from the Community dashboards list.
-4. Add the [Anchor Watch dashboard](#dashboards) and run the **Test notification** action before relying on alerts.
+4. Open your dashboards, then select **Add dashboard → Community dashboards → Anchor Watch → Create** (the name and icon are filled in; see [Dashboards](#dashboards)):
+
+   [![Open your Home Assistant instance and show your dashboards.](https://my.home-assistant.io/badges/lovelace_dashboards.svg)](https://my.home-assistant.io/redirect/lovelace_dashboards/)
+
+5. Run the **Test notification** action before relying on alerts.
 
 ## Run a watch
 
@@ -51,7 +55,7 @@ For the companion integration, follow the [simulator installation steps](#simula
 
 ## Dashboards
 
-After installing or updating, hard-reload the browser first (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac; in the Companion app, **Settings → Companion app → Debugging → Reset frontend cache**). Then open **Settings → Dashboards → Add dashboard → Community dashboards → Anchor Watch**. The name (**Anchor Watch**, in your language) and icon (`mdi:anchor`) are filled in, so select **Create**. The generated dashboard gives each configured boat a view with watch controls, alerts, and the **Anchor zone map**. The map shows the effective zone and can switch between the track and heatmap and between map layers. The dashboard is not created automatically. Use **Take control** in the dashboard editor if you want to maintain your own layout.
+After installing or updating, hard-reload the browser first (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac; in the Companion app, **Settings → Companion app → Debugging → Reset frontend cache**). Then open [**Settings → Dashboards**](https://my.home-assistant.io/redirect/lovelace_dashboards/) and select **Add dashboard → Community dashboards → Anchor Watch**. The name (**Anchor Watch**, in your language) and icon (`mdi:anchor`) are filled in, so select **Create**. The generated dashboard gives each configured boat a view with watch controls, alerts, and the **Anchor zone map**. The map shows the effective zone and can switch between the track and heatmap and between map layers. The dashboard is not created automatically. Use **Take control** in the dashboard editor if you want to maintain your own layout.
 
 | Wind-shaped sector | Circle zone |
 | --- | --- |
@@ -104,7 +108,7 @@ Use a dedicated **Test Boat** to practice the drop/set workflow, check alerts, o
 1. Download [`anchor_alarm_sim.zip`](https://github.com/tomer-w/anchor-alarm/releases/latest/download/anchor_alarm_sim.zip) from the [latest release](https://github.com/tomer-w/anchor-alarm/releases/latest) and extract it into your Home Assistant configuration directory. From a checkout, you can instead copy [`simulator/custom_components/anchor_alarm_sim`](simulator/custom_components/anchor_alarm_sim) into `config/custom_components`. Either way, the result is `config/custom_components/anchor_alarm_sim/manifest.json`.
 2. Restart Home Assistant. Add **Smart Anchor Alarm Simulator** and choose a starting position. Add a separate Smart Anchor Alarm entry using the simulator's tracker and any desired simulated instruments.
 3. Scenarios drive that boat automatically when it is the only one using the simulator's tracker. If several boats use it, choose one as the **Test watch** in the simulator's **Configure** options. Every scenario refuses to start without such a watch.
-4. Hard-reload the browser (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac), then add **Anchor Alarm Simulator** from the **Community dashboards** picker; its name and icon are filled in. Choose a scenario and speed (1×, 10×, or 60×), then press **Start scenario**.
+4. Hard-reload the browser (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac), then open [**Settings → Dashboards**](https://my.home-assistant.io/redirect/lovelace_dashboards/) and add **Anchor Alarm Simulator** from the **Community dashboards** picker; its name and icon are filled in. Choose a scenario and speed (1×, 10×, or 60×), then press **Start scenario**.
 
 Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps, drop and set, or marina drift. Faster playback speeds up simulated motion, not the watch's confirmation or staleness timers. For manual testing, use the sliders, nudge buttons, GPS-off and heading-off switches, or the `anchor_alarm_sim.sim_set_position`, `anchor_alarm_sim.sim_move`, `anchor_alarm_sim.sim_set_sensor`, `anchor_alarm_sim.sim_run_scenario`, and `anchor_alarm_sim.sim_stop` actions.
 

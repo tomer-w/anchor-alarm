@@ -56,7 +56,7 @@
       "reconfigure_successful": "Das Boot wurde neu konfiguriert."
     },
     "create_entry": {
-      "dashboard": "Lade nach der Installation oder einem Update zuerst den Browser ohne Cache neu (Strg+Umschalt+R, auf dem Mac Cmd+Umschalt+R); in der Companion-App unter Einstellungen → Companion-App → Debugging → Frontend-Cache zurücksetzen. Gehe erst dann zu Einstellungen → Dashboards → Dashboard hinzufügen → Community-Dashboards → Ankerwache. Name und Symbol sind bereits ausgefüllt; wähle Erstellen."
+      "dashboard": "Lade nach der Installation oder einem Update zuerst den Browser ohne Cache neu (Strg+Umschalt+R, auf dem Mac Cmd+Umschalt+R); in der Companion-App unter Einstellungen → Companion-App → Debugging → Frontend-Cache zurücksetzen. Gehe erst dann zu [Einstellungen → Dashboards](https://my.home-assistant.io/redirect/lovelace_dashboards/) → Dashboard hinzufügen → Community-Dashboards → Ankerwache. Name und Symbol sind bereits ausgefüllt; wähle Erstellen."
     }
   },
   "options": {

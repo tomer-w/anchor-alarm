@@ -12,7 +12,7 @@
       }
     },
     "create_entry": {
-      "dashboard": "After installing or updating, first hard-reload the browser (Ctrl+Shift+R, or Cmd+Shift+R on Mac); in the Companion app, use Settings → Companion app → Debugging → Reset frontend cache. Only then go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Alarm Simulator. The name and icon are filled in; select Create. Then add a Smart Anchor Alarm test boat that uses this simulator's tracker. Scenarios drive that boat automatically; bind one in the simulator options only if several boats use the tracker."
+      "dashboard": "After installing or updating, first hard-reload the browser (Ctrl+Shift+R, or Cmd+Shift+R on Mac); in the Companion app, use Settings → Companion app → Debugging → Reset frontend cache. Only then go to [Settings → Dashboards](https://my.home-assistant.io/redirect/lovelace_dashboards/) → Add dashboard → Community dashboards → Anchor Alarm Simulator. The name and icon are filled in; select Create. Then add a Smart Anchor Alarm test boat that uses this simulator's tracker. Scenarios drive that boat automatically; bind one in the simulator options only if several boats use the tracker."
     }
   },
   "options": {
