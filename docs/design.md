@@ -11,6 +11,7 @@ See the [product requirements](requirements.md) for expected behavior and the [R
 | `runtime.py`, `storage.py`, `samples.py` | Run one watch per config entry, subscribe to tracker and instrument reports, evaluate on input and a one-second timer, and persist sessions and position samples separately. |
 | Entity platforms, `services.py`, `notifications.py` | Publish readings, diagnostics and controls; validate and route actions; notify on watch and alarm transitions. |
 | `dashboard.py`, `frontend/`, `websocket.py` | Register the dashboard strategy and map card, render the effective zone, and serve session positions to authorized readers. |
+| `ais_adapter.py`, `ais.py`, `ais_watch.py`, `frontend/ais.js` | Optional AIS nearby vessels: parse AIS trackers in one place, keep the nearby view and 12-hour in-memory history, estimate swing circles, raise warning-only AIS alerts, and draw them on the map. See [the AIS design](design-ais.md). |
 
 Config entries hold tracker and instrument assignments and watch options. Session storage holds the mode, captured positions and depth, armed geometry, session overrides, and position alarm state. On startup the runtime restores the session, reads the current entity states and resumes evaluation. Store failures and notification delivery failures are exposed as faults. Downloadable diagnostics include the GPS freshness source and redact coordinates, bearings, boat names, tracker and instrument entity IDs, notification targets, and session IDs, and report fault categories instead of raw messages.
 

@@ -19,6 +19,14 @@ Smart Anchor Alarm is a local Home Assistant safety aid that monitors a boat at 
 - Restore watch session state across restarts and send the restart notification once notify services are available. Surface storage and delivery faults rather than treating them as normal operation.
 - Provide a user-added **Anchor Watch** dashboard with one view per boat, watch controls, the effective zone and position, and a session track or heatmap. Expose entities and actions independently of the dashboard.
 
+## AIS nearby vessels
+
+- Optional and off by default. Read AIS targets from any Home Assistant `device_tracker` with `vessel_role: ais_target`, without depending on a particular integration or on anything outside Home Assistant. Base freshness on the target's last position report, not on state writes. Never show our own transponder as a target.
+- Show the nearest vessels within a configurable range (capped, 20 by default) on the map with heading, course and a fade for old reports, and keep 12 hours of their positions in memory while the watch is armed for the track and heatmap.
+- Estimate swing circles for anchored neighbours from their history and show them as estimates.
+- While anchored, warn (never critical, never part of the anchor alarm level) when a vessel stays too close or an anchored neighbour drags toward us. Confirm before raising and clearing, notify once per episode with a per-boat cool-down, let the crew mute AIS notifications, and expose warning transitions for automations. State clearly that boats without AIS are not shown.
+- Keep vessel identities out of the recorder and diagnostics.
+
 ## Simulator
 
 The separately installed simulator provides a GPS tracker and optional instrument readings, manual controls, and repeatable scenarios. Use it to exercise a dedicated **Test Boat** watch. Scenarios may issue watch commands only to the bound entry (or, with nothing bound, the only entry using the simulator's tracker) and only while that entry uses the simulator's tracker. Every scenario refuses to start without such a watch. Faster playback does not shorten the watch's real-time alarm and GPS timers.

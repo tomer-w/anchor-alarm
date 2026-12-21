@@ -215,7 +215,7 @@ A target that goes **stale** (6–10 min) keeps any active warning latched, but 
   - `notify_ais_drag`: "{vessel} appears to be dragging toward you, now {distance} away".
 - One `notify_ais_clear` when the last AIS warning ends after an announced one.
 - No repeats, no critical payload, no snooze interaction. Per target there is a 15 min cool-down after it clears, so a boat oscillating around the threshold doesn't spam.
-- Messages starting within 10 s of each other are bundled into one.
+- Warnings raised in the same 5 s evaluation are bundled into one message.
 
 **Separation from the anchor alarm:**
 - AIS warnings never enter `snapshot.reasons`, `REASON_ORDER`, `CRITICAL_REASONS`, `alarm_level` or the critical repeat and snooze machinery.
@@ -231,26 +231,26 @@ The simulator's `device_tracker` platform gains **dynamic AIS target trackers** 
 - `vessel_role: ais_target`, `mmsi`, `last_seen`, `speed` (m/s), `course`, `heading`, `navigation_status_code`, `length`, `beam`, `vessel_name`;
 - static attributes are unrecorded.
 
-Targets are created when a scenario needs them, and removed from the entity registry at scenario stop, or after a shortened removal time, which exercises the 60 min lifecycle.
+Targets are created when a scenario needs them and removed from the entity registry when it ends or is stopped. Like ha-nmea2000, a synthetic tracker writes its state only on a new report (every 60 s at anchor, every 10 s when moving) or an availability change; a silent target keeps its last position and `last_seen`, and an unavailable one has no coordinates. The simulator's own tracker exposes `mmsi: 999000099`, the MMSI of the own-ship echo target.
 
 **Synthetic identities only:** MMSIs `999000001` and up (no valid MID, so never a real vessel), names `SIM ALPHA`, `SIM BRAVO`, and so on. Positions are offsets from the simulator origin.
 
 | Scenario | What it shows |
 |---|---|
-| `ais_anchorage` | 8 anchored targets swinging with the simulated wind; one carries the own MMSI at our position (exclusion check) |
-| `ais_neighbour_drag` | One neighbour lies to its anchor for 20 min, then drags downwind toward us; raises `ais_neighbour_drag`, then `ais_proximity` |
-| `ais_passing` | A vessel at 4 kn passes 20 m from us; raises and clears `ais_proximity` |
-| `ais_stale` | A target stops reporting: faded at 6 min, hidden at 10 min, then removed |
-| `ais_crowded` | 200 targets for the performance check; only the nearest 20 are tracked (no warnings expected) |
+| `ais_anchorage` | 8 anchored targets swinging with the simulated wind for 30 min (swing circles appear after 15 min), plus the own-ship echo at our position (exclusion check) |
+| `ais_neighbour_drag` | One neighbour lies to its anchor upwind of us for 27 min, then drags toward us at 0.5 kn; raises `ais_neighbour_drag`, then `ais_proximity` |
+| `ais_passing` | A vessel at 1 kn passes 15 m from us over 400 m; raises and clears `ais_proximity` |
+| `ais_stale` | Two targets report, then go silent: faded at 6 min, hidden at 10 min, then unavailable and removed |
+| `ais_crowded` | 200 static targets on a 40 m grid, none within 45 m of us, for the performance check; only the nearest 20 are tracked |
 
-Each scenario uses the anchored prelude, so it needs a bound watch like the existing scenarios. Accelerated playback advances target motion, while confirm windows and fade timers still run on the real clock.
+Each scenario uses the anchored prelude, so it needs a bound watch like the existing scenarios. The AIS phases always run in real time, because AIS freshness, history sampling and the confirm windows follow the clock.
 
 ## Performance
 
 | Path | Budget and approach |
 |---|---|
 | Event loop | An O(1) index update per tracker event, plus an O(N) filter on each map poll and evaluator tick, with N ≤ the source's cap. The main anchor evaluation is never triggered by AIS |
-| WS payload | ≤ 20 live targets of about 120 bytes each, sent only when `ais_rev` changed. AIS history is incremental (`ais_since_seq`). Only the first load after opening the card sends the full history: realistically about 5k rows, at worst 14.4k rows (about 0.5 MB) |
+| WS payload | ≤ 20 live targets of about 120 bytes each, sent only when `ais_rev` changed. AIS history is incremental (`ais_since_seq`). Only the first load after opening the card sends the full history: realistically about 5k rows, at worst 14.4k rows (about 0.7 MB) |
 | Card draw | One canvas pass. Per target: one transform, one path and an optional label; labels are capped at 30. AIS heatmap points are culled to the view and de-duplicated on a 2 px grid |
 | Card perf test | A node test runs the AIS draw routines against a recording 2-D context for 20 targets with 720 history rows each, and asserts it stays within a generous time budget. A manual check with `ais_crowded` (200 sources, 20 tracked) confirms frames stay smooth while panning |
 | Memory | ≤ 14,400 AIS rows per entry, held in memory only (about 0.7 MB in compact arrays; about 0.2 MB on a typical night); nothing AIS-related is written to disk |
@@ -258,7 +258,7 @@ Each scenario uses the anchored prelude, so it needs a bound watch like the exis
 
 ## Testing
 
-- **Python** (`tests/test_ais.py`, `tests/test_ais_adapter.py`, additions to `tests/test_init.py`):
+- **Python** (`tests/test_ais.py` for the pure adapter, index, history, estimator and evaluator; `tests/test_ais_integration.py` for Home Assistant behaviour):
   - adapter parsing and edge cases (511 heading, int MMSI, missing `last_seen`, own-ship exclusion);
   - range filter, cap and age classes;
   - AIS history: sampling interval, eviction, the 12 h and per-boat bounds, empty after a reload, and clearing at session end;
@@ -267,17 +267,17 @@ Each scenario uses the anchored prelude, so it needs a bound watch like the exis
   - the WS payload, including `ais_rev` and permission filtering;
   - entities only existing when AIS is enabled;
   - notifications are never critical and never change the anchor level.
-- **Simulator:** `tests/sim/test_scenarios.py` covers each new scenario's target tracks, and acceptance tests cover the drag and passing scenarios end to end.
+- **Simulator:** `tests/sim/test_scenarios.py` covers each new scenario's targets, and acceptance tests cover the passing scenario end to end and the synthetic tracker lifecycle (created, silent, unavailable, removed). The 27-minute drag scenario is covered by the evaluator's unit tests rather than an end-to-end run.
 - **JS:** `tests/js/frontend.test.mjs` covers `ais.js` (opacity by age, vector endpoints, label selection, hit testing) and the draw-budget test.
 - **Translations:** en/de/fr/nl for the options step, entities, notifications, the card strings and the simulator; `tests/test_translations.py` keeps them in sync.
 
 ## Delivery
 
 - **One PR** with a commit per phase (1, 2, 3, then the simulator), with README and docs updates: `design.md` links here, `requirements.md` gains a short AIS section.
-- **Interim contract:** the implementation targets the draft contract above. When ha-nmea2000 freezes its contract, only `ais_adapter.py` and its tests change.
+- **Contract:** the adapter follows the ha-nmea2000 AIS tracker contract (its PR #31) and still accepts the earlier draft names. Any later change of names or units only touches `ais_adapter.py` and its tests.
 
 ## Open items (not blocking)
 
-- The final attribute names and units from ha-nmea2000 Phase 0.
+- The ha-nmea2000 AIS trackers are not released yet; until then, AIS can be tried with the simulator.
 - Whether the user's transponder actually puts AIS targets on the N2K bus has to be confirmed on the boat.
 - Phase 3 defaults will be tuned after real-world use; they are options, so tuning needs no code change.
