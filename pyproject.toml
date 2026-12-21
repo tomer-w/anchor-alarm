@@ -1,6 +1,6 @@
 [project]
 name = "anchor-alarm"
-version = "2026.12.1"
+version = "2026.12.2"
 description = "Smart Anchor Alarm for Home Assistant"
 requires-python = ">=3.14"
 
