@@ -1,5 +1,5 @@
 // AIS nearby vessels for the map card: pure helpers and canvas drawing (testable in node).
-import { destination } from "./geo.js";
+import { destination, haversine } from "./geo.js";
 
 export const AIS_FADE_S = 360;
 export const AIS_HIDE_S = 600;
@@ -204,6 +204,33 @@ function hull(ctx, x, y, headingDeg, lengthPx) {
     else ctx.lineTo(rx, ry);
   });
   ctx.closePath();
+}
+
+/** True when an estimated circle {lat, lon, r} reaches into our zone {latitude, longitude, radius}. */
+export function circleOverlapsZone(circle, zone) {
+  if (!circle || !zone || !(zone.radius > 0)) return false;
+  return haversine(circle.lat, circle.lon, zone.latitude, zone.longitude) < circle.r + zone.radius;
+}
+
+/** Draw estimated swing circles (dashed) and footprints (dotted). Items: {x, y, rPx, kind, overlap, opacity}. */
+export function drawAisCircles(ctx, items) {
+  ctx.save();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = AIS_COLORS.circle;
+  ctx.fillStyle = AIS_COLORS.circle;
+  for (const it of items) {
+    if (it.opacity <= 0 || !(it.rPx > 0.5)) continue;
+    ctx.beginPath();
+    ctx.arc(it.x, it.y, it.rPx, 0, 2 * Math.PI);
+    if (it.overlap) {
+      ctx.globalAlpha = 0.12 * it.opacity;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.8 * it.opacity;
+    ctx.setLineDash(it.kind === "swing" ? [6, 4] : [2, 4]);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /**

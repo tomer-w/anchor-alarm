@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import math
 from types import SimpleNamespace
 
 import pytest
@@ -12,12 +13,15 @@ from custom_components.anchor_alarm.ais import (
     AGE_HIDDEN,
     AGE_LIVE,
     AGE_STALE,
+    KIND_FOOTPRINT,
+    KIND_SWING,
     AisHistory,
     AisIndex,
     age_class,
+    estimate_swing,
 )
 from custom_components.anchor_alarm.ais_adapter import AisTarget, parse_mmsi, parse_target
-from custom_components.anchor_alarm.geometry import MS_PER_KNOT, destination
+from custom_components.anchor_alarm.geometry import MS_PER_KNOT, destination, haversine
 
 LAT, LON = 36.0, -5.0
 T0 = datetime(2026, 7, 1, 2, 0, tzinfo=UTC)
@@ -183,3 +187,63 @@ def test_history_memory_bound() -> None:
     assert history.row_count == 20 * c.AIS_HISTORY_MAX_PER_BOAT
     # Six doubles per row in flat arrays.
     assert sum(t.rows.buffer_info()[1] * t.rows.itemsize for t in history.tracks.values()) < 800_000
+
+
+# ---------------------------------------------------------------------------- phase 2: swing circles
+
+
+def _swing_samples(count: int = 16, step: float = 60.0, headings=(60.0, 90.0, 120.0), sog: float = 0.1):
+    """A boat on a 30 m rode around (LAT, LON), pointing at it with the given headings."""
+    now = 10_000.0
+    rows = []
+    for i in range(count):
+        heading = headings[i % len(headings)]
+        lat, lon = destination(LAT, LON, (heading + 180) % 360, 30)
+        rows.append((now - (count - 1 - i) * step, lat, lon, heading, sog))
+    return rows, now
+
+
+def test_swing_estimate_finds_the_anchor() -> None:
+    rows, now = _swing_samples()
+    est = estimate_swing(rows, None, 12.0, 30.0, now)
+    assert est is not None and est.kind == KIND_SWING
+    assert haversine(est.lat, est.lon, LAT, LON) < 1.0
+    assert est.radius == pytest.approx(36.0)
+
+
+def test_swing_estimate_needs_enough_history() -> None:
+    rows, now = _swing_samples(count=4)
+    assert estimate_swing(rows, 1, 12.0, 30.0, now) is None
+    rows, now = _swing_samples(count=10, step=60.0)  # 9 min span < 15 min
+    assert estimate_swing(rows, 1, 12.0, 30.0, now) is None
+
+
+def test_moving_boat_gets_no_circle() -> None:
+    rows, now = _swing_samples(sog=4.0)
+    assert estimate_swing(rows, None, 12.0, 30.0, now) is None
+    # Reported at anchor wins over a noisy SOG.
+    assert estimate_swing(rows, c.AIS_NAV_AT_ANCHOR, 12.0, 30.0, now) is not None
+    # No SOG and no status: not known to be anchored.
+    rows = [(t, lat, lon, h, math.nan) for t, lat, lon, h, _ in rows]
+    assert estimate_swing(rows, None, 12.0, 30.0, now) is None
+
+
+def test_footprint_without_heading() -> None:
+    rows, now = _swing_samples()
+    rows = [(t, lat, lon, math.nan, sog) for t, lat, lon, _, sog in rows]
+    est = estimate_swing(rows, None, None, 30.0, now)
+    assert est is not None and est.kind == KIND_FOOTPRINT
+    assert est.radius >= c.AIS_FOOTPRINT_MIN_M
+    assert haversine(est.lat, est.lon, LAT, LON) < 30
+
+
+def test_lagged_estimate_ignores_recent_drag() -> None:
+    rows, now = _swing_samples(count=40)
+    # The last 8 minutes drag 60 m east.
+    dragged = [
+        (t, *destination(lat, lon, 90, 60), h, s) if now - t < 8 * 60 else (t, lat, lon, h, s)
+        for t, lat, lon, h, s in rows
+    ]
+    lagged = estimate_swing(dragged, 1, 12.0, 30.0, now, lag=c.AIS_ESTIMATE_LAG_S)
+    assert lagged is not None
+    assert haversine(lagged.lat, lagged.lon, LAT, LON) < 1.0

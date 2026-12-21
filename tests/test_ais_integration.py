@@ -8,7 +8,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.anchor_alarm import const as c
-from custom_components.anchor_alarm.geometry import destination
+from custom_components.anchor_alarm.geometry import destination, haversine
 
 from .conftest import LAT, LON, TRACKER, FakeClock, set_fix, setup_boat
 
@@ -169,3 +169,26 @@ async def test_diagnostics_hold_counts_only(hass: HomeAssistant) -> None:
     assert diag["ais"]["shown"] == 1
     text = repr(diag)
     assert "999000001" not in text and "SIM 1" not in text and "999000099" not in text
+
+
+async def test_swing_circle_on_map(hass: HomeAssistant, clock: FakeClock, hass_ws_client) -> None:
+    entry = await setup_boat(hass, options=AIS_ON)
+    runtime = entry.runtime_data
+    await runtime.async_marina()
+    await hass.async_block_till_done()
+    anchor = destination(LAT, LON, 0, 120)
+    for step in range(17):
+        heading = (80, 90, 100)[step % 3]
+        set_fix(hass, LAT, LON)
+        # Bow 30 m downwind of its anchor, pointing at it.
+        ais_target(hass, 1, 30, bearing=(heading + 180) % 360, age=0, origin=anchor, heading=heading)
+        await hass.async_block_till_done()
+        runtime.ais.tick()
+        clock.tick(61)
+    client = await hass_ws_client(hass)
+    result = await _map(hass, client, entry)
+    circle = result["ais"][0]["circle"]
+    assert circle["kind"] == "swing"
+    assert circle["r"] == pytest.approx(c.AIS_DEFAULT_RODE_M + 6)
+    assert haversine(circle["lat"], circle["lon"], *anchor) < 2
+    assert runtime.ais.diagnostics()["circles"] == 1

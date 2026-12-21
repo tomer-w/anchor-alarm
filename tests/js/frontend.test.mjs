@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import {
   contains,
+  destination,
   gridSpacing,
   haversine,
   innerDisk,
@@ -15,6 +16,8 @@ import {
 import { findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
 import {
   AisHistoryBuffer,
+  circleOverlapsZone,
+  drawAisCircles,
   drawAisHistory,
   drawAisTargets,
   hitTest,
@@ -199,7 +202,7 @@ test("strategies suggest a translated title and icon for the Add dashboard form"
 
 // ------------------------------------------------------------------ AIS (synthetic targets only)
 const recordingCtx = () => {
-  const calls = { drawImage: 0, lineTo: 0, fill: 0, fillText: 0 };
+  const calls = { drawImage: 0, lineTo: 0, fill: 0, fillText: 0, stroke: 0 };
   const noop = () => {};
   const ctx = new Proxy(
     {},
@@ -309,4 +312,20 @@ test("AIS draw stays within budget for 20 boats with 12 h of history", () => {
   // Far zoomed out, everything collapses into a handful of cells.
   const { ctx: ctx2 } = recordingCtx();
   assert.ok(drawAisHistory(ctx2, buf, makeProjector(10, 36.003, -5, 400, 300), size, "heatmap", sprite) < 50);
+});
+
+test("AIS swing circle tints only when it reaches our zone", () => {
+  const zone = { latitude: 36, longitude: -5, radius: 40 };
+  const [lat, lon] = destination(36, -5, 90, 100);
+  assert.equal(circleOverlapsZone({ lat, lon, r: 50 }, zone), false);
+  assert.equal(circleOverlapsZone({ lat, lon, r: 70 }, zone), true);
+  assert.equal(circleOverlapsZone({ lat, lon, r: 70 }, null), false);
+  const { ctx, calls } = recordingCtx();
+  drawAisCircles(ctx, [
+    { x: 10, y: 10, rPx: 20, kind: "swing", overlap: true, opacity: 1 },
+    { x: 10, y: 10, rPx: 20, kind: "footprint", overlap: false, opacity: 1 },
+    { x: 10, y: 10, rPx: 20, kind: "swing", overlap: true, opacity: 0 },
+  ]);
+  assert.equal(calls.fill || 0, 1);
+  assert.equal(calls.stroke, 2);
 });

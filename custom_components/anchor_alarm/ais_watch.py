@@ -17,7 +17,7 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from . import const as c
-from .ais import AGE_STALE, AisHistory, AisIndex, Nearby, age_class
+from .ais import AGE_STALE, STRIDE, AisHistory, AisIndex, Nearby, SwingEstimate, age_class, estimate_swing
 from .ais_adapter import is_ais_tracker, parse_mmsi, parse_target
 
 if TYPE_CHECKING:
@@ -50,6 +50,10 @@ class AisWatch:
         self.view_revision = 0
         self.now_ts = 0.0
         self._view_key: tuple = ()
+        # mmsi -> estimate for display (all samples) and lagged for drag detection, with cache keys.
+        self.circles: dict[str, SwingEstimate] = {}
+        self.lagged: dict[str, SwingEstimate] = {}
+        self._circle_keys: dict[str, tuple] = {}
         self._unsubs: list[Callable[[], None]] = []
 
     # ------------------------------------------------------------------ options
@@ -138,11 +142,12 @@ class AisWatch:
                 exclude_entities={self.runtime.tracker},
             )
         self.view = view
-        key = tuple((n.target, round(n.distance)) for n in view)
+        self._record_history(view)
+        self._estimate(view)
+        key = tuple((n.target, round(n.distance), self.circles.get(n.target.mmsi)) for n in view)
         if key != self._view_key:
             self._view_key = key
             self.view_revision += 1
-        self._record_history(view)
         async_dispatcher_send(self.hass, self.signal)
 
     def _record_history(self, view: list[Nearby]) -> None:
@@ -156,6 +161,44 @@ class AisWatch:
         for item in view:
             self.history.record(item.target, nearest, self.max_targets)
         self.history.trim(self.now_ts)
+
+    def reference_rode(self) -> float:
+        """Rode assumed for neighbours: ours while Anchored (similar depth), else a default."""
+        snap = self.runtime.snapshot
+        if snap.mode == c.MODE_ANCHORED and snap.rode:
+            return float(snap.rode)
+        return c.AIS_DEFAULT_RODE_M
+
+    def _estimate(self, view: list[Nearby]) -> None:
+        """Swing estimates of the shown boats, recomputed only when their inputs changed."""
+        rode = round(self.reference_rode(), 1)
+        circles: dict[str, SwingEstimate] = {}
+        lagged: dict[str, SwingEstimate] = {}
+        keys: dict[str, tuple] = {}
+        # The lag window slides with time, so cached estimates also expire every sample interval.
+        bucket = int(self.now_ts // c.AIS_SAMPLE_INTERVAL_S)
+        for item in view:
+            t = item.target
+            track = self.history.tracks.get(t.mmsi)
+            if track is None or not len(track):
+                continue
+            key = (track.rows[-STRIDE], len(track), rode, t.nav_status, t.length, bucket)
+            if self._circle_keys.get(t.mmsi) == key:
+                if t.mmsi in self.circles:
+                    circles[t.mmsi] = self.circles[t.mmsi]
+                if t.mmsi in self.lagged:
+                    lagged[t.mmsi] = self.lagged[t.mmsi]
+            else:
+                samples = self.history.samples(
+                    t.mmsi, self.now_ts - c.AIS_ESTIMATE_WINDOW_S - c.AIS_ESTIMATE_LAG_S, self.now_ts
+                )
+                if (est := estimate_swing(samples, t.nav_status, t.length, rode, self.now_ts)) is not None:
+                    circles[t.mmsi] = est
+                lag = estimate_swing(samples, t.nav_status, t.length, rode, self.now_ts, c.AIS_ESTIMATE_LAG_S)
+                if lag is not None:
+                    lagged[t.mmsi] = lag
+            keys[t.mmsi] = key
+        self.circles, self.lagged, self._circle_keys = circles, lagged, keys
 
     # ------------------------------------------------------------------ outputs
     @property
@@ -189,6 +232,18 @@ class AisWatch:
             "nav": t.nav_status,
             "dist": _round(item.distance),
             "brg": _round(item.bearing),
+            "circle": self._circle_payload(t.mmsi),
+        }
+
+    def _circle_payload(self, mmsi: str) -> dict[str, Any] | None:
+        est = self.circles.get(mmsi)
+        if est is None:
+            return None
+        return {
+            "lat": round(est.lat, 6),
+            "lon": round(est.lon, 6),
+            "r": round(est.radius, 1),
+            "kind": est.kind,
         }
 
     def map_payload(
@@ -231,4 +286,5 @@ class AisWatch:
             "stale": sum(1 for n in self.view if age_class(n.age) == AGE_STALE),
             "history_boats": len(self.history.tracks),
             "history_rows": self.history.row_count,
+            "circles": len(self.circles),
         }

@@ -4,7 +4,7 @@
 const VERSION_QUERY = new URL(import.meta.url).search;
 const [
   L,
-  { LEVEL_COLORS, destination, gridSpacing, haversine, innerDisk, metersPerPixel, zoneOutline },
+  { LEVEL_COLORS, destination, gridSpacing, innerDisk, metersPerPixel, zoneOutline },
   { language, translate },
   AIS,
 ] = await Promise.all([
@@ -641,10 +641,23 @@ export class AnchorZoneMap {
     const zoom = this.map.getZoom();
     const labels = AIS.labelIds(targets, zoom, this.selectedAis);
     const items = [];
+    const circles = [];
+    const zone = this.data && this.data.zone;
     for (const t of targets) {
       const opacity = AIS.targetOpacity(this.aisAge(t));
       if (opacity <= 0) continue;
       const [x, y] = this.pt(t.lat, t.lon);
+      if (t.circle) {
+        const [cx, cy] = this.pt(t.circle.lat, t.circle.lon);
+        circles.push({
+          x: cx,
+          y: cy,
+          rPx: this.metersToPx(t.circle.lat, t.circle.lon, t.circle.r),
+          kind: t.circle.kind,
+          overlap: AIS.circleOverlapsZone(t.circle, zone),
+          opacity,
+        });
+      }
       const end = AIS.vectorEnd(t);
       items.push({
         target: t,
@@ -659,6 +672,7 @@ export class AnchorZoneMap {
     }
     // Draw the farthest first so the nearest boats stay on top.
     items.reverse();
+    AIS.drawAisCircles(ctx, circles);
     this.aisPoints = AIS.drawAisTargets(ctx, items);
   }
 
@@ -695,6 +709,10 @@ export class AnchorZoneMap {
     if (target.sog !== null && target.sog !== undefined) line(this.t("aisSog", { sog: target.sog.toFixed(1) }));
     const nav = this.navText(target.nav);
     if (nav) line(nav);
+    if (target.circle) {
+      const key = target.circle.kind === "swing" ? "aisSwing" : "aisFootprint";
+      line(this.t(key, { radius: this.formatLength(target.circle.r) }));
+    }
     line(this.t("aisAge", { minutes: Math.round(this.aisAge(target) / 60) }));
     this.closeAisPopup(false);
     this.selectedAis = target.id;

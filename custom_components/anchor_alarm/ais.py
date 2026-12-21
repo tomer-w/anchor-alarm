@@ -8,7 +8,7 @@ import math
 
 from . import const as c
 from .ais_adapter import AisTarget
-from .geometry import haversine, initial_bearing
+from .geometry import destination, haversine, initial_bearing
 
 # History row layout in each boat's flat array: seq, t, lat, lon, heading, sog (NaN = unknown).
 STRIDE = 6
@@ -252,3 +252,71 @@ class AisHistory:
             if start <= t <= end:
                 out.append((t, rows[base + 2], rows[base + 3], rows[base + 4], rows[base + 5]))
         return out
+
+
+# ---------------------------------------------------------------------------- phase 2: swing circles
+
+KIND_SWING = "swing"
+KIND_FOOTPRINT = "footprint"
+
+Sample = tuple[float, float, float, float, float]  # t, lat, lon, heading, sog (NaN = unknown)
+
+
+@dataclass(frozen=True, slots=True)
+class SwingEstimate:
+    """Estimated anchor circle of a neighbour: ``swing`` (from headings) or observed ``footprint``."""
+
+    lat: float
+    lon: float
+    radius: float
+    kind: str
+
+
+def _median(values: list[float]) -> float:
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    return ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def _percentile(values: list[float], fraction: float) -> float:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, math.ceil(fraction * len(ordered)) - 1)]
+
+
+def is_anchored(samples: list[Sample], nav_status: int | None, now: float) -> bool:
+    """Reported at anchor or moored, or every known SOG of the last 10 min is near zero."""
+    if nav_status in (c.AIS_NAV_AT_ANCHOR, c.AIS_NAV_MOORED):
+        return True
+    recent = [s[4] for s in samples if s[0] >= now - c.AIS_ANCHORED_WINDOW_S and not math.isnan(s[4])]
+    return bool(recent) and max(recent) <= c.AIS_ANCHORED_SOG_KN
+
+
+def estimate_swing(
+    samples: list[Sample],
+    nav_status: int | None,
+    length: float | None,
+    rode: float,
+    now: float,
+    lag: float = 0.0,
+) -> SwingEstimate | None:
+    """Estimate where an anchored neighbour lies; None until there is enough history.
+
+    ``lag`` ignores the newest samples so recent movement shows up as departure from the estimate.
+    """
+    if not is_anchored(samples, nav_status, now):
+        return None
+    end = now - lag
+    used = [s for s in samples if end - c.AIS_ESTIMATE_WINDOW_S <= s[0] <= end]
+    if len(used) < c.AIS_ESTIMATE_MIN_SAMPLES or used[-1][0] - used[0][0] < c.AIS_ESTIMATE_MIN_SPAN_S:
+        return None
+    half = (length or 0.0) / 2
+    headed = [s for s in used if not math.isnan(s[3])]
+    if len(headed) >= c.AIS_ESTIMATE_MIN_SAMPLES:
+        points = [destination(s[1], s[2], s[3], rode) for s in headed]
+        return SwingEstimate(
+            _median([p[0] for p in points]), _median([p[1] for p in points]), rode + half, KIND_SWING
+        )
+    lat = sum(s[1] for s in used) / len(used)
+    lon = sum(s[2] for s in used) / len(used)
+    spread = _percentile([haversine(lat, lon, s[1], s[2]) for s in used], 0.9)
+    return SwingEstimate(lat, lon, max(c.AIS_FOOTPRINT_MIN_M, spread + half), KIND_FOOTPRINT)
