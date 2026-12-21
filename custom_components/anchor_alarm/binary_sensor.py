@@ -15,6 +15,7 @@ from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import const as c
 from .entity import AnchorEntity, available_keys
 from .runtime import AnchorConfigEntry, BoatRuntime
 
@@ -67,6 +68,18 @@ BINARY_SENSORS: tuple[AnchorBinaryDescription, ...] = (
         device_class=BinarySensorDeviceClass.PROBLEM,
         is_on_fn=lambda rt: rt.snapshot.gps_stale,
         attrs_fn=lambda rt: {"gps_status": rt.snapshot.gps_status},
+    ),
+    AnchorBinaryDescription(
+        key="ais_proximity",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        is_on_fn=lambda rt: rt.ais is not None and rt.ais.warnings.is_on(c.AIS_PROXIMITY),
+        attrs_fn=lambda rt: rt.ais.warning_attrs(c.AIS_PROXIMITY) if rt.ais else {},
+    ),
+    AnchorBinaryDescription(
+        key="ais_neighbour_drag",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        is_on_fn=lambda rt: rt.ais is not None and rt.ais.warnings.is_on(c.AIS_NEIGHBOUR_DRAG),
+        attrs_fn=lambda rt: rt.ais.warning_attrs(c.AIS_NEIGHBOUR_DRAG) if rt.ais else {},
     ),
     AnchorBinaryDescription(
         key="watch_fault",

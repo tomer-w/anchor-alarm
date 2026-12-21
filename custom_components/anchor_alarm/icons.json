@@ -62,6 +62,9 @@
       },
       "anchor_location": {
         "default": "mdi:anchor"
+      },
+      "nearest_ais_vessel": {
+        "default": "mdi:ferry"
       }
     },
     "binary_sensor": {
@@ -76,6 +79,18 @@
       },
       "wind_shift": {
         "default": "mdi:weather-windy"
+      },
+      "ais_proximity": {
+        "default": "mdi:ferry",
+        "state": {
+          "on": "mdi:alert"
+        }
+      },
+      "ais_neighbour_drag": {
+        "default": "mdi:ferry",
+        "state": {
+          "on": "mdi:alert"
+        }
       }
     },
     "select": {
@@ -107,6 +122,14 @@
       },
       "alarm_radius_override": {
         "default": "mdi:radius"
+      }
+    },
+    "switch": {
+      "ais_notifications": {
+        "default": "mdi:bell-ring",
+        "state": {
+          "off": "mdi:bell-off"
+        }
       }
     }
   },

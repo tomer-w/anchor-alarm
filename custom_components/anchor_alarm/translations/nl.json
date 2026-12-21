@@ -120,12 +120,16 @@
           "ais_enabled": "AIS-schepen tonen",
           "ais_own_mmsi": "Eigen MMSI",
           "ais_max_targets": "Te volgen schepen",
-          "ais_range": "Weergavebereik"
+          "ais_range": "Weergavebereik",
+          "ais_proximity_distance": "Waarschuwingsafstand nabijheid",
+          "ais_drag_margin": "Marge voor krabbende buren"
         },
         "data_description": {
           "ais_own_mmsi": "De MMSI van je eigen transponder (9 cijfers), zodat je boot niet als doel wordt getoond. Overgenomen van de GPS-tracker als die er een meldt.",
           "ais_max_targets": "Alleen de dichtstbijzijnde schepen binnen bereik worden getoond, in de geschiedenis van 12 uur bewaard en op waarschuwingen gecontroleerd.",
-          "ais_range": "Schepen die verder van de boeg liggen, worden niet getoond."
+          "ais_range": "Schepen die verder van de boeg liggen, worden niet getoond.",
+          "ais_proximity_distance": "Waarschuwt als een AIS-schip voor anker een minuut zo dicht bij de boeg blijft. Alleen een waarschuwing; het ankeralarm gaat nooit af.",
+          "ais_drag_margin": "Waarschuwt als een ankerende buur zo ver buiten zijn geschatte zwaaicirkel komt en dichterbij blijft komen."
         }
       }
     },
@@ -548,6 +552,28 @@
             "name": "Geen doelen terwijl actief"
           }
         }
+      },
+      "ais_proximity": {
+        "name": "AIS-schip te dichtbij",
+        "state_attributes": {
+          "targets": {
+            "name": "Schepen"
+          },
+          "nearest_distance": {
+            "name": "Kleinste afstand"
+          }
+        }
+      },
+      "ais_neighbour_drag": {
+        "name": "AIS-buur krabt",
+        "state_attributes": {
+          "targets": {
+            "name": "Schepen"
+          },
+          "nearest_distance": {
+            "name": "Kleinste afstand"
+          }
+        }
       }
     },
     "button": {
@@ -683,6 +709,11 @@
             "name": "Peiling ankeren-tot-vastzetten"
           }
         }
+      }
+    },
+    "switch": {
+      "ais_notifications": {
+        "name": "AIS-meldingen"
       }
     }
   },
@@ -913,6 +944,15 @@
     },
     "fallback_low_wind": {
       "message": "wind onder minimum"
+    },
+    "notify_ais_proximity": {
+      "message": "⚠️ AIS: {vessel} ligt {distance} van je boeg ({bearing}°)."
+    },
+    "notify_ais_drag": {
+      "message": "⚠️ AIS: {vessel} lijkt naar je toe te krabben, nu {distance} weg."
+    },
+    "notify_ais_clear": {
+      "message": "✅ AIS: geen schepen meer te dichtbij."
     }
   },
   "services": {

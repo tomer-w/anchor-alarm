@@ -6,11 +6,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
+from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
 
 from custom_components.anchor_alarm import const as c
 from custom_components.anchor_alarm.geometry import destination, haversine
 
 from .conftest import LAT, LON, TRACKER, FakeClock, set_fix, setup_boat
+from .test_init import anchor
 
 AIS_ON = {c.CONF_AIS_ENABLED: True}
 
@@ -192,3 +194,71 @@ async def test_swing_circle_on_map(hass: HomeAssistant, clock: FakeClock, hass_w
     assert circle["r"] == pytest.approx(c.AIS_DEFAULT_RODE_M + 6)
     assert haversine(circle["lat"], circle["lon"], *anchor) < 2
     assert runtime.ais.diagnostics()["circles"] == 1
+
+
+async def test_ais_warnings_notify_without_touching_the_alarm(hass: HomeAssistant, clock: FakeClock) -> None:
+    calls = async_mock_service(hass, "notify", "phone")
+    events = async_capture_events(hass, c.EVENT_AIS_WARNING)
+    entry = await setup_boat(hass, options={**AIS_ON, c.CONF_NOTIFY_TARGETS: ["notify.phone"]})
+    await anchor(hass, clock, entry)
+    runtime = entry.runtime_data
+    bow = destination(LAT, LON, 270, 20)
+    calls.clear()
+
+    async def step(i: int, distance: float, dt: float = 61) -> None:
+        set_fix(hass, *bow)
+        ais_target(hass, i, distance, age=0, origin=bow, speed=0.0)
+        await hass.async_block_till_done()
+        runtime.ais.tick()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        clock.tick(dt)
+
+    proximity = _entity(hass, "binary_sensor", entry, "ais_proximity")
+    await step(1, 15)
+    assert hass.states.get(proximity).state == "off"  # not confirmed yet
+    await step(1, 15)
+    state = hass.states.get(proximity)
+    assert state.state == "on"
+    assert state.attributes["targets"] == ["device_tracker.sim_ais_1"]
+    assert hass.states.get(_entity(hass, "sensor", entry, "alarm_level")).state == c.LEVEL_OK
+    assert [(e.data["warning"], e.data["active"]) for e in events] == [(c.AIS_PROXIMITY, True)]
+    assert "mmsi" not in events[0].data
+    assert len(calls) == 1
+    assert "SIM 1" in calls[0].data["message"]
+    assert "data" not in calls[0].data  # never the critical payload
+
+    await step(1, 100)
+    await step(1, 100)
+    assert hass.states.get(proximity).state == "off"
+    assert len(calls) == 2
+    assert "no vessels" in calls[1].data["message"]
+
+    # Within the cool-down the same boat raises the sensor again but does not notify.
+    await step(1, 15)
+    await step(1, 15)
+    assert hass.states.get(proximity).state == "on"
+    assert len(calls) == 2
+
+    # Muted: another boat raises the sensor, no notification.
+    await hass.services.async_call(
+        "switch",
+        "turn_off",
+        {"entity_id": _entity(hass, "switch", entry, "ais_notifications")},
+        blocking=True,
+    )
+    await step(2, 10)
+    await step(2, 10)
+    assert hass.states.get(proximity).attributes["targets"] == [
+        "device_tracker.sim_ais_1",
+        "device_tracker.sim_ais_2",
+    ]
+    assert len(calls) == 2
+    assert hass.states.get(_entity(hass, "sensor", entry, "alarm_level")).state == c.LEVEL_OK
+
+    # Lifting the anchor ends the warnings without an AIS notification.
+    await runtime.async_lift()
+    await hass.async_block_till_done()
+    runtime.ais.tick()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(proximity).state == "off"
+    assert sum("AIS" in call.data["message"] for call in calls) == 2

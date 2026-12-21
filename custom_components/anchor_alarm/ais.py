@@ -320,3 +320,151 @@ def estimate_swing(
     lon = sum(s[2] for s in used) / len(used)
     spread = _percentile([haversine(lat, lon, s[1], s[2]) for s in used], 0.9)
     return SwingEstimate(lat, lon, max(c.AIS_FOOTPRINT_MIN_M, spread + half), KIND_FOOTPRINT)
+
+
+# ---------------------------------------------------------------------------- phase 3: warnings
+
+
+@dataclass(slots=True)
+class AisChange:
+    """A warning raised or cleared for one target."""
+
+    warning: str
+    active: bool
+    entity_id: str
+    nearby: Nearby | None
+
+
+@dataclass(slots=True)
+class _Watch:
+    """Per-target confirm/clear state."""
+
+    near_since: float | None = None
+    far_since: float | None = None
+    last_seen: float = -math.inf
+    reports: list[tuple[float, float]] | None = None
+    closing_reports: int = 0
+    last_closing: float | None = None
+
+
+class AisWarningEvaluator:
+    """Warning-only proximity and neighbour-drag checks; never part of the anchor alarm level."""
+
+    def __init__(self) -> None:
+        """Initialize."""
+        self.active: dict[str, dict[str, Nearby]] = {w: {} for w in c.AIS_WARNINGS}
+        self._state: dict[str, _Watch] = {}
+
+    def is_on(self, warning: str) -> bool:
+        """Whether any target has this warning active."""
+        return bool(self.active[warning])
+
+    def reset(self) -> list[AisChange]:
+        """Forget everything (not Anchored); returns the warnings that ended."""
+        changes = [
+            AisChange(warning, False, entity_id, item)
+            for warning, active in self.active.items()
+            for entity_id, item in active.items()
+        ]
+        for active in self.active.values():
+            active.clear()
+        self._state.clear()
+        return changes
+
+    def evaluate(
+        self,
+        now: float,
+        view: list[Nearby],
+        lagged: dict[str, SwingEstimate],
+        proximity_m: float,
+        margin_m: float,
+    ) -> list[AisChange]:
+        """Advance the confirm/clear timers; return raised and cleared warnings."""
+        changes: list[AisChange] = []
+        seen = {item.target.entity_id for item in view}
+        for entity_id in list(self._state):
+            if entity_id not in seen:
+                # Hidden (silent ≥ 10 min, unavailable, gone) or out of view: the warning ends.
+                del self._state[entity_id]
+                for warning, active in self.active.items():
+                    if (old := active.pop(entity_id, None)) is not None:
+                        changes.append(AisChange(warning, False, entity_id, old))
+        for item in view:
+            state = self._state.setdefault(item.target.entity_id, _Watch())
+            changes.extend(self._proximity(now, item, state, proximity_m))
+            changes.extend(self._drag(item, state, lagged.get(item.target.mmsi), margin_m))
+        return changes
+
+    def _set(self, warning: str, item: Nearby, on: bool) -> list[AisChange]:
+        active = self.active[warning]
+        entity_id = item.target.entity_id
+        if on:
+            new = entity_id not in active
+            active[entity_id] = item
+            return [AisChange(warning, True, entity_id, item)] if new else []
+        if active.pop(entity_id, None) is None:
+            return []
+        return [AisChange(warning, False, entity_id, item)]
+
+    def _proximity(self, now: float, item: Nearby, state: _Watch, limit: float) -> list[AisChange]:
+        active = item.target.entity_id in self.active[c.AIS_PROXIMITY]
+        if not item.fresh:
+            # Stale: an active warning stays latched, a new one cannot start.
+            state.near_since = None
+            return []
+        if item.distance <= limit:
+            state.far_since = None
+            if state.near_since is None:
+                state.near_since = now
+            if active:
+                self.active[c.AIS_PROXIMITY][item.target.entity_id] = item
+                return []
+            if now - state.near_since >= c.AIS_CONFIRM_S:
+                return self._set(c.AIS_PROXIMITY, item, True)
+            return []
+        state.near_since = None
+        if not active:
+            return []
+        if item.distance <= limit + c.AIS_CLEAR_MARGIN_M:
+            state.far_since = None
+            return []
+        if state.far_since is None:
+            state.far_since = now
+        if now - state.far_since >= c.AIS_CLEAR_S:
+            state.far_since = None
+            return self._set(c.AIS_PROXIMITY, item, False)
+        return []
+
+    def _drag(
+        self, item: Nearby, state: _Watch, estimate: SwingEstimate | None, margin: float
+    ) -> list[AisChange]:
+        t = item.target
+        if not item.fresh or t.last_seen <= state.last_seen:
+            return []
+        state.last_seen = t.last_seen
+        reports = state.reports if state.reports is not None else []
+        reports.append((t.last_seen, item.distance))
+        reports[:] = [r for r in reports if t.last_seen - r[0] <= c.AIS_DRAG_STALL_S]
+        state.reports = reports
+        window = [r for r in reports if t.last_seen - r[0] <= c.AIS_DRAG_CLOSING_WINDOW_S]
+        closing = window[0][1] - item.distance >= c.AIS_DRAG_CLOSING_M
+        if closing:
+            state.last_closing = t.last_seen
+        departure = None
+        if estimate is not None and estimate.kind == KIND_SWING:
+            departure = haversine(t.lat, t.lon, estimate.lat, estimate.lon) - estimate.radius
+        if t.entity_id in self.active[c.AIS_NEIGHBOUR_DRAG]:
+            back_inside = departure is not None and departure < margin / 2
+            stalled = state.last_closing is None or t.last_seen - state.last_closing >= c.AIS_DRAG_STALL_S
+            if back_inside or stalled:
+                state.closing_reports = 0
+                return self._set(c.AIS_NEIGHBOUR_DRAG, item, False)
+            self.active[c.AIS_NEIGHBOUR_DRAG][t.entity_id] = item
+            return []
+        if departure is not None and departure >= margin and closing:
+            state.closing_reports += 1
+        else:
+            state.closing_reports = 0
+        if state.closing_reports >= c.AIS_DRAG_REPORTS:
+            return self._set(c.AIS_NEIGHBOUR_DRAG, item, True)
+        return []

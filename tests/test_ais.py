@@ -17,6 +17,9 @@ from custom_components.anchor_alarm.ais import (
     KIND_SWING,
     AisHistory,
     AisIndex,
+    AisWarningEvaluator,
+    Nearby,
+    SwingEstimate,
     age_class,
     estimate_swing,
 )
@@ -247,3 +250,81 @@ def test_lagged_estimate_ignores_recent_drag() -> None:
     lagged = estimate_swing(dragged, 1, 12.0, 30.0, now, lag=c.AIS_ESTIMATE_LAG_S)
     assert lagged is not None
     assert haversine(lagged.lat, lagged.lon, LAT, LON) < 1.0
+
+
+# ---------------------------------------------------------------------------- phase 3: warnings
+
+
+def _near(
+    distance: float, seen: float, age: float = 10.0, mmsi: str = "999000001", lat=LAT, lon=LON
+) -> Nearby:
+    target = AisTarget(f"device_tracker.sim_ais_{mmsi[-2:]}", mmsi, lat, lon, seen)
+    return Nearby(target, distance, 90.0, age)
+
+
+def test_proximity_confirms_then_clears_with_hysteresis() -> None:
+    ev = AisWarningEvaluator()
+    assert ev.evaluate(0, [_near(20, 0)], {}, 30, 15) == []
+    assert ev.evaluate(30, [_near(20, 30)], {}, 30, 15) == []
+    raised = ev.evaluate(60, [_near(20, 60)], {}, 30, 15)
+    assert [(ch.warning, ch.active) for ch in raised] == [(c.AIS_PROXIMITY, True)]
+    assert ev.is_on(c.AIS_PROXIMITY)
+    # Inside the 10 m hysteresis band: stays on.
+    assert ev.evaluate(200, [_near(35, 200)], {}, 30, 15) == []
+    assert ev.evaluate(300, [_near(45, 300)], {}, 30, 15) == []
+    cleared = ev.evaluate(360, [_near(45, 360)], {}, 30, 15)
+    assert [(ch.warning, ch.active) for ch in cleared] == [(c.AIS_PROXIMITY, False)]
+
+
+def test_stale_target_latches_but_cannot_raise() -> None:
+    ev = AisWarningEvaluator()
+    stale = c.AIS_FADE_S + 1
+    ev.evaluate(0, [_near(10, 0, age=stale)], {}, 30, 15)
+    assert ev.evaluate(120, [_near(10, 0, age=stale + 120)], {}, 30, 15) == []
+    ev.evaluate(0, [_near(10, 0)], {}, 30, 15)
+    ev.evaluate(60, [_near(10, 60)], {}, 30, 15)
+    assert ev.is_on(c.AIS_PROXIMITY)
+    assert ev.evaluate(500, [_near(100, 60, age=stale)], {}, 30, 15) == []
+    assert ev.is_on(c.AIS_PROXIMITY)
+    # Hidden (gone from the view): the warning ends.
+    gone = ev.evaluate(700, [], {}, 30, 15)
+    assert [(ch.warning, ch.active) for ch in gone] == [(c.AIS_PROXIMITY, False)]
+
+
+def test_neighbour_drag_needs_departure_and_closing_on_two_reports() -> None:
+    ev = AisWarningEvaluator()
+    estimate = SwingEstimate(LAT, LON, 36.0, KIND_SWING)
+    lagged = {"999000001": estimate}
+
+    def report(t: float, off: float, dist: float):
+        lat, lon = destination(LAT, LON, 90, off)
+        return ev.evaluate(t, [_near(dist, t, lat=lat, lon=lon)], lagged, 10, 15)
+
+    assert report(0, 30, 120) == []  # inside its circle
+    assert report(60, 60, 105) == []  # outside by 24 m and closing 15 m: first report
+    raised = report(120, 70, 95)
+    assert [(ch.warning, ch.active) for ch in raised] == [(c.AIS_NEIGHBOUR_DRAG, True)]
+    # Back inside its circle plus half the margin: clears.
+    cleared = report(180, 40, 95)
+    assert [(ch.warning, ch.active) for ch in cleared] == [(c.AIS_NEIGHBOUR_DRAG, False)]
+
+
+def test_footprint_or_moving_away_never_drags() -> None:
+    ev = AisWarningEvaluator()
+    footprint = {"999000001": SwingEstimate(LAT, LON, 20.0, KIND_FOOTPRINT)}
+    for i, dist in enumerate((120, 100, 80, 60)):
+        lat, lon = destination(LAT, LON, 90, 60 + 10 * i)
+        assert ev.evaluate(i * 60, [_near(dist, i * 60, lat=lat, lon=lon)], footprint, 30, 15) == []
+    ev = AisWarningEvaluator()
+    swing = {"999000001": SwingEstimate(LAT, LON, 20.0, KIND_SWING)}
+    for i, dist in enumerate((100, 110, 120)):
+        lat, lon = destination(LAT, LON, 90, 60 + 10 * i)
+        assert ev.evaluate(i * 60, [_near(dist, i * 60, lat=lat, lon=lon)], swing, 30, 15) == []
+
+
+def test_reset_ends_all_warnings() -> None:
+    ev = AisWarningEvaluator()
+    ev.evaluate(0, [_near(10, 0)], {}, 30, 15)
+    ev.evaluate(60, [_near(10, 60)], {}, 30, 15)
+    assert [ch.active for ch in ev.reset()] == [False]
+    assert not ev.is_on(c.AIS_PROXIMITY)

@@ -120,12 +120,16 @@
           "ais_enabled": "AIS-Schiffe anzeigen",
           "ais_own_mmsi": "Eigene MMSI",
           "ais_max_targets": "Verfolgte Schiffe",
-          "ais_range": "Anzeigebereich"
+          "ais_range": "Anzeigebereich",
+          "ais_proximity_distance": "Annäherungs-Warnabstand",
+          "ais_drag_margin": "Spielraum für treibende Nachbarn"
         },
         "data_description": {
           "ais_own_mmsi": "Die MMSI deines eigenen Transponders (9 Ziffern), damit dein Boot nicht als Ziel erscheint. Wird vom GPS-Tracker übernommen, wenn er eine meldet.",
           "ais_max_targets": "Nur die nächsten Schiffe im Bereich werden angezeigt, im 12-Stunden-Verlauf gespeichert und für Warnungen geprüft.",
-          "ais_range": "Schiffe, die weiter vom Bug entfernt sind, werden nicht angezeigt."
+          "ais_range": "Schiffe, die weiter vom Bug entfernt sind, werden nicht angezeigt.",
+          "ais_proximity_distance": "Warnt, wenn ein AIS-Schiff vor Anker eine Minute lang so nah am Bug bleibt. Nur eine Warnung; der Ankeralarm wird nie ausgelöst.",
+          "ais_drag_margin": "Warnt, wenn ein ankernder Nachbar so weit außerhalb seines geschätzten Schwoikreises liegt und weiter näher kommt."
         }
       }
     },
@@ -548,6 +552,28 @@
             "name": "Keine Ziele bei aktiver Wache"
           }
         }
+      },
+      "ais_proximity": {
+        "name": "AIS-Schiff zu nah",
+        "state_attributes": {
+          "targets": {
+            "name": "Schiffe"
+          },
+          "nearest_distance": {
+            "name": "Geringster Abstand"
+          }
+        }
+      },
+      "ais_neighbour_drag": {
+        "name": "AIS-Nachbar treibt",
+        "state_attributes": {
+          "targets": {
+            "name": "Schiffe"
+          },
+          "nearest_distance": {
+            "name": "Geringster Abstand"
+          }
+        }
       }
     },
     "button": {
@@ -683,6 +709,11 @@
             "name": "Peilung Ankerwurf → Einfahrpunkt"
           }
         }
+      }
+    },
+    "switch": {
+      "ais_notifications": {
+        "name": "AIS-Benachrichtigungen"
       }
     }
   },
@@ -913,6 +944,15 @@
     },
     "fallback_low_wind": {
       "message": "Wind unter Minimum"
+    },
+    "notify_ais_proximity": {
+      "message": "⚠️ AIS: {vessel} ist {distance} von deinem Bug entfernt ({bearing}°)."
+    },
+    "notify_ais_drag": {
+      "message": "⚠️ AIS: {vessel} scheint auf dich zuzutreiben, jetzt {distance} entfernt."
+    },
+    "notify_ais_clear": {
+      "message": "✅ AIS: Kein Schiff ist mehr zu nah."
     }
   },
   "services": {

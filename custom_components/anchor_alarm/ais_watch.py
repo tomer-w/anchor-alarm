@@ -17,7 +17,18 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from . import const as c
-from .ais import AGE_STALE, STRIDE, AisHistory, AisIndex, Nearby, SwingEstimate, age_class, estimate_swing
+from .ais import (
+    AGE_STALE,
+    STRIDE,
+    AisChange,
+    AisHistory,
+    AisIndex,
+    AisWarningEvaluator,
+    Nearby,
+    SwingEstimate,
+    age_class,
+    estimate_swing,
+)
 from .ais_adapter import is_ais_tracker, parse_mmsi, parse_target
 
 if TYPE_CHECKING:
@@ -54,6 +65,11 @@ class AisWatch:
         self.circles: dict[str, SwingEstimate] = {}
         self.lagged: dict[str, SwingEstimate] = {}
         self._circle_keys: dict[str, tuple] = {}
+        self.warnings = AisWarningEvaluator()
+        # Set by the AIS notifications switch; warnings and the event still work when muted.
+        self.notify_enabled = True
+        self._announced: set[tuple[str, str]] = set()
+        self._cleared_at: dict[str, float] = {}
         self._unsubs: list[Callable[[], None]] = []
 
     # ------------------------------------------------------------------ options
@@ -102,6 +118,7 @@ class AisWatch:
         self._unsubs.clear()
         self.index.clear()
         self.history.reset(None)
+        self.warnings.reset()
 
     @callback
     def _state_changed(self, event: Event[EventStateChangedData]) -> None:
@@ -148,7 +165,104 @@ class AisWatch:
         if key != self._view_key:
             self._view_key = key
             self.view_revision += 1
+        self._warn(view)
         async_dispatcher_send(self.hass, self.signal)
+
+    # ------------------------------------------------------------------ warnings (phase 3)
+    def _warn(self, view: list[Nearby]) -> None:
+        """Warning-only checks while Anchored; never touches the anchor alarm level."""
+        if self.runtime.snapshot.mode == c.MODE_ANCHORED:
+            changes = self.warnings.evaluate(
+                self.now_ts,
+                view,
+                self.lagged,
+                float(self._option(c.CONF_AIS_PROXIMITY)),
+                float(self._option(c.CONF_AIS_DRAG_MARGIN)),
+            )
+            self._handle_changes(changes, notify=True)
+        else:
+            self._handle_changes(self.warnings.reset(), notify=False)
+            self._announced.clear()
+        horizon = self.now_ts - c.AIS_NOTIFY_COOLDOWN_S
+        self._cleared_at = {k: v for k, v in self._cleared_at.items() if v > horizon}
+
+    def _handle_changes(self, changes: list[AisChange], notify: bool) -> None:
+        raised: list[AisChange] = []
+        cleared_announced = False
+        for change in changes:
+            _LOGGER.debug("AIS warning %s %s", change.warning, "raised" if change.active else "cleared")
+            self.hass.bus.async_fire(
+                c.EVENT_AIS_WARNING,
+                {
+                    "entry_id": self.runtime.entry.entry_id,
+                    "warning": change.warning,
+                    "active": change.active,
+                    "target_entity_id": change.entity_id,
+                    "distance": _round(change.nearby.distance) if change.nearby else None,
+                },
+            )
+            key = (change.warning, change.entity_id)
+            if change.active:
+                cooled = (
+                    self.now_ts - self._cleared_at.get(change.entity_id, -1e18) >= c.AIS_NOTIFY_COOLDOWN_S
+                )
+                if notify and self.notify_enabled and cooled:
+                    raised.append(change)
+                    self._announced.add(key)
+            else:
+                self._cleared_at[change.entity_id] = self.now_ts
+                if key in self._announced:
+                    self._announced.discard(key)
+                    cleared_announced = True
+        all_clear = not any(self.warnings.is_on(w) for w in c.AIS_WARNINGS)
+        if notify and (raised or (cleared_announced and all_clear and not self._announced)):
+            self.runtime.entry.async_create_background_task(
+                self.hass, self._async_notify(raised, all_clear and not raised), f"{c.DOMAIN}_ais_notify"
+            )
+
+    def vessel_text(self, item: Nearby) -> str:
+        """Name for notifications: broadcast name, else the MMSI."""
+        return item.target.name or f"MMSI {item.target.mmsi}"
+
+    async def _async_notify(self, raised: list[AisChange], all_clear: bool) -> None:
+        notifier = self.runtime.notifier
+        parts: list[str] = []
+        for change in raised:
+            item = change.nearby
+            assert item is not None
+            if change.warning == c.AIS_PROXIMITY:
+                parts.append(
+                    await notifier.async_text(
+                        "notify_ais_proximity",
+                        vessel=self.vessel_text(item),
+                        distance=self.runtime.fmt_length(item.distance),
+                        bearing=_round(item.bearing) if item.bearing is not None else "?",
+                    )
+                )
+            else:
+                parts.append(
+                    await notifier.async_text(
+                        "notify_ais_drag",
+                        vessel=self.vessel_text(item),
+                        distance=self.runtime.fmt_length(item.distance),
+                    )
+                )
+        if all_clear:
+            parts.append(await notifier.async_text("notify_ais_clear"))
+        if not parts:
+            return
+        event = ",".join(sorted({c.warning for c in raised})) or "ais_clear"
+        # Warning level only: never the critical payload, repeats or snooze.
+        await notifier.async_send("\n".join(parts), False, event=event)
+
+    def warning_attrs(self, warning: str) -> dict[str, Any]:
+        """Binary sensor attributes: triggering targets and the nearest distance."""
+        active = self.warnings.active[warning]
+        distances = [item.distance for item in active.values()]
+        return {
+            "targets": sorted(active),
+            "nearest_distance": _round(min(distances)) if distances else None,
+        }
 
     def _record_history(self, view: list[Nearby]) -> None:
         engine = self.runtime.engine
@@ -287,4 +401,7 @@ class AisWatch:
             "history_boats": len(self.history.tracks),
             "history_rows": self.history.row_count,
             "circles": len(self.circles),
+            "proximity_active": len(self.warnings.active[c.AIS_PROXIMITY]),
+            "neighbour_drag_active": len(self.warnings.active[c.AIS_NEIGHBOUR_DRAG]),
+            "notifications": self.notify_enabled,
         }

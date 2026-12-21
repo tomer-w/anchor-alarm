@@ -37,6 +37,8 @@ LENGTH_KEYS = {
     c.CONF_MARINA_RADIUS,
     c.CONF_INNER_RADIUS,
     c.CONF_AIS_RANGE,
+    c.CONF_AIS_PROXIMITY,
+    c.CONF_AIS_DRAG_MARGIN,
 }
 
 DASHBOARDS_URL = "https://my.home-assistant.io/redirect/lovelace_dashboards/"
@@ -286,6 +288,8 @@ ZONE = [
 ]
 AIS_LENGTHS = [
     (c.CONF_AIS_RANGE, 100, 5000, 10, "m"),
+    (c.CONF_AIS_PROXIMITY, 10, 200, 1, "m"),
+    (c.CONF_AIS_DRAG_MARGIN, 5, 100, 1, "m"),
 ]
 
 
