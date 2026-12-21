@@ -148,6 +148,8 @@ To add a language, copy `translations/en.json` in both integrations and the `en`
 
 See [product requirements](docs/requirements.md) and [implementation design](docs/design.md).
 
+The [integration](docs/brand/anchor-alarm.svg) and [simulator](docs/brand/anchor-alarm-simulator.svg) SVG icon sources live in `docs/brand`. Only Home Assistant-supported PNG images belong in the integrations' `brand` directories.
+
 ```bash
 pip install -r requirements_test.txt
 ruff check . && ruff format --check .
