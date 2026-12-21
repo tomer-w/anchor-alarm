@@ -3,7 +3,7 @@
 Any integration can publish nearby vessels as ``device_tracker`` entities with
 ``vessel_role: ais_target``. Names and units follow ha-nmea2000's tracker contract:
 ``mmsi`` (9-digit string), ``last_seen`` (UTC ISO time of the last valid position, the only
-freshness source), ``vessel_name``, ``callsign``, ``ship_type``/``ship_type_code``,
+freshness source; a tracker without it is ignored), ``vessel_name``, ``callsign``, ``ship_type``/``ship_type_code``,
 ``ais_class``, ``navigation_status_code``, ``speed`` (m/s), ``course`` and ``heading``
 (degrees true), ``length`` and ``beam`` (m). Unknown values are omitted. The draft names
 ``name``, ``sog`` (kn), ``cog`` and ``nav_status`` are still read as fallbacks.
@@ -120,7 +120,8 @@ def parse_target(state: Any) -> AisTarget | None:
         return None
     last_seen = _timestamp(attrs.get("last_seen"))
     if last_seen is None:
-        last_seen = state.last_updated.timestamp()
+        # State writes are not position reports: without a report time freshness is unknown.
+        return None
     sog = None
     if (speed := _number(attrs.get("speed"))) is not None:
         sog = speed / MS_PER_KNOT

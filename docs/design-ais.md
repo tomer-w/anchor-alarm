@@ -40,7 +40,7 @@ The contract the adapter accepts follows the ha-nmea2000 AIS trackers (one `devi
 | discovery | `vessel_role == "ais_target"` | yes | anything else is ignored |
 | position | `latitude`, `longitude` | yes | both finite; cleared coordinates (disconnect, unavailable) mean the target is skipped |
 | id | `mmsi` | yes | string of 9 digits; also accepts an int |
-| last report | `last_seen` | yes for ha-nmea2000 | ISO UTC time of the last valid position, the only freshness source. Static-data writes never renew it. Only a source without `last_seen` falls back to the state's `last_updated` |
+| last report | `last_seen` | yes | ISO UTC time of the last valid position, the only freshness source. Static-data writes never renew it. A tracker without a valid `last_seen` is ignored (freshness unknown): state writes are never used as report times |
 | motion | `speed` (m/s), `course` (°), `heading` (° true) | no | heading or course of 511 or more, or missing, means unknown. Draft fallbacks: `sog` (kn), `cog` |
 | identity | `vessel_name`, `callsign`, `ship_type`, `ais_class` | no | strings, trimmed and capped at 32 characters. Draft fallback: `name` |
 | status | `navigation_status_code` | no | integer AIS code: 1 = at anchor, 5 = moored. Draft fallback: `nav_status` |

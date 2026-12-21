@@ -83,11 +83,17 @@ def test_adapter_reads_the_nmea2000_contract() -> None:
 
 
 def test_adapter_minimal_and_fallbacks() -> None:
-    minimal = {"vessel_role": "ais_target", "mmsi": 999000002, "latitude": LAT, "longitude": LON}
+    minimal = {
+        "vessel_role": "ais_target",
+        "mmsi": 999000002,
+        "latitude": LAT,
+        "longitude": LON,
+        "last_seen": T0.isoformat(),
+    }
     target = parse_target(_state(minimal))
     assert target is not None
     assert target.mmsi == "999000002"
-    assert target.last_seen == T0.timestamp()  # no last_seen: the state time
+    assert target.last_seen == T0.timestamp()
     assert target.sog is target.heading is target.name is target.nav_status is None
     draft = parse_target(
         _state({**minimal, "sog": 3.0, "cog": 45, "nav_status": 5, "name": "  SIM   BRAVO ", "heading": 511})
@@ -341,3 +347,13 @@ def test_lagged_estimate_survives_a_fast_drag_without_nav_status() -> None:
     lagged = estimate_swing(dragged, None, 12.0, 30.0, now, lag=c.AIS_ESTIMATE_LAG_S)
     assert lagged is not None and lagged.kind == KIND_SWING
     assert haversine(lagged.lat, lagged.lon, LAT, LON) < 1.0
+
+
+def test_adapter_ignores_targets_without_a_report_time() -> None:
+    """Freshness comes only from last_seen: a state write is not a position report."""
+    for last_seen in (None, "", "not a time"):
+        attrs = _contract(last_seen=last_seen)
+        if last_seen is None:
+            attrs.pop("last_seen")
+        assert parse_target(_state(attrs)) is None
+    assert parse_target(_state(_contract(last_seen=None))) is None
