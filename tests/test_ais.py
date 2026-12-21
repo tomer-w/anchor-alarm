@@ -328,3 +328,16 @@ def test_reset_ends_all_warnings() -> None:
     ev.evaluate(60, [_near(10, 60)], {}, 30, 15)
     assert [ch.active for ch in ev.reset()] == [False]
     assert not ev.is_on(c.AIS_PROXIMITY)
+
+
+def test_lagged_estimate_survives_a_fast_drag_without_nav_status() -> None:
+    """Class B boats send no navigation status; a fast drag must not hide the lagged circle."""
+    rows, now = _swing_samples(count=40)
+    dragged = [
+        (t, *destination(lat, lon, 90, 60), h, 2.0) if now - t < 8 * 60 else (t, lat, lon, h, s)
+        for t, lat, lon, h, s in rows
+    ]
+    assert estimate_swing(dragged, None, 12.0, 30.0, now) is None  # moving now: no display circle
+    lagged = estimate_swing(dragged, None, 12.0, 30.0, now, lag=c.AIS_ESTIMATE_LAG_S)
+    assert lagged is not None and lagged.kind == KIND_SWING
+    assert haversine(lagged.lat, lagged.lon, LAT, LON) < 1.0

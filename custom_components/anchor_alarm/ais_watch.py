@@ -369,7 +369,7 @@ class AisWatch:
     ) -> dict[str, Any]:
         """AIS part of the ``map_positions`` response."""
         history = self.history
-        replace = epoch != history.epoch or since_seq is None
+        replace = epoch != history.epoch or since_seq is None or since_seq >= history.next_seq
         rows = history.since(None if replace else since_seq)
         readable: dict[str, bool] = {}
         names: dict[str, str | None] = {}

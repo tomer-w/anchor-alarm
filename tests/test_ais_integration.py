@@ -143,6 +143,10 @@ async def test_history_while_armed_only(hass: HomeAssistant, clock: FakeClock, h
     more = await _map(hass, client, entry, ais_since_seq=last, ais_epoch=result["ais_epoch"])
     assert more["ais_replace"] is False
     assert more["ais_samples"] == []
+    # A card that outlived a reload is ahead of this history: it starts over.
+    ahead = await _map(hass, client, entry, ais_since_seq=last + 1000, ais_epoch=result["ais_epoch"])
+    assert ahead["ais_replace"] is True
+    assert len(ahead["ais_samples"]) == 6
     await runtime.async_lift()
     await hass.async_block_till_done()
     runtime.ais.tick()

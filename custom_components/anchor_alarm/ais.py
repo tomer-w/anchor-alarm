@@ -5,6 +5,7 @@ from __future__ import annotations
 from array import array
 from dataclasses import dataclass
 import math
+import random
 
 from . import const as c
 from .ais_adapter import AisTarget
@@ -146,8 +147,9 @@ class AisHistory:
         self.session_id: str | None = None
         self.tracks: dict[str, BoatTrack] = {}
         self.next_seq = 1
-        # Bumped when rows disappear other than by age, so readers must start over.
-        self.epoch = 0
+        # Bumped when rows disappear other than by age, so readers must start over. Seeded per
+        # instance so a card that outlives a reload never mistakes a new history for its old one.
+        self.epoch = random.randrange(1 << 30)
 
     def reset(self, session_id: str | None) -> None:
         """Clear for a new (or no) session."""
@@ -287,7 +289,7 @@ def is_anchored(samples: list[Sample], nav_status: int | None, now: float) -> bo
     """Reported at anchor or moored, or every known SOG of the last 10 min is near zero."""
     if nav_status in (c.AIS_NAV_AT_ANCHOR, c.AIS_NAV_MOORED):
         return True
-    recent = [s[4] for s in samples if s[0] >= now - c.AIS_ANCHORED_WINDOW_S and not math.isnan(s[4])]
+    recent = [s[4] for s in samples if now - c.AIS_ANCHORED_WINDOW_S <= s[0] <= now and not math.isnan(s[4])]
     return bool(recent) and max(recent) <= c.AIS_ANCHORED_SOG_KN
 
 
@@ -303,7 +305,7 @@ def estimate_swing(
 
     ``lag`` ignores the newest samples so recent movement shows up as departure from the estimate.
     """
-    if not is_anchored(samples, nav_status, now):
+    if not is_anchored(samples, nav_status, now - lag):
         return None
     end = now - lag
     used = [s for s in samples if end - c.AIS_ESTIMATE_WINDOW_S <= s[0] <= end]
