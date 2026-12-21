@@ -76,7 +76,12 @@
               "gps_dropout": "Perte du GPS",
               "gps_noise": "Bruit / sauts GPS",
               "drop_and_set": "Mouillage et accrochage",
-              "marina_drift": "Dérive au port"
+              "marina_drift": "Dérive au port",
+              "ais_anchorage": "AIS : mouillage",
+              "ais_neighbour_drag": "AIS : voisin qui dérape",
+              "ais_passing": "AIS : bateau qui passe",
+              "ais_stale": "AIS : cibles muettes",
+              "ais_crowded": "AIS : encombré (200 cibles)"
             }
           },
           "speed": {
@@ -110,7 +115,16 @@
               "heading_off": "Cap désactivé",
               "heading_restored": "Cap rétabli",
               "marina": "Mode port",
-              "outside": "Hors de la zone"
+              "outside": "Hors de la zone",
+              "anchorage": "Voisins au mouillage",
+              "neighbour_lying": "Voisin évitant sur son ancre",
+              "neighbour_drags": "Voisin qui dérape",
+              "passing": "Bateau qui passe",
+              "reporting": "Cibles émettrices",
+              "silent": "Cibles muettes",
+              "unavailable": "Cibles indisponibles",
+              "removed": "Cibles supprimées",
+              "crowded": "Mouillage encombré"
             }
           },
           "error": {
@@ -162,7 +176,12 @@
           "gps_dropout": "Perte du GPS",
           "gps_noise": "Bruit / sauts GPS",
           "drop_and_set": "Mouillage et accrochage",
-          "marina_drift": "Dérive au port"
+          "marina_drift": "Dérive au port",
+          "ais_anchorage": "AIS : mouillage",
+          "ais_neighbour_drag": "AIS : voisin qui dérape",
+          "ais_passing": "AIS : bateau qui passe",
+          "ais_stale": "AIS : cibles muettes",
+          "ais_crowded": "AIS : encombré (200 cibles)"
         }
       },
       "speed": {

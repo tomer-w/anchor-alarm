@@ -25,6 +25,11 @@ SCENARIOS = [
     "gps_noise",
     "drop_and_set",
     "marina_drift",
+    "ais_anchorage",
+    "ais_neighbour_drag",
+    "ais_passing",
+    "ais_stale",
+    "ais_crowded",
 ]
 SPEEDS = [1, 10, 60]
 REQUIRES_BINDING = set(SCENARIOS)  # every scenario drops/sets or enters marina mode
@@ -52,6 +57,33 @@ class SimState:
     heading_mag: float = 80.0
     variation: float = 10.0
     heading_on: bool = True
+    ais: tuple[AisSim, ...] = ()
+
+
+@dataclass(frozen=True)
+class AisSim:
+    """A synthetic AIS vessel at one instant, in metres north/east of the scenario origin.
+
+    MMSIs are ``999000000 + index``: no valid country code, so never a real vessel.
+    """
+
+    index: int
+    north: float = 0.0
+    east: float = 0.0
+    heading: float | None = None
+    sog: float = 0.0  # knots
+    cog: float | None = None
+    nav: int | None = None
+    length: float = 12.0
+    report: bool = True  # transmitting; the runtime applies the AIS reporting interval
+    available: bool = True  # False: tracker unavailable with cleared coordinates
+    own: bool = False  # our own transponder: at the simulated boat's position
+
+
+AIS_SCENARIOS = ["ais_anchorage", "ais_neighbour_drag", "ais_passing", "ais_stale", "ais_crowded"]
+AIS_OWN_INDEX = 99
+NAV_UNDERWAY = 0
+NAV_AT_ANCHOR = 1
 
 
 @dataclass
@@ -222,7 +254,93 @@ def build(scenario: str, speed: int) -> list[Phase]:
             ),
             Phase("outside", 10, _steady(distance=25.0, bearing=0.0, sog=0.0), realtime=True),
         ]
+    else:
+        phases = _anchored_prelude() + _ais_phases(scenario)
     return phases
+
+
+def _lying(
+    index: int, anchor_n: float, anchor_e: float, t: float, rode: float = 25.0, **extra: Any
+) -> AisSim:
+    """An anchored neighbour swinging downwind of its anchor, bow to the wind."""
+    angle = 20.0 * math.sin(2 * math.pi * t / 300.0 + index)
+    bearing = (DOWNWIND + angle) % 360
+    rad = math.radians(bearing)
+    return AisSim(
+        index,
+        anchor_n + rode * math.cos(rad),
+        anchor_e + rode * math.sin(rad),
+        heading=(bearing + 180) % 360,
+        sog=0.1,
+        cog=None,
+        nav=NAV_AT_ANCHOR,
+        **extra,
+    )
+
+
+# Anchors of the anchorage neighbours (north, east metres from our anchor).
+ANCHORAGE = [(90, 20), (70, 110), (-10, 140), (-90, 80), (-110, -40), (-60, -150), (60, -130), (160, -60)]
+
+
+def _ais_phases(scenario: str) -> list[Phase]:
+    """AIS scenarios; real time because AIS freshness follows the wall clock."""
+    own = AisSim(AIS_OWN_INDEX, own=True, nav=NAV_AT_ANCHOR)
+    if scenario == "ais_anchorage":
+
+        def anchorage(t: float, _rng: random.Random) -> dict[str, Any]:
+            boats = tuple(_lying(i + 1, n, e, t) for i, (n, e) in enumerate(ANCHORAGE))
+            return {"ais": (*boats, own)}
+
+        return [Phase("anchorage", 30 * 60, anchorage, realtime=True)]
+    if scenario == "ais_neighbour_drag":
+        anchor_e = 100.0  # upwind of us: dragging brings it down onto our bow
+
+        def lying(t: float, _rng: random.Random) -> dict[str, Any]:
+            return {"ais": (_lying(1, 0.0, anchor_e, t), own)}
+
+        def drags(t: float, _rng: random.Random) -> dict[str, Any]:
+            boat = _lying(1, 0.0, anchor_e - 0.5 * KNOT * t, 0.0)
+            return {
+                "ais": (AisSim(1, boat.north, boat.east, heading=WIND_FROM, sog=0.5, nav=NAV_AT_ANCHOR), own)
+            }
+
+        return [
+            Phase("neighbour_lying", 27 * 60, lying, realtime=True),
+            Phase("neighbour_drags", 300, drags, realtime=True),
+        ]
+    if scenario == "ais_passing":
+        kn = 1.0
+        track_e = -LIE + 15.0  # passes 15 m east of our boat
+
+        def passing(t: float, _rng: random.Random) -> dict[str, Any]:
+            north = -200.0 + kn * KNOT * t
+            return {"ais": (AisSim(1, north, track_e, heading=0.0, sog=kn, cog=0.0, nav=NAV_UNDERWAY), own)}
+
+        return [Phase("passing", 400 / (kn * KNOT), passing, realtime=True)]
+    if scenario == "ais_stale":
+
+        def boats(report: bool, available: bool = True) -> Callable[[float, random.Random], dict[str, Any]]:
+            def fn(t: float, _rng: random.Random) -> dict[str, Any]:
+                return {
+                    "ais": (
+                        _lying(1, 60.0, 40.0, t, report=report, available=available),
+                        _lying(2, -50.0, 60.0, t, report=report, available=available),
+                    )
+                }
+
+            return fn
+
+        return [
+            Phase("reporting", 90, boats(True), realtime=True),
+            Phase("silent", 11 * 60, boats(False), realtime=True),
+            Phase("unavailable", 30, boats(False, available=False), realtime=True),
+            Phase("removed", 10, _steady(ais=()), realtime=True),
+        ]
+    # ais_crowded: 200 static targets on a 40 m grid around us (the retained-target cap), none on top of us.
+    cells = [(40.0 * (r - 7), 40.0 * (k - 7)) for r in range(15) for k in range(15)]
+    cells = [(n, e) for n, e in cells if math.hypot(n, e + LIE) > 45.0][:200]
+    grid = tuple(AisSim(i + 1, n, e, heading=WIND_FROM, nav=NAV_AT_ANCHOR) for i, (n, e) in enumerate(cells))
+    return [Phase("crowded", 180, _steady(ais=grid), realtime=True)]
 
 
 class ScenarioEngine:
