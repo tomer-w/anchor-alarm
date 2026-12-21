@@ -49,6 +49,12 @@ CONF_DIRECTION_MODE = "sector_direction_mode"
 CONF_SMOOTHING = "wind_smoothing"
 CONF_INNER_RADIUS = "inner_safe_radius"
 CONF_NOTIFY_TARGETS = "notify_targets"
+CONF_AIS_ENABLED = "ais_enabled"
+CONF_AIS_RANGE = "ais_range"
+CONF_AIS_MAX_TARGETS = "ais_max_targets"
+CONF_AIS_OWN_MMSI = "ais_own_mmsi"
+CONF_AIS_PROXIMITY = "ais_proximity_distance"
+CONF_AIS_DRAG_MARGIN = "ais_drag_margin"
 
 MIN_WARNING_FRACTION = 0.5
 
@@ -74,6 +80,11 @@ DEFAULTS: dict[str, object] = {
     CONF_SMOOTHING: 120.0,
     CONF_INNER_RADIUS: 0.0,
     CONF_NOTIFY_TARGETS: [],
+    CONF_AIS_ENABLED: False,
+    CONF_AIS_RANGE: 500.0,
+    CONF_AIS_MAX_TARGETS: 20,
+    CONF_AIS_PROXIMITY: 30.0,
+    CONF_AIS_DRAG_MARGIN: 15.0,
 }
 
 MODE_IDLE = "idle"
@@ -163,3 +174,38 @@ SAMPLE_MAX_AGE_S = 12 * 3600.0
 SAMPLE_MAX_COUNT = 4320
 
 EVENT_LEVEL_CHANGED = "anchor_alarm_level_changed"
+EVENT_AIS_WARNING = "anchor_alarm_ais_warning"
+
+# AIS nearby vessels (see docs/design-ais.md).
+AIS_ROLE = "ais_target"
+OWN_SHIP_ROLE = "own_ship"
+AIS_FADE_S = 6 * 60.0  # two missed 3-minute reports
+AIS_HIDE_S = 10 * 60.0
+AIS_TICK_S = 5.0
+AIS_SAMPLE_INTERVAL_S = 60.0
+AIS_HISTORY_MAX_AGE_S = 12 * 3600.0
+AIS_HISTORY_MAX_PER_BOAT = 720
+AIS_LABEL_MAX = 30
+# Phase 2: swing-circle estimate.
+AIS_ESTIMATE_WINDOW_S = 3600.0
+AIS_ESTIMATE_MIN_SPAN_S = 15 * 60.0
+AIS_ESTIMATE_MIN_SAMPLES = 5
+AIS_ESTIMATE_LAG_S = 10 * 60.0
+AIS_ANCHORED_SOG_KN = 0.5
+AIS_ANCHORED_WINDOW_S = 10 * 60.0
+AIS_DEFAULT_RODE_M = 30.0
+AIS_FOOTPRINT_MIN_M = 10.0
+AIS_NAV_AT_ANCHOR = 1
+AIS_NAV_MOORED = 5
+# Phase 3: warnings.
+AIS_PROXIMITY = "ais_proximity"
+AIS_NEIGHBOUR_DRAG = "ais_neighbour_drag"
+AIS_WARNINGS = [AIS_PROXIMITY, AIS_NEIGHBOUR_DRAG]
+AIS_CONFIRM_S = 60.0
+AIS_CLEAR_MARGIN_M = 10.0
+AIS_CLEAR_S = 60.0
+AIS_DRAG_CLOSING_M = 10.0
+AIS_DRAG_CLOSING_WINDOW_S = 5 * 60.0
+AIS_DRAG_REPORTS = 2
+AIS_DRAG_STALL_S = 10 * 60.0
+AIS_NOTIFY_COOLDOWN_S = 15 * 60.0

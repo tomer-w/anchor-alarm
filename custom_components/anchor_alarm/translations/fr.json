@@ -112,11 +112,27 @@
           "wind_smoothing": "Fenêtre de lissage du vent",
           "inner_safe_radius": "Rayon de sécurité intérieur (0 = automatique)"
         }
+      },
+      "ais": {
+        "title": "Navires AIS à proximité",
+        "description": "Affiche sur la carte les navires proches qui émettent en AIS. Les cibles proviennent de toute intégration qui publie des entités `device_tracker` avec `vessel_role: ais_target` ; {count} sont disponibles actuellement. Les navires sans AIS ne sont jamais affichés : une carte vide ne signifie pas que le mouillage est dégagé.",
+        "data": {
+          "ais_enabled": "Afficher les navires AIS",
+          "ais_own_mmsi": "MMSI de votre bateau",
+          "ais_max_targets": "Navires suivis",
+          "ais_range": "Portée d'affichage"
+        },
+        "data_description": {
+          "ais_own_mmsi": "Le MMSI de votre propre transpondeur (9 chiffres), pour que votre bateau n'apparaisse pas comme une cible. Repris du traceur GPS lorsqu'il en fournit un.",
+          "ais_max_targets": "Seuls les navires les plus proches dans la portée sont affichés, conservés dans l'historique de 12 heures et surveillés pour les avertissements.",
+          "ais_range": "Les navires plus éloignés de l'étrave ne sont pas affichés."
+        }
       }
     },
     "error": {
       "stale_order": "La durée critique doit être plus longue que la durée d'avertissement.",
-      "margin_order": "La marge critique doit être supérieure à la marge d'avertissement."
+      "margin_order": "La marge critique doit être supérieure à la marge d'avertissement.",
+      "invalid_mmsi": "Un MMSI compte exactement 9 chiffres."
     }
   },
   "selector": {
@@ -417,6 +433,23 @@
           },
           "zone": {
             "name": "Zone"
+          }
+        }
+      },
+      "nearest_ais_vessel": {
+        "name": "Navire AIS le plus proche",
+        "state_attributes": {
+          "name": {
+            "name": "Nom du navire"
+          },
+          "mmsi": {
+            "name": "MMSI"
+          },
+          "bearing": {
+            "name": "Relèvement"
+          },
+          "target_count": {
+            "name": "Navires dans la portée"
           }
         }
       }

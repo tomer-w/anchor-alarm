@@ -130,10 +130,24 @@ async def test_options_flow(hass: HomeAssistant) -> None:
             c.CONF_INNER_RADIUS: 0,
         },
     )
+    assert result["step_id"] == "ais"
+    assert result["description_placeholders"] == {"count": "0"}
+    ais = {c.CONF_AIS_ENABLED: True, c.CONF_AIS_MAX_TARGETS: 10, c.CONF_AIS_RANGE: 800}
+    result2 = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**ais, c.CONF_AIS_OWN_MMSI: "12345"}
+    )
+    assert result2["errors"] == {c.CONF_AIS_OWN_MMSI: "invalid_mmsi"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**ais, c.CONF_AIS_OWN_MMSI: "999000099"}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.runtime_data.engine.settings.critical_margin == 20
     assert entry.runtime_data.engine.settings.zone_shape == "wind_shaped"
+    assert entry.options[c.CONF_AIS_OWN_MMSI] == "999000099"
+    assert entry.options[c.CONF_AIS_MAX_TARGETS] == 10
+    # Switching AIS on reloads the boat with the AIS layer.
+    assert entry.runtime_data.ais is not None
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -158,7 +172,11 @@ async def test_options_flow_lengths_in_feet_on_us_installs(hass: HomeAssistant) 
     )
     zone = {str(k): k.default() for k in result["data_schema"].schema}
     result = await hass.config_entries.options.async_configure(result["flow_id"], zone)
+    ais = {str(k): k.default() for k in result["data_schema"].schema if callable(getattr(k, "default", None))}
+    assert ais[c.CONF_AIS_RANGE] == round(500 / 0.3048, 1)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], ais)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[c.CONF_AIS_RANGE] == 500.0  # unchanged: kept exactly
     assert entry.options[c.CONF_ROLLER_HEIGHT] == 1.0  # unchanged: kept exactly
     assert entry.options[c.CONF_BOW_OFFSET] == 3.048
     assert entry.options[c.CONF_CRITICAL_MARGIN] == 15.24

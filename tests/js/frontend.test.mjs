@@ -13,6 +13,19 @@ import {
   zoneOutline,
 } from "../../custom_components/anchor_alarm/frontend/geo.js";
 import { findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
+import {
+  AisHistoryBuffer,
+  drawAisHistory,
+  drawAisTargets,
+  hitTest,
+  labelIds,
+  labelText,
+  makeProjector,
+  mercator,
+  targetAge,
+  targetOpacity,
+  vectorEnd,
+} from "../../custom_components/anchor_alarm/frontend/ais.js";
 import { STRINGS, language, translate } from "../../custom_components/anchor_alarm/frontend/i18n.js";
 import { STRINGS as SIM_STRINGS } from "../../simulator/custom_components/anchor_alarm_sim/frontend/anchor-alarm-sim.js";
 
@@ -182,4 +195,118 @@ test("strategies suggest a translated title and icon for the Add dashboard form"
     title: SIM_STRINGS.de.title,
     icon: "mdi:ferry",
   });
+});
+
+// ------------------------------------------------------------------ AIS (synthetic targets only)
+const recordingCtx = () => {
+  const calls = { drawImage: 0, lineTo: 0, fill: 0, fillText: 0 };
+  const noop = () => {};
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_t, name) => (name in calls ? () => (calls[name] += 1) : noop),
+      set: () => true,
+    },
+  );
+  return { ctx, calls };
+};
+
+const simTarget = (i, extra = {}) => ({
+  id: `device_tracker.sim_ais_${i}`,
+  mmsi: `9990000${String(i).padStart(2, "0")}`,
+  lat: 36 + i * 1e-4,
+  lon: -5,
+  hdg: 90,
+  cog: 90,
+  sog: 0,
+  seen: 1000,
+  name: `SIM ${i}`,
+  len: 12,
+  nav: 1,
+  dist: 50 + i,
+  brg: 0,
+  ...extra,
+});
+
+test("AIS targets fade after two missed reports and hide at ten minutes", () => {
+  assert.equal(targetOpacity(0), 1);
+  assert.equal(targetOpacity(359), 1);
+  assert.equal(targetOpacity(360), 0.4);
+  assert.equal(targetOpacity(600), 0);
+  // Server clock: seen 1000, server now 1100, response received 30 s ago.
+  assert.equal(targetAge({ seen: 1000 }, 1100, 0, 30000), 130);
+});
+
+test("AIS vectors only for moving targets with a course", () => {
+  assert.equal(vectorEnd(simTarget(1)), null);
+  assert.equal(vectorEnd(simTarget(1, { sog: 4, cog: null })), null);
+  const end = vectorEnd(simTarget(1, { sog: 4, cog: 0, lat: 36, lon: -5 }));
+  const metres = haversine(36, -5, end[0], end[1]);
+  assert.ok(Math.abs(metres - 4 * (1852 / 3600) * 180) < 0.5, String(metres));
+});
+
+test("AIS labels: nearest few at high zoom, the selected one always", () => {
+  const targets = Array.from({ length: 40 }, (_v, i) => simTarget(i));
+  assert.equal(labelIds(targets, 16, null).size, 0);
+  assert.equal(labelIds(targets, 17, null).size, 30);
+  assert.ok(labelIds(targets, 16, targets[39].id).has(targets[39].id));
+  assert.equal(labelText({ mmsi: "999000123" }), "AIS …123");
+  assert.equal(labelText(simTarget(2)), "SIM 2");
+});
+
+test("AIS hit test picks the nearest point within the radius", () => {
+  const pts = [{ id: "a", x: 10, y: 10 }, { id: "b", x: 20, y: 10 }];
+  assert.equal(hitTest(pts, 18, 10), "b");
+  assert.equal(hitTest(pts, 100, 100), null);
+});
+
+test("fast projector matches Web Mercator pixel offsets", () => {
+  const zoom = 17;
+  const project = makeProjector(zoom, 36, -5, 200, 150);
+  const [x0, y0] = project(mercator(36, -5));
+  assert.ok(Math.abs(x0 - 200) < 1e-6 && Math.abs(y0 - 150) < 1e-6);
+  const [x1] = project(mercator(36, -5 + 0.001));
+  const metres = haversine(36, -5, 36, -4.999);
+  assert.ok(Math.abs(x1 - 200 - metres / metersPerPixel(36, zoom)) < 0.5);
+});
+
+test("AIS history buffer applies increments, epochs and the age limit", () => {
+  const buf = new AisHistoryBuffer();
+  buf.apply({ ais_epoch: 1, ais_replace: true, ais_max_age: 100, ais_samples: [[1, 0, "999000001", 36, -5], [2, 10, "999000002", 36, -5]] });
+  assert.equal(buf.rows.length, 2);
+  assert.equal(buf.lastSeq, 2);
+  buf.apply({ ais_epoch: 1, ais_replace: false, ais_samples: [[3, 105, "999000001", 36, -5]] });
+  assert.deepEqual(buf.rows.map((r) => r.seq), [2, 3]); // seq 1 is older than 100 s
+  assert.deepEqual([...buf.tracks().keys()].sort(), ["999000001", "999000002"]);
+  buf.apply({ ais_epoch: 2, ais_replace: false, ais_samples: [[9, 200, "999000003", 36, -5]] });
+  assert.deepEqual(buf.rows.map((r) => r.seq), [9]);
+});
+
+test("AIS draw stays within budget for 20 boats with 12 h of history", () => {
+  const buf = new AisHistoryBuffer();
+  const samples = [];
+  let seq = 1;
+  for (let b = 0; b < 20; b += 1) {
+    for (let i = 0; i < 720; i += 1) {
+      const a = (i / 720) * 2 * Math.PI;
+      samples.push([seq++, i * 60, `9990000${String(b).padStart(2, "0")}`, 36 + b * 3e-4 + 2e-4 * Math.cos(a), -5 + 2e-4 * Math.sin(a)]);
+    }
+  }
+  buf.apply({ ais_epoch: 1, ais_replace: true, ais_samples: samples });
+  const size = { x: 800, y: 600 };
+  const project = makeProjector(17, 36.003, -5, 400, 300);
+  const sprite = { r: 4, canvas: {} };
+  const targets = Array.from({ length: 20 }, (_v, i) => ({ target: simTarget(i), x: 400, y: 300 - i * 10, opacity: 1, lengthPx: 20, vector: null, label: `SIM ${i}`, selected: false }));
+  const { ctx, calls } = recordingCtx();
+  const started = performance.now();
+  const drawn = drawAisHistory(ctx, buf, project, size, "both", sprite);
+  const points = drawAisTargets(ctx, targets);
+  const ms = performance.now() - started;
+  assert.equal(points.length, 20);
+  assert.ok(drawn < samples.length, `deduplicated: ${drawn}`);
+  assert.equal(calls.drawImage, drawn);
+  assert.ok(ms < 250, `${ms.toFixed(1)} ms`);
+  // Far zoomed out, everything collapses into a handful of cells.
+  const { ctx: ctx2 } = recordingCtx();
+  assert.ok(drawAisHistory(ctx2, buf, makeProjector(10, 36.003, -5, 400, 300), size, "heatmap", sprite) < 50);
 });

@@ -1,0 +1,171 @@
+"""AIS nearby vessels through Home Assistant (synthetic targets only)."""
+
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+import pytest
+
+from custom_components.anchor_alarm import const as c
+from custom_components.anchor_alarm.geometry import destination
+
+from .conftest import LAT, LON, TRACKER, FakeClock, set_fix, setup_boat
+
+AIS_ON = {c.CONF_AIS_ENABLED: True}
+
+
+def ais_target(
+    hass: HomeAssistant,
+    i: int,
+    distance: float,
+    bearing: float = 0.0,
+    age: float = 10.0,
+    origin: tuple[float, float] = (LAT, LON),
+    **attrs,
+) -> str:
+    """Write a synthetic AIS tracker following ha-nmea2000's contract."""
+    entity_id = f"device_tracker.sim_ais_{i}"
+    lat, lon = destination(origin[0], origin[1], bearing, distance)
+    seen = dt_util.utcnow().timestamp() - age
+    hass.states.async_set(
+        entity_id,
+        "not_home",
+        {
+            "vessel_role": "ais_target",
+            "mmsi": f"9990000{i:02d}",
+            "latitude": lat,
+            "longitude": lon,
+            "gps_accuracy": None,
+            "last_seen": dt_util.utc_from_timestamp(seen).isoformat(),
+            "vessel_name": f"SIM {i}",
+            "navigation_status_code": 1,
+            "heading": 90,
+            "length": 12,
+            **attrs,
+        },
+    )
+    return entity_id
+
+
+def _entity(hass: HomeAssistant, platform: str, entry, key: str) -> str | None:
+    return er.async_get(hass).async_get_entity_id(platform, c.DOMAIN, f"{entry.entry_id}:{key}")
+
+
+async def _map(hass: HomeAssistant, client, entry, **extra) -> dict:
+    await client.send_json_auto_id({"type": f"{c.DOMAIN}/map_positions", "entry_id": entry.entry_id, **extra})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    return msg["result"]
+
+
+async def test_disabled_by_default(hass: HomeAssistant, hass_ws_client) -> None:
+    entry = await setup_boat(hass)
+    ais_target(hass, 1, 50)
+    assert entry.runtime_data.ais is None
+    assert _entity(hass, "sensor", entry, "nearest_ais_vessel") is None
+    result = await _map(hass, await hass_ws_client(hass), entry)
+    assert result["ais_enabled"] is False
+    assert "ais" not in result
+
+
+async def test_nearby_targets_sensor_and_map(hass: HomeAssistant, clock: FakeClock, hass_ws_client) -> None:
+    entry = await setup_boat(hass, options=AIS_ON)
+    hass.states.async_set(TRACKER, "not_home", {"latitude": LAT, "longitude": LON, "mmsi": "999000099"})
+    near = ais_target(hass, 1, 60, bearing=90, speed=0.0)
+    ais_target(hass, 2, 120)
+    ais_target(hass, 3, 900)  # beyond the 500 m range
+    ais_target(hass, 4, 200, age=c.AIS_HIDE_S + 5)  # silent for 10 min
+    ais_target(hass, 99, 0)  # our own transponder
+    hass.states.async_set("device_tracker.phone", "home", {"latitude": LAT, "longitude": LON})
+    await hass.async_block_till_done()
+    runtime = entry.runtime_data
+    runtime.ais.tick()
+    await hass.async_block_till_done()
+
+    sensor = hass.states.get(_entity(hass, "sensor", entry, "nearest_ais_vessel"))
+    assert float(sensor.state) == pytest.approx(60, abs=0.5)
+    assert sensor.attributes["mmsi"] == "999000001"
+    assert sensor.attributes["name"] == "SIM 1"
+    assert sensor.attributes["bearing"] == 90
+    assert sensor.attributes["target_count"] == 2
+
+    client = await hass_ws_client(hass)
+    result = await _map(hass, client, entry)
+    assert result["ais_enabled"] is True
+    assert result["ais_status"] == "ok"
+    assert [t["mmsi"] for t in result["ais"]] == ["999000001", "999000002"]
+    first = result["ais"][0]
+    assert first["id"] == near
+    assert (first["name"], first["nav"], first["hdg"], first["len"], first["sog"]) == (
+        "SIM 1",
+        1,
+        90,
+        12,
+        0.0,
+    )
+    assert result["ais_samples"] == []  # not armed: no history
+    # Unchanged view: the list is not sent again.
+    again = await _map(hass, client, entry, ais_rev=result["ais_rev"])
+    assert "ais" not in again
+
+    # Disconnect clears coordinates: the target disappears.
+    hass.states.async_set(near, "not_home", {"vessel_role": "ais_target", "mmsi": "999000001"})
+    await hass.async_block_till_done()
+    runtime.ais.tick()
+    await hass.async_block_till_done()
+    assert (
+        hass.states.get(_entity(hass, "sensor", entry, "nearest_ais_vessel")).attributes["mmsi"]
+        == "999000002"
+    )
+
+
+async def test_history_while_armed_only(hass: HomeAssistant, clock: FakeClock, hass_ws_client) -> None:
+    entry = await setup_boat(hass, options=AIS_ON)
+    runtime = entry.runtime_data
+    await runtime.async_marina()
+    await hass.async_block_till_done()
+    for step in range(3):
+        set_fix(hass, LAT, LON)
+        ais_target(hass, 1, 60 + step, age=0)
+        ais_target(hass, 2, 100, age=0)
+        await hass.async_block_till_done()
+        runtime.ais.tick()
+        clock.tick(61)
+    client = await hass_ws_client(hass)
+    result = await _map(hass, client, entry)
+    assert result["ais_replace"] is True
+    assert len(result["ais_samples"]) == 6
+    assert result["ais_names"] == {"999000001": "SIM 1", "999000002": "SIM 2"}
+    last = result["ais_samples"][-1][0]
+    more = await _map(hass, client, entry, ais_since_seq=last, ais_epoch=result["ais_epoch"])
+    assert more["ais_replace"] is False
+    assert more["ais_samples"] == []
+    await runtime.async_lift()
+    await hass.async_block_till_done()
+    runtime.ais.tick()
+    result = await _map(hass, client, entry, ais_since_seq=last, ais_epoch=result["ais_epoch"])
+    assert result["ais_replace"] is True
+    assert result["ais_samples"] == []
+
+
+async def test_disabling_removes_ais_entities(hass: HomeAssistant) -> None:
+    entry = await setup_boat(hass, options=AIS_ON)
+    assert _entity(hass, "sensor", entry, "nearest_ais_vessel")
+    hass.config_entries.async_update_entry(entry, options={**entry.options, c.CONF_AIS_ENABLED: False})
+    await hass.async_block_till_done()
+    assert entry.runtime_data.ais is None
+    assert _entity(hass, "sensor", entry, "nearest_ais_vessel") is None
+
+
+async def test_diagnostics_hold_counts_only(hass: HomeAssistant) -> None:
+    from custom_components.anchor_alarm.diagnostics import async_get_config_entry_diagnostics
+
+    entry = await setup_boat(hass, options={**AIS_ON, c.CONF_AIS_OWN_MMSI: "999000099"})
+    ais_target(hass, 1, 50)
+    await hass.async_block_till_done()
+    entry.runtime_data.ais.tick()
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["ais"]["shown"] == 1
+    text = repr(diag)
+    assert "999000001" not in text and "SIM 1" not in text and "999000099" not in text

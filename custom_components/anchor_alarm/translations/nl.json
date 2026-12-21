@@ -112,11 +112,27 @@
           "wind_smoothing": "Afvlakvenster wind",
           "inner_safe_radius": "Binnenste veilige radius (0 = automatisch)"
         }
+      },
+      "ais": {
+        "title": "AIS-schepen in de buurt",
+        "description": "Toont schepen in de buurt die AIS uitzenden op de kaart. Doelen komen van elke integratie die `device_tracker`-entiteiten met `vessel_role: ais_target` publiceert; er zijn er nu {count} beschikbaar. Schepen zonder AIS worden nooit getoond, dus een lege kaart betekent niet dat de ankerplaats vrij is.",
+        "data": {
+          "ais_enabled": "AIS-schepen tonen",
+          "ais_own_mmsi": "Eigen MMSI",
+          "ais_max_targets": "Te volgen schepen",
+          "ais_range": "Weergavebereik"
+        },
+        "data_description": {
+          "ais_own_mmsi": "De MMSI van je eigen transponder (9 cijfers), zodat je boot niet als doel wordt getoond. Overgenomen van de GPS-tracker als die er een meldt.",
+          "ais_max_targets": "Alleen de dichtstbijzijnde schepen binnen bereik worden getoond, in de geschiedenis van 12 uur bewaard en op waarschuwingen gecontroleerd.",
+          "ais_range": "Schepen die verder van de boeg liggen, worden niet getoond."
+        }
       }
     },
     "error": {
       "stale_order": "De kritieke tijd moet langer zijn dan de waarschuwingstijd.",
-      "margin_order": "De kritieke marge moet groter zijn dan de waarschuwingsmarge."
+      "margin_order": "De kritieke marge moet groter zijn dan de waarschuwingsmarge.",
+      "invalid_mmsi": "Een MMSI heeft precies 9 cijfers."
     }
   },
   "selector": {
@@ -417,6 +433,23 @@
           },
           "zone": {
             "name": "Zone"
+          }
+        }
+      },
+      "nearest_ais_vessel": {
+        "name": "Dichtstbijzijnd AIS-schip",
+        "state_attributes": {
+          "name": {
+            "name": "Scheepsnaam"
+          },
+          "mmsi": {
+            "name": "MMSI"
+          },
+          "bearing": {
+            "name": "Peiling"
+          },
+          "target_count": {
+            "name": "Schepen binnen bereik"
           }
         }
       }

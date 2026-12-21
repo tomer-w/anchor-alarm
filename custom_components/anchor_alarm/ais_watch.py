@@ -1,0 +1,234 @@
+"""AIS nearby vessels: Home Assistant glue for one boat (see docs/design-ais.md)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime, timedelta
+import logging
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import (
+    TrackStates,
+    async_track_state_change_filtered,
+    async_track_time_interval,
+)
+from homeassistant.util import dt as dt_util
+
+from . import const as c
+from .ais import AGE_STALE, AisHistory, AisIndex, Nearby, age_class
+from .ais_adapter import is_ais_tracker, parse_mmsi, parse_target
+
+if TYPE_CHECKING:
+    from .runtime import BoatRuntime
+
+_LOGGER = logging.getLogger(__name__)
+
+STATUS_NONE = "none"
+STATUS_OK = "ok"
+STATUS_STALE = "stale"
+
+
+def _round(value: float | None, digits: int = 0) -> float | None:
+    if value is None:
+        return None
+    return round(value, digits) if digits else round(value)
+
+
+class AisWatch:
+    """AIS targets around one boat: index, range filter, history and map payload."""
+
+    def __init__(self, hass: HomeAssistant, runtime: BoatRuntime) -> None:
+        """Initialize."""
+        self.hass = hass
+        self.runtime = runtime
+        self.signal = f"{c.DOMAIN}_ais_{runtime.entry.entry_id}"
+        self.index = AisIndex()
+        self.history = AisHistory()
+        self.view: list[Nearby] = []
+        self.view_revision = 0
+        self.now_ts = 0.0
+        self._view_key: tuple = ()
+        self._unsubs: list[Callable[[], None]] = []
+
+    # ------------------------------------------------------------------ options
+    def _option(self, key: str) -> Any:
+        return self.runtime.entry.options.get(key, c.DEFAULTS.get(key))
+
+    @property
+    def range_m(self) -> float:
+        """Display range in metres."""
+        return float(self._option(c.CONF_AIS_RANGE))
+
+    @property
+    def max_targets(self) -> int:
+        """Number of nearest boats shown and tracked."""
+        return int(self._option(c.CONF_AIS_MAX_TARGETS))
+
+    def own_mmsi(self) -> set[str]:
+        """Our own MMSI(s): the option and the own tracker's ``mmsi`` attribute."""
+        own = {m for m in (parse_mmsi(self._option(c.CONF_AIS_OWN_MMSI)),) if m}
+        state = self.hass.states.get(self.runtime.tracker)
+        if state is not None and (mmsi := parse_mmsi(state.attributes.get("mmsi"))):
+            own.add(mmsi)
+        return own
+
+    # ------------------------------------------------------------------ lifecycle
+    async def async_setup(self) -> None:
+        """Index current AIS trackers and follow their changes."""
+        for state in self.hass.states.async_all("device_tracker"):
+            self._apply_state(state.entity_id, state)
+        tracker = async_track_state_change_filtered(
+            self.hass, TrackStates(False, set(), {"device_tracker"}), self._state_changed
+        )
+        self._unsubs.append(tracker.async_remove)
+        self._unsubs.append(
+            async_track_time_interval(
+                self.hass, self._async_tick, timedelta(seconds=c.AIS_TICK_S), name=f"{c.DOMAIN} AIS"
+            )
+        )
+        _LOGGER.debug("AIS watch started: targets=%d", len(self.index.targets))
+        self.tick()
+
+    def async_unload(self) -> None:
+        """Stop following trackers and drop all in-memory AIS data."""
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+        self.index.clear()
+        self.history.reset(None)
+
+    @callback
+    def _state_changed(self, event: Event[EventStateChangedData]) -> None:
+        self._apply_state(event.data["entity_id"], event.data["new_state"])
+
+    @callback
+    def _apply_state(self, entity_id: str, state: State | None) -> None:
+        if entity_id == self.runtime.tracker:
+            return
+        if state is None or not is_ais_tracker(state.attributes):
+            self.index.remove(entity_id)
+            return
+        target = parse_target(state)
+        if target is None:
+            self.index.remove(entity_id)
+        else:
+            self.index.update(target)
+
+    async def _async_tick(self, _now: datetime) -> None:
+        self.tick()
+
+    # ------------------------------------------------------------------ evaluation
+    @callback
+    def tick(self, now: float | None = None) -> None:
+        """Refresh the nearby view and history; publish when something changed."""
+        self.now_ts = dt_util.utcnow().timestamp() if now is None else now
+        snap = self.runtime.snapshot
+        if snap.bow_lat is None or snap.bow_lon is None:
+            view: list[Nearby] = []
+        else:
+            view = self.index.nearby(
+                snap.bow_lat,
+                snap.bow_lon,
+                self.now_ts,
+                self.range_m,
+                self.max_targets,
+                exclude_mmsi=self.own_mmsi(),
+                exclude_entities={self.runtime.tracker},
+            )
+        self.view = view
+        key = tuple((n.target, round(n.distance)) for n in view)
+        if key != self._view_key:
+            self._view_key = key
+            self.view_revision += 1
+        self._record_history(view)
+        async_dispatcher_send(self.hass, self.signal)
+
+    def _record_history(self, view: list[Nearby]) -> None:
+        engine = self.runtime.engine
+        session_id = self.runtime.snapshot.session_id if engine.armed else None
+        if session_id != self.history.session_id:
+            self.history.reset(session_id)
+        if session_id is None:
+            return
+        nearest = {n.target.mmsi for n in view}
+        for item in view:
+            self.history.record(item.target, nearest, self.max_targets)
+        self.history.trim(self.now_ts)
+
+    # ------------------------------------------------------------------ outputs
+    @property
+    def nearest(self) -> Nearby | None:
+        """Closest target in range, if any."""
+        return self.view[0] if self.view else None
+
+    @property
+    def status(self) -> str:
+        """``none``, ``ok`` or ``stale`` (every shown target is faded)."""
+        if not self.view:
+            return STATUS_NONE
+        if all(age_class(n.age) == AGE_STALE for n in self.view):
+            return STATUS_STALE
+        return STATUS_OK
+
+    def target_payload(self, item: Nearby) -> dict[str, Any]:
+        """One target for the map card."""
+        t = item.target
+        return {
+            "id": t.entity_id,
+            "mmsi": t.mmsi,
+            "lat": round(t.lat, 6),
+            "lon": round(t.lon, 6),
+            "hdg": _round(t.heading),
+            "cog": _round(t.cog),
+            "sog": _round(t.sog, 1),
+            "seen": round(t.last_seen, 1),
+            "name": t.name,
+            "len": _round(t.length, 1),
+            "nav": t.nav_status,
+            "dist": _round(item.distance),
+            "brg": _round(item.bearing),
+        }
+
+    def map_payload(
+        self,
+        can_read: Callable[[str], bool],
+        rev: int | None,
+        since_seq: int | None,
+        epoch: int | None,
+    ) -> dict[str, Any]:
+        """AIS part of the ``map_positions`` response."""
+        history = self.history
+        replace = epoch != history.epoch or since_seq is None
+        rows = history.since(None if replace else since_seq)
+        readable: dict[str, bool] = {}
+        names: dict[str, str | None] = {}
+        for mmsi, track in history.tracks.items():
+            readable[mmsi] = track.entity_id is not None and can_read(track.entity_id)
+            if readable[mmsi]:
+                names[mmsi] = track.name
+        result: dict[str, Any] = {
+            "ais_enabled": True,
+            "ais_status": self.status,
+            "ais_rev": self.view_revision,
+            "ais_now": round(self.now_ts, 1),
+            "ais_epoch": history.epoch,
+            "ais_replace": replace,
+            "ais_samples": [row for row in rows if readable.get(str(row[2]))],
+            "ais_names": names,
+            "ais_max_age": history.max_age,
+        }
+        if rev != self.view_revision:
+            result["ais"] = [self.target_payload(n) for n in self.view if can_read(n.target.entity_id)]
+        return result
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Counts only: no MMSIs, names or positions."""
+        return {
+            "indexed": len(self.index.targets),
+            "shown": len(self.view),
+            "stale": sum(1 for n in self.view if age_class(n.age) == AGE_STALE),
+            "history_boats": len(self.history.tracks),
+            "history_rows": self.history.row_count,
+        }

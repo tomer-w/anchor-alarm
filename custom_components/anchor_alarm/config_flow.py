@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from . import const as c
+from .ais_adapter import is_ais_tracker, parse_mmsi
 
 INPUT_FIELDS = [
     c.CONF_DEPTH,
@@ -35,6 +36,7 @@ LENGTH_KEYS = {
     c.CONF_CRITICAL_MARGIN,
     c.CONF_MARINA_RADIUS,
     c.CONF_INNER_RADIUS,
+    c.CONF_AIS_RANGE,
 }
 
 DASHBOARDS_URL = "https://my.home-assistant.io/redirect/lovelace_dashboards/"
@@ -282,6 +284,9 @@ ZONE = [
     (c.CONF_SMOOTHING, 10, 1800, 10, "s"),
     (c.CONF_INNER_RADIUS, 0, 1000, 1, "m"),
 ]
+AIS_LENGTHS = [
+    (c.CONF_AIS_RANGE, 100, 5000, 10, "m"),
+]
 
 
 class AnchorAlarmOptionsFlow(OptionsFlow):
@@ -350,7 +355,7 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
                 self._options[key] = _stored(
                     self.hass, key, user_input[key], self._options.get(key, c.DEFAULTS[key])
                 )
-            return self.async_create_entry(data=self._options)
+            return await self.async_step_ais()
         opts = self._options
         default_mode = opts.get(c.CONF_DIRECTION_MODE) or (
             c.DIRECTION_FOLLOW_WIND if opts.get(c.CONF_WIND_DIR) else c.DIRECTION_FIXED
@@ -371,3 +376,40 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
             default = _shown(self.hass, key, opts.get(key, c.DEFAULTS[key]))
             schema[vol.Required(key, default=default)] = _length_num(self.hass, key, lo, hi, step, unit)
         return self.async_show_form(step_id="zone", data_schema=vol.Schema(schema))
+
+    async def async_step_ais(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """AIS nearby vessels."""
+        errors: dict[str, str] = {}
+        opts = self._options
+        if user_input is not None:
+            own = str(user_input.get(c.CONF_AIS_OWN_MMSI) or "").strip()
+            if own and parse_mmsi(own) is None:
+                errors[c.CONF_AIS_OWN_MMSI] = "invalid_mmsi"
+            else:
+                opts[c.CONF_AIS_ENABLED] = bool(user_input[c.CONF_AIS_ENABLED])
+                opts[c.CONF_AIS_OWN_MMSI] = own
+                opts[c.CONF_AIS_MAX_TARGETS] = int(user_input[c.CONF_AIS_MAX_TARGETS])
+                for key, *_ in AIS_LENGTHS:
+                    opts[key] = _stored(self.hass, key, user_input[key], opts.get(key, c.DEFAULTS[key]))
+                return self.async_create_entry(data=opts)
+        own_default = opts.get(c.CONF_AIS_OWN_MMSI)
+        if own_default is None:
+            tracker = self.hass.states.get(self.config_entry.data[c.CONF_TRACKER])
+            own_default = (tracker and parse_mmsi(tracker.attributes.get("mmsi"))) or ""
+        schema: dict[Any, Any] = {
+            vol.Required(c.CONF_AIS_ENABLED, default=bool(opts.get(c.CONF_AIS_ENABLED, False))): bool,
+            vol.Optional(c.CONF_AIS_OWN_MMSI, description={"suggested_value": own_default or None}): str,
+            vol.Required(c.CONF_AIS_MAX_TARGETS, default=int(opts.get(c.CONF_AIS_MAX_TARGETS, 20))): _num(
+                5, 50, 1
+            ),
+        }
+        for key, lo, hi, step, unit in AIS_LENGTHS:
+            default = _shown(self.hass, key, opts.get(key, c.DEFAULTS[key]))
+            schema[vol.Required(key, default=default)] = _length_num(self.hass, key, lo, hi, step, unit)
+        found = sum(1 for s in self.hass.states.async_all("device_tracker") if is_ais_tracker(s.attributes))
+        return self.async_show_form(
+            step_id="ais",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={"count": str(found)},
+        )

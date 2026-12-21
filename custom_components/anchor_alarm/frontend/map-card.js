@@ -2,12 +2,17 @@
 // from the backend's parametric descriptor, plus boat/heading, track and heatmap.
 // Imports reuse this module's ?v= query so every asset is cached per release.
 const VERSION_QUERY = new URL(import.meta.url).search;
-const [L, { LEVEL_COLORS, destination, gridSpacing, innerDisk, metersPerPixel, zoneOutline }, { language, translate }] =
-  await Promise.all([
-    import(`./leaflet/leaflet.esm.min.js${VERSION_QUERY}`),
-    import(`./geo.js${VERSION_QUERY}`),
-    import(`./i18n.js${VERSION_QUERY}`),
-  ]);
+const [
+  L,
+  { LEVEL_COLORS, destination, gridSpacing, haversine, innerDisk, metersPerPixel, zoneOutline },
+  { language, translate },
+  AIS,
+] = await Promise.all([
+  import(`./leaflet/leaflet.esm.min.js${VERSION_QUERY}`),
+  import(`./geo.js${VERSION_QUERY}`),
+  import(`./i18n.js${VERSION_QUERY}`),
+  import(`./ais.js${VERSION_QUERY}`),
+]);
 
 const CSS_URL = new URL(`./leaflet/leaflet.css${VERSION_QUERY}`, import.meta.url).href;
 const FETCH_MIN_INTERVAL_MS = 1000;
@@ -60,7 +65,25 @@ export class AnchorZoneMap {
     this.lastFetch = 0;
     this.fitted = null;
     this.tilesOk = false;
+    this.ais = null; // {targets, rev, status, now, receivedAt, names}
+    this.aisHistory = new AIS.AisHistoryBuffer();
+    this.aisPoints = [];
+    this.selectedAis = null;
+    this.showAis = true;
     this.renderBar();
+  }
+
+  aisStorageKey() {
+    return `anchor_alarm.ais.${this.config ? this.config.entity : ""}`;
+  }
+
+  setShowAis(value) {
+    this.showAis = value;
+    try {
+      localStorage.setItem(this.aisStorageKey(), value ? "1" : "0");
+    } catch (_err) {
+      // Private mode or storage disabled: keep the choice for this page only.
+    }
   }
 
   t(key, vars) {
@@ -71,6 +94,13 @@ export class AnchorZoneMap {
     this.config = config;
     if (config.history_mode && MODES.includes(config.history_mode)) this.mode = config.history_mode;
     this.titleEl.textContent = config.title || "";
+    this.showAis = config.show_ais !== false;
+    try {
+      const stored = localStorage.getItem(this.aisStorageKey());
+      if (stored !== null) this.showAis = stored === "1";
+    } catch (_err) {
+      // Storage unavailable: use the card default.
+    }
   }
 
   set hass(hass) {
@@ -146,6 +176,7 @@ export class AnchorZoneMap {
     this.map.on("dragstart zoomstart", (ev) => {
       if (ev && ev.originalEvent) this.userMoved = true;
     });
+    this.map.on("click", (ev) => this.selectAisAt(ev.containerPoint));
     new ResizeObserver(() => {
       this.map.invalidateSize();
       // The card may get its real size after the first fit (fitBounds on a 0×0 map
@@ -246,7 +277,11 @@ export class AnchorZoneMap {
         entry_id: entryId,
         since_seq: last,
         session_id: this.sessionId,
+        ais_rev: this.ais ? this.ais.rev : null,
+        ais_since_seq: this.aisHistory.lastSeq,
+        ais_epoch: this.aisHistory.epoch,
       });
+      this.applyAis(res);
       if (res.replace || res.session_id !== this.sessionId) this.samples = [];
       if (res.session_id !== this.sessionId) this.fitted = null;
       this.sessionId = res.session_id;
@@ -261,6 +296,8 @@ export class AnchorZoneMap {
     } catch (_err) {
       this.data = null;
       this.samples = [];
+      this.ais = null;
+      this.aisHistory.reset();
     } finally {
       this.pending = null;
       this.fitView();
@@ -330,6 +367,17 @@ export class AnchorZoneMap {
       this.draw();
     });
     nodes.push(recenter);
+    if (this.ais) {
+      const toggle = el("button", this.t("ais"), this.showAis ? "on" : "");
+      toggle.dataset.act = "ais";
+      toggle.addEventListener("click", () => {
+        this.setShowAis(!this.showAis);
+        if (!this.showAis) this.closeAisPopup();
+        this.renderBar();
+        this.draw();
+      });
+      nodes.push(toggle);
+    }
     const d = this.data;
     const info = el("span", "", "info");
     const add = (text, className) => {
@@ -347,6 +395,11 @@ export class AnchorZoneMap {
       add(this.t("samples", { count: this.samples.length, hours: span.toFixed(1) }));
     }
     if (d && d.bow && d.bow.offset_unapplied) add(this.t("gpsAsBow"), "warn");
+    if (this.ais && this.showAis) {
+      if (this.ais.targets.length) add(this.t("aisCount", { count: this.ais.targets.length }));
+      else add(this.t("aisNone"));
+      if (this.ais.status === "stale") add(this.t("aisStale"), "warn");
+    }
     if (this.tilesFailed) add(this.t("basemap"), "warn");
     nodes.push(info);
     this.bar.replaceChildren(...nodes);
@@ -399,9 +452,13 @@ export class AnchorZoneMap {
     const color = LEVEL_COLORS[level] || LEVEL_COLORS.off;
     if (!this.tilesOk) this.drawGraticule(ctx, size);
     if (!d) return;
+    const ais = this.ais && this.showAis;
     if (this.mode !== "track") this.drawHeatmap(ctx);
+    if (ais) this.drawAisHistory(ctx, size);
     if (this.mode !== "heatmap") this.drawTrack(ctx);
     if (d.zone) this.drawZone(ctx, d.zone, color);
+    if (ais) this.drawAisTargets(ctx);
+    else this.aisPoints = [];
     if (d.anchor) this.drawAnchor(ctx, d.anchor);
     if (d.bow) this.drawBoat(ctx, d.bow, color);
     if (d.wind_direction !== null && d.wind_direction !== undefined) this.drawWind(ctx, size, d.wind_direction);
@@ -518,6 +575,147 @@ export class AnchorZoneMap {
       ctx.setLineDash([]);
     }
     ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ AIS
+  applyAis(res) {
+    if (!res.ais_enabled) {
+      if (this.ais) this.closeAisPopup();
+      this.ais = null;
+      this.aisHistory.reset();
+      return;
+    }
+    const prev = this.ais;
+    this.ais = {
+      targets: "ais" in res ? res.ais : prev ? prev.targets : [],
+      rev: "ais" in res ? res.ais_rev : prev ? prev.rev : null,
+      status: res.ais_status,
+      now: res.ais_now,
+      receivedAt: Date.now(),
+      names: res.ais_names || {},
+    };
+    this.aisHistory.apply(res);
+    if (this.selectedAis && !this.ais.targets.some((t) => t.id === this.selectedAis)) this.closeAisPopup();
+  }
+
+  aisAge(target) {
+    return AIS.targetAge(target, this.ais.now, this.ais.receivedAt, Date.now());
+  }
+
+  aisHeatSprite(radius) {
+    const r = Math.max(3, Math.round(radius));
+    if (this.aisSprite && this.aisSprite.r === r) return this.aisSprite;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 2 * r;
+    const ctx = canvas.getContext("2d");
+    const [cr, cg, cb] = AIS.AIS_COLORS.heat;
+    const g = ctx.createRadialGradient(r, r, 0, r, r, r);
+    g.addColorStop(0, `rgba(${cr},${cg},${cb},0.3)`);
+    g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 2 * r, 2 * r);
+    this.aisSprite = { r, canvas };
+    return this.aisSprite;
+  }
+
+  drawAisHistory(ctx, size) {
+    const history = this.aisHistory;
+    if (!history.rows.length) return;
+    const center = this.map.getCenter();
+    const [cx, cy] = this.pt(center.lat, center.lng);
+    const project = AIS.makeProjector(this.map.getZoom(), center.lat, center.lng, cx, cy);
+    const sprite = this.aisHeatSprite(this.metersToPx(center.lat, center.lng, HEAT_RADIUS_M));
+    const live = new Set(this.ais.targets.map((t) => t.mmsi));
+    const historyOnly = new Set([...history.tracks().keys()].filter((m) => !live.has(m)));
+    ctx.save();
+    // Boats that are no longer live (out of range or silent) keep their history, dimmed.
+    ctx.globalAlpha = 0.45;
+    AIS.drawAisHistory(ctx, history, project, size, this.mode, sprite, live);
+    ctx.globalAlpha = 1;
+    AIS.drawAisHistory(ctx, history, project, size, this.mode, sprite, historyOnly);
+    ctx.restore();
+  }
+
+  drawAisTargets(ctx) {
+    const targets = this.ais.targets;
+    const zoom = this.map.getZoom();
+    const labels = AIS.labelIds(targets, zoom, this.selectedAis);
+    const items = [];
+    for (const t of targets) {
+      const opacity = AIS.targetOpacity(this.aisAge(t));
+      if (opacity <= 0) continue;
+      const [x, y] = this.pt(t.lat, t.lon);
+      const end = AIS.vectorEnd(t);
+      items.push({
+        target: t,
+        x,
+        y,
+        opacity,
+        lengthPx: t.len ? this.metersToPx(t.lat, t.lon, t.len) : 0,
+        vector: end ? this.pt(end[0], end[1]) : null,
+        label: labels.has(t.id) ? AIS.labelText(t) : null,
+        selected: t.id === this.selectedAis,
+      });
+    }
+    // Draw the farthest first so the nearest boats stay on top.
+    items.reverse();
+    this.aisPoints = AIS.drawAisTargets(ctx, items);
+  }
+
+  selectAisAt(point) {
+    if (!this.ais || !this.showAis || !point) return;
+    const id = AIS.hitTest(this.aisPoints, point.x, point.y);
+    if (!id) return;
+    const target = this.ais.targets.find((t) => t.id === id);
+    if (target) this.openAisPopup(target);
+  }
+
+  formatLength(meters) {
+    const imperial = !!(this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi");
+    return imperial ? `${Math.round(meters / 0.3048)} ft` : `${Math.round(meters)} m`;
+  }
+
+  navText(code) {
+    const known = { 0: "navUnderway", 1: "navAnchor", 5: "navMoored", 7: "navFishing", 8: "navSailing" };
+    if (code === null || code === undefined) return null;
+    return known[code] ? this.t(known[code]) : this.t("navOther", { code });
+  }
+
+  openAisPopup(target) {
+    // Built with DOM nodes and textContent: vessel names are untrusted broadcast text.
+    const box = document.createElement("div");
+    const line = (text, bold) => {
+      const node = document.createElement(bold ? "strong" : "div");
+      node.textContent = text;
+      box.append(node);
+    };
+    line(AIS.labelText(target), true);
+    line(`MMSI ${target.mmsi}`);
+    if (target.dist !== null) line(this.t("aisDistance", { distance: this.formatLength(target.dist), bearing: target.brg ?? "?" }));
+    if (target.sog !== null && target.sog !== undefined) line(this.t("aisSog", { sog: target.sog.toFixed(1) }));
+    const nav = this.navText(target.nav);
+    if (nav) line(nav);
+    line(this.t("aisAge", { minutes: Math.round(this.aisAge(target) / 60) }));
+    this.closeAisPopup(false);
+    this.selectedAis = target.id;
+    this.aisPopup = L.popup({ autoPan: false })
+      .setLatLng([target.lat, target.lon])
+      .setContent(box)
+      .openOn(this.map);
+    this.aisPopup.on("remove", () => {
+      if (this.selectedAis === target.id) this.selectedAis = null;
+      this.draw();
+    });
+    this.draw();
+  }
+
+  closeAisPopup(clearSelection = true) {
+    if (this.aisPopup) {
+      const popup = this.aisPopup;
+      this.aisPopup = null;
+      this.map.closePopup(popup);
+    }
+    if (clearSelection) this.selectedAis = null;
   }
 
   drawAnchor(ctx, anchor) {

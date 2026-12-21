@@ -112,11 +112,27 @@
           "wind_smoothing": "Wind smoothing window",
           "inner_safe_radius": "Inner safe radius (0 = automatic)"
         }
+      },
+      "ais": {
+        "title": "AIS nearby vessels",
+        "description": "Show nearby vessels that transmit AIS on the map. Targets come from any integration that publishes `device_tracker` entities with `vessel_role: ais_target`; {count} are available now. Vessels without AIS are never shown, so an empty map does not mean the anchorage is clear.",
+        "data": {
+          "ais_enabled": "Show AIS vessels",
+          "ais_own_mmsi": "Own MMSI",
+          "ais_max_targets": "Vessels to track",
+          "ais_range": "Display range"
+        },
+        "data_description": {
+          "ais_own_mmsi": "Your own transponder's MMSI (9 digits), so your boat is not shown as a target. Filled in from the GPS tracker when it reports one.",
+          "ais_max_targets": "Only the nearest vessels within range are shown, kept in the 12-hour history and checked for warnings.",
+          "ais_range": "Vessels farther from the bow than this are not shown."
+        }
       }
     },
     "error": {
       "stale_order": "The critical time must be longer than the warning time.",
-      "margin_order": "The critical margin must be larger than the warning margin."
+      "margin_order": "The critical margin must be larger than the warning margin.",
+      "invalid_mmsi": "An MMSI has exactly 9 digits."
     }
   },
   "selector": {
@@ -417,6 +433,23 @@
           },
           "zone": {
             "name": "Zone"
+          }
+        }
+      },
+      "nearest_ais_vessel": {
+        "name": "Nearest AIS vessel",
+        "state_attributes": {
+          "name": {
+            "name": "Vessel name"
+          },
+          "mmsi": {
+            "name": "MMSI"
+          },
+          "bearing": {
+            "name": "Bearing"
+          },
+          "target_count": {
+            "name": "Vessels in range"
           }
         }
       }

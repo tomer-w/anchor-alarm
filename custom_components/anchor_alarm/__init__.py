@@ -17,6 +17,7 @@ from homeassistant.loader import async_get_integration
 
 from . import dashboard, services, websocket
 from .const import (
+    CONF_AIS_ENABLED,
     CONF_CRITICAL_MARGIN,
     CONF_TRACKER,
     CONF_WARNING_MARGIN,
@@ -46,7 +47,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 def _signature(entry: AnchorConfigEntry) -> tuple:
-    return (entry.data.get(CONF_TRACKER), tuple(sorted(input_entities(entry).items())))
+    return (
+        entry.data.get(CONF_TRACKER),
+        tuple(sorted(input_entities(entry).items())),
+        bool(entry.options.get(CONF_AIS_ENABLED)),
+    )
 
 
 _LEGACY_MARGINS = ("swing_margin", "warning_distance", "safety_margin")

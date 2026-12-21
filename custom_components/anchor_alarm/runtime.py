@@ -26,6 +26,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import const as c
+from .ais_watch import AisWatch
 from .engine import CommandError, WatchEngine
 from .inputs import is_unitless, numeric_reading, tracker_position, tracker_sog
 from .models import Session, Settings, Snapshot
@@ -173,6 +174,12 @@ class BoatRuntime:
         self.listeners_ready = False
         self.signature: tuple = ()
         self.clock: Callable[[], float] = _monotonic
+        self.ais: AisWatch | None = None
+
+    @property
+    def ais_enabled(self) -> bool:
+        """True when the AIS nearby-vessels layer is switched on."""
+        return bool(self.entry.options.get(c.CONF_AIS_ENABLED))
 
     # ------------------------------------------------------------------ props
     @property
@@ -284,6 +291,9 @@ class BoatRuntime:
             # Notify services may not be registered yet while Home Assistant is starting.
             self._unsubs.append(async_at_started(self.hass, self._async_restart_notify))
         self._unsubs.append(async_at_started(self.hass, self._start_input_grace))
+        if self.ais_enabled:
+            self.ais = AisWatch(self.hass, self)
+            await self.ais.async_setup()
 
     @callback
     def _start_input_grace(self, _hass: HomeAssistant) -> None:
@@ -341,6 +351,8 @@ class BoatRuntime:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        if self.ais is not None:
+            self.ais.async_unload()
         self.notifier.stop_repeat()
         self._end_snooze()
         self.listeners_ready = False

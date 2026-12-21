@@ -1,0 +1,283 @@
+# Smart Anchor Alarm: AIS nearby vessels (design)
+
+Status: **draft for approval**. It covers Phases 1–3 of the approved AIS requirements. Phase 4 (CPA/TCPA for vessels underway) is out of scope. Phase 0 is separate work in ha-nmea2000, which will publish AIS targets as `device_tracker`s. Read this next to the [implementation design](design.md).
+
+## Goals and limits
+
+- **What it is:** an anchor-watch awareness layer. It shows nearby AIS targets on the existing map card, estimates the swing circles of anchored neighbours, and gives a **warning-level** notification when a neighbour comes too close or drags toward us.
+- **What it is not:**
+  - not a chartplotter: no charts, routing, target tables, guard zones or CPA/TCPA;
+  - not a collision-avoidance aid, because boats without AIS are invisible to it;
+  - it never changes the anchor alarm's level, reasons, critical episodes or repeats.
+- **Sources:** it depends only on Home Assistant entities. Any integration can provide targets by following the contract below; there is no SignalK or cloud.
+- **Opt-in:** AIS is off by default, so existing watches behave exactly as today.
+
+## Resolved decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Display range | **500 m** by default; option range 100–5,000 m | Anchorage neighbours sit within 50–300 m. 500 m also shows boats arriving, without turning a harbour into clutter |
+| Tracked boats | **20** nearest targets after the range filter; option 5–50 | Boats beyond the nearest 20 rarely matter for anchor safety. The same cap bounds the map, history, payload and draw cost |
+| AIS history | **12 h** per tracked boat while a watch is armed, at most one sample per 60 s; **in memory only**, so it starts empty after a Home Assistant restart; cleared when the session ends | Overnight review: see how each neighbour swung, or whether it moved. Same 12 h window as our own track. Persisting it would be overkill for now |
+| AIS heatmap and track | Yes. The existing Heatmap / Track / Both buttons apply to AIS boats too, in a distinct colour | One consistent control; no new UI concepts |
+| Fade and hide | Faded from **6 min** since `last_seen`; hidden from **10 min**, or as soon as the tracker is `unavailable` (both fixed) | The approved retention policy. Anchor Alarm hides at 10 min too, so a source that never marks targets unavailable still behaves |
+| Nearest-distance sensor | **Ships in Phase 1** | Cheap, and users can build automations before Phase 3 exists |
+| Swing-circle estimate | Projection along the bow with a **reference rode**; falls back to an observed **footprint** circle (see Phase 2) | Uses only the data AIS really gives; always labelled "estimated" |
+| Proximity threshold | **30 m** default (option 10–200 m), bow to target antenna | Larger than GPS error plus a typical antenna offset; small enough to mean "too close" |
+| Proximity confirm and clear | Condition holds **60 s** on fresh data to raise; distance stays above **threshold + 10 m for 60 s** to clear | Mirrors the existing confirm and clear hysteresis; Class A and B position reports at anchor are minutes apart, so time-based confirmation is fairer than counting reports |
+| Drag margin | **15 m** beyond the neighbour's estimated swing circle, **and** its range to us has shrunk **≥ 10 m over 5 min**, confirmed on **2 consecutive reports** | Both conditions together cut false alarms from a poor estimate |
+| Notification level | **Warning only.** Never critical, never the critical sound payload, no repeats, separate from the anchor level | User requirement; the anchor alarm keeps its meaning |
+| When Phase 3 runs | Only in **Anchored** mode | Marina neighbours are always within 30 m; Dropped is a transient state |
+
+## Target contract and adapter
+
+All attribute parsing lives in **one adapter**, `ais_adapter.py`. It turns a `State` into an immutable `AisTarget`, or returns `None`. When ha-nmea2000 finalises its names and units, only this file and its tests change.
+
+The contract the adapter accepts follows the ha-nmea2000 AIS trackers (one `device_tracker` per integration entry and MMSI, opt-in through its `ais_trackers` option). Unknown attributes are omitted, not null. All parsing is in `ais_adapter.py`; the earlier draft names are still accepted as fallbacks, so other integrations can feed it too.
+
+| Field | Source attribute | Required | Parsing |
+|---|---|---|---|
+| discovery | `vessel_role == "ais_target"` | yes | anything else is ignored |
+| position | `latitude`, `longitude` | yes | both finite; cleared coordinates (disconnect, unavailable) mean the target is skipped |
+| id | `mmsi` | yes | string of 9 digits; also accepts an int |
+| last report | `last_seen` | yes for ha-nmea2000 | ISO UTC time of the last valid position, the only freshness source. Static-data writes never renew it. Only a source without `last_seen` falls back to the state's `last_updated` |
+| motion | `speed` (m/s), `course` (°), `heading` (° true) | no | heading or course of 511 or more, or missing, means unknown. Draft fallbacks: `sog` (kn), `cog` |
+| identity | `vessel_name`, `callsign`, `ship_type`, `ais_class` | no | strings, trimmed and capped at 32 characters. Draft fallback: `name` |
+| status | `navigation_status_code` | no | integer AIS code: 1 = at anchor, 5 = moored. Draft fallback: `nav_status` |
+| size | `length`, `beam` (m) | no | positive |
+
+`AisTarget` holds `entity_id, mmsi, lat, lon, last_seen, sog, cog, heading, name, ship_type, ais_class, nav_status, length, beam`.
+
+**Own-ship exclusion.** Never treat as a target:
+- the watch's own tracker;
+- any tracker with `vessel_role: own_ship`;
+- any target whose MMSI equals the **own MMSI** option (the options flow pre-fills it from the tracker's `mmsi` attribute), or the `mmsi` attribute of the watch's own tracker when it has one.
+
+There is deliberately no position heuristic, because it could hide a real boat that is very close.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  SRC[device_tracker<br>vessel_role ais_target] --> AD[ais_adapter.py]
+  AD --> IDX[AisIndex<br>ais.py, pure]
+  IDX --> FLT[range filter + cap]
+  FLT --> WS[map_positions WS]
+  WS --> CARD[map card canvas]
+  IDX --> EST[swing estimator P2]
+  EST --> PROX[AIS warning evaluator P3]
+  FLT --> NEAR[nearest distance sensor]
+  PROX --> BS[AIS binary sensors]
+  PROX --> NOTIF[notifier, warning only]
+```
+
+- **`ais.py` (pure, no HA imports, like `engine.py`):**
+  - `AisIndex`: latest `AisTarget` per entity; `AisHistory`: the bounded in-memory history of tracked boats (Phase 1 heatmap and track, Phase 2 estimates);
+  - range filtering and age classification;
+  - the swing estimator;
+  - `AisWarningEvaluator`, with explicit `now` for deterministic tests.
+- **`ais_watch.py` (HA glue, owned by `BoatRuntime` only when AIS is enabled):**
+  - On setup, scans `hass.states.async_all("device_tracker")`.
+  - Subscribes with `async_track_state_change_filtered` on the `device_tracker` domain. Each event costs one attribute lookup; non-AIS trackers return at once.
+  - Removed or `unavailable` trackers leave the index.
+  - Evaluates the AIS warnings on a 5 s timer, never on the main 1 s anchor evaluation path, and never re-runs the anchor engine.
+- **Enabling AIS** joins the input signature, so switching it reloads the entry and creates or removes the AIS entities. The other AIS options apply live through `apply_settings()`.
+
+### Options (new `ais` step after `zone`)
+
+| Key | Default | Notes |
+|---|---|---|
+| `ais_enabled` | off | The step shows how many `ais_target` trackers are currently found |
+| `ais_range` | 500 m | 100–5,000 |
+| `ais_max_targets` | 20 | 5–50; nearest boats shown, tracked and kept in history |
+| `ais_own_mmsi` | from tracker, else empty | 9 digits or empty |
+| `ais_proximity_distance` | 30 m | 10–200; Phase 3 |
+| `ais_drag_margin` | 15 m | 5–100; Phase 3 |
+
+These are setup-time choices, so they live in the options flow rather than as number entities. The new number entities stay limited to live watch controls.
+
+## Phase 1: map display and nearest-distance sensor
+
+**Backend.** `map_positions` gains two optional request fields and these response fields:
+
+- `ais_rev` (request) is the index revision the card last saw. When it hasn't changed, the response omits `ais`, so an idle anchorage costs almost nothing per poll.
+- `ais`, when AIS is enabled and the revision changed: a list sorted by distance and capped to `ais_max_targets` (20), of
+  `{id, lat, lon, hdg, cog, sog, age, name, len, nav, dist, brg}`
+  - `id` is the entity ID; the MMSI is shown in the tap popup only;
+  - numbers are rounded: position to 6 decimals, angles to whole degrees, `sog` to 0.1;
+  - `age` is seconds since `last_seen`.
+- `ais_status`: `disabled`, `none` (no targets found), `ok`, or `stale` (all shown targets are faded).
+- **Permission:** each target is included only if the user can read its tracker entity, using the same `check_entity` check the endpoint already applies to the own tracker.
+- **Distances** are measured from the bow position (from the tracker when the bow is unknown), with the existing `geometry` helpers.
+
+**Card** (`map-card.js` plus a new pure `frontend/ais.js` for testable helpers):
+
+- **Single canvas.** Targets are drawn on the existing overlay canvas, in the existing `requestAnimationFrame` pass, after the track and before our own boat. No Leaflet markers and no DOM nodes per target.
+- **Icon:**
+  - with a heading: a hull shape rotated to it, scaled to `length` when known (with a minimum on-screen size);
+  - otherwise: a circle, with a COG tick when `sog > 0.5`;
+  - colour by state: anchored or moored grey-blue, moving teal, faded at 40% opacity.
+- **Vector:** for `sog > 0.5`, a line for the next 3 minutes of travel.
+- **Labels:** drawn only at zoom ≥ 17, at most 30 (nearest first), and always for the selected target. The text is the name, or "AIS" plus the last 3 MMSI digits.
+- **Tap:** a Leaflet `click` on the map selects the nearest target within 16 px. The popup content is built with `textContent`: name, MMSI, distance, bearing, SOG, nav status and age.
+- **Control bar:**
+  - an **AIS** toggle button, remembered per browser in `localStorage`, shown only when the backend reports AIS enabled;
+  - info text: "AIS: n" or "No AIS targets".
+- **Card config:** `show_ais` (default true). The dashboard strategy needs no change.
+- **Disclaimer:** the help text and README say vessels without AIS are not shown.
+
+### AIS history, heatmap and track
+
+**Who gets history:**
+- Boats enter the tracked set when they are among the nearest `ais_max_targets` within range.
+- A boat that drifts out of the nearest set, or loses signal, **keeps its history** for the session, so the overnight picture stays complete.
+- When the set is full and a new boat qualifies, the tracked boat not in the current nearest set and unseen for longest is evicted, history and all.
+
+**Sampling:**
+- Recorded only while the watch is armed (Dropped, Anchored or Marina), like our own samples.
+- At most one sample per boat per 60 s, and only on a new report (`last_seen` advanced).
+- Each sample is `[seq, t, mmsi, lat, lon]`.
+- Bounded to 12 h and 720 samples per boat, so at most 14,400 rows with the default cap. Real anchored traffic reports about every 3 min, which is roughly 240 samples per boat per night.
+
+**Storage:**
+- In memory only, in a bounded `AisHistory` (in `ais.py`), scoped to the session. Each tracked boat keeps a compact ring buffer (`array('d')` of `seq, t, lat, lon, heading, sog`, 48 B per row), not Python tuples (about 190 B per row). The worst case of 14,400 rows is about 0.7 MB per watch.
+- Never written to a `Store`. A restart or reload starts with empty AIS history while our own track is restored; the card simply shows less AIS history.
+- Cleared when the session ends. Diagnostics report row and boat counts only, never MMSIs, names or positions.
+
+**WS:**
+- `map_positions` takes `ais_since_seq` and returns `ais_samples` (rows since then), `ais_oldest_seq` and `ais_replace`. The card keeps them incrementally, exactly as it does for its own samples.
+- `ais` list entries carry `mmsi` so the card can match history to live targets; boats that only have history are listed in `ais_history_only` with their name, for labels and popups.
+
+**Card:**
+- The Heatmap / Track / Both mode applies to AIS boats too.
+- The AIS heatmap uses its own sprite in a cool colour (blue-violet), so it never reads as our own track.
+- Tracks are thin lines, one per boat.
+- Boats with history but no live target draw their history at reduced opacity, with no icon.
+- The AIS toggle hides AIS history as well.
+- **Draw cost:** points outside the view are skipped. Per frame, AIS heatmap points are de-duplicated on a 2 px screen grid, so drawing cost is bounded by visible area rather than row count.
+
+**Phase 2** uses this history for its estimates, so there is no separate in-memory history.
+
+**Entity:** `sensor.<boat>_nearest_ais_vessel`.
+- State: distance in HA's length unit, `device_class: distance`.
+- Attributes: `name`, `mmsi`, `bearing`, `target_count`. These are `_unrecorded_attributes`, so the recorder never keeps vessel identities.
+- `unknown` when no live target is within range.
+- Created only while AIS is enabled.
+
+**Alarm, notification and repair fit:** none. With AIS enabled and no targets, the card says so. There is no repair issue, because an empty anchorage is normal.
+
+## Phase 2: estimated swing circles
+
+**History:** the estimator reads the last 60 min of the tracked boat's AIS history (see Phase 1). Boats that aren't tracked get no circle.
+
+**Anchored candidates:** `nav_status` 1 or 5, or every SOG in the last 10 min under 0.5 kn. A candidate needs ≥ 15 min of history and ≥ 5 samples before it gets a circle, which allows for 3 min reporting at anchor.
+
+**Estimate:**
+
+1. **Reference rode `R`:** our own estimated rode while Anchored (neighbours usually lie in similar depth). Otherwise 30 m.
+2. **With heading** (an anchored bow points roughly at its anchor):
+   - project each sample's position along its heading by `R`;
+   - the estimated anchor is the **component-wise median** of those points;
+   - radius = `R + length/2`; `kind: "swing"`.
+
+   The median is robust, and as the wind swings the boat the projections converge on the real anchor.
+3. **Without heading:**
+   - centre = centroid of the samples;
+   - radius = the 90th-percentile distance from the centroid, plus `length/2`, at least 10 m;
+   - `kind: "footprint"`. This is the observed area, not a claimed anchor.
+4. **Lag:** for drag detection in Phase 3, the estimate uses only samples **older than 10 min**, so recent movement shows up as departure from the estimate instead of dragging the estimate along.
+
+**WS:** each target may carry `circle: {lat, lon, r, kind}`.
+
+**Card:** a dashed circle; a filled tint when it overlaps our zone outline (display only). Footprints are dotted. The popup says "estimated".
+
+**Alarm fit:** none. Display only.
+
+## Phase 3: AIS proximity and neighbour-drag warnings
+
+**Evaluation:** `AisWarningEvaluator`, every 5 s while Anchored. It only uses **fresh** targets, under 6 min since `last_seen`.
+
+| Warning | Raise | Clear |
+|---|---|---|
+| `ais_proximity` | A target within `ais_proximity_distance` of the bow, continuously for 60 s | Above distance + 10 m for 60 s, or the target is hidden (≥ 10 min old, unavailable or gone) |
+| `ais_neighbour_drag` | The target has a `swing` estimate (not `footprint`), is outside it by ≥ `ais_drag_margin`, **and** its range to us fell by ≥ 10 m over the last 5 min, on 2 consecutive reports | Back inside the estimate + margin/2, or its range has not decreased for 10 min, or the target is hidden |
+
+A target that goes **stale** (6–10 min) keeps any active warning latched, but cannot raise a new one. Losing the signal is not proof the danger has passed.
+
+**Entities** (created while AIS is enabled):
+- `binary_sensor.<boat>_ais_proximity` and `binary_sensor.<boat>_ais_neighbour_drag`, `device_class: problem`. Attributes: `targets` (entity IDs of the triggering targets) and `nearest_distance`.
+- `switch.<boat>_ais_notifications`, default on, restored across restarts. It mutes AIS notifications in a crowded anchorage without disabling the sensors or the map.
+
+**Notifications:**
+- Use `NotificationDispatcher.async_send(..., critical=False)`, so delivery failures still feed the existing notification fault.
+- One message when a warning episode starts for a target:
+  - `notify_ais_proximity`: "{vessel} is {distance} from your bow ({bearing}°)";
+  - `notify_ais_drag`: "{vessel} appears to be dragging toward you, now {distance} away".
+- One `notify_ais_clear` when the last AIS warning ends after an announced one.
+- No repeats, no critical payload, no snooze interaction. Per target there is a 15 min cool-down after it clears, so a boat oscillating around the threshold doesn't spam.
+- Messages starting within 10 s of each other are bundled into one.
+
+**Separation from the anchor alarm:**
+- AIS warnings never enter `snapshot.reasons`, `REASON_ORDER`, `CRITICAL_REASONS`, `alarm_level` or the critical repeat and snooze machinery.
+- They fire their own event, `anchor_alarm_ais_warning` (`entry_id`, `warning`, `active`, `target_entity_id`, `distance`), with no MMSI or name, so it is usable in automations.
+
+**Repairs:** none new. A failed AIS notification surfaces through the existing notification fault.
+
+**Diagnostics:** counts and states only (targets indexed, shown, stale, active warnings). There are no MMSIs, names or positions.
+
+## Simulator
+
+The simulator's `device_tracker` platform gains **dynamic AIS target trackers** that follow the same contract:
+- `vessel_role: ais_target`, `mmsi`, `last_seen`, `speed` (m/s), `course`, `heading`, `navigation_status_code`, `length`, `beam`, `vessel_name`;
+- static attributes are unrecorded.
+
+Targets are created when a scenario needs them, and removed from the entity registry at scenario stop, or after a shortened removal time, which exercises the 60 min lifecycle.
+
+**Synthetic identities only:** MMSIs `999000001` and up (no valid MID, so never a real vessel), names `SIM ALPHA`, `SIM BRAVO`, and so on. Positions are offsets from the simulator origin.
+
+| Scenario | What it shows |
+|---|---|
+| `ais_anchorage` | 8 anchored targets swinging with the simulated wind; one carries the own MMSI at our position (exclusion check) |
+| `ais_neighbour_drag` | One neighbour lies to its anchor for 20 min, then drags downwind toward us; raises `ais_neighbour_drag`, then `ais_proximity` |
+| `ais_passing` | A vessel at 4 kn passes 20 m from us; raises and clears `ais_proximity` |
+| `ais_stale` | A target stops reporting: faded at 6 min, hidden at 10 min, then removed |
+| `ais_crowded` | 200 targets for the performance check; only the nearest 20 are tracked (no warnings expected) |
+
+Each scenario uses the anchored prelude, so it needs a bound watch like the existing scenarios. Accelerated playback advances target motion, while confirm windows and fade timers still run on the real clock.
+
+## Performance
+
+| Path | Budget and approach |
+|---|---|
+| Event loop | An O(1) index update per tracker event, plus an O(N) filter on each map poll and evaluator tick, with N ≤ the source's cap. The main anchor evaluation is never triggered by AIS |
+| WS payload | ≤ 20 live targets of about 120 bytes each, sent only when `ais_rev` changed. AIS history is incremental (`ais_since_seq`). Only the first load after opening the card sends the full history: realistically about 5k rows, at worst 14.4k rows (about 0.5 MB) |
+| Card draw | One canvas pass. Per target: one transform, one path and an optional label; labels are capped at 30. AIS heatmap points are culled to the view and de-duplicated on a 2 px grid |
+| Card perf test | A node test runs the AIS draw routines against a recording 2-D context for 20 targets with 720 history rows each, and asserts it stays within a generous time budget. A manual check with `ais_crowded` (200 sources, 20 tracked) confirms frames stay smooth while panning |
+| Memory | ≤ 14,400 AIS rows per entry, held in memory only (about 0.7 MB in compact arrays; about 0.2 MB on a typical night); nothing AIS-related is written to disk |
+| Recorder | Anchor Alarm records no target identities. The README recommends excluding the source's AIS trackers from the recorder |
+
+## Testing
+
+- **Python** (`tests/test_ais.py`, `tests/test_ais_adapter.py`, additions to `tests/test_init.py`):
+  - adapter parsing and edge cases (511 heading, int MMSI, missing `last_seen`, own-ship exclusion);
+  - range filter, cap and age classes;
+  - AIS history: sampling interval, eviction, the 12 h and per-boat bounds, empty after a reload, and clearing at session end;
+  - swing and footprint estimates;
+  - the evaluator's raise, clear, stale-latch and cool-down rules;
+  - the WS payload, including `ais_rev` and permission filtering;
+  - entities only existing when AIS is enabled;
+  - notifications are never critical and never change the anchor level.
+- **Simulator:** `tests/sim/test_scenarios.py` covers each new scenario's target tracks, and acceptance tests cover the drag and passing scenarios end to end.
+- **JS:** `tests/js/frontend.test.mjs` covers `ais.js` (opacity by age, vector endpoints, label selection, hit testing) and the draw-budget test.
+- **Translations:** en/de/fr/nl for the options step, entities, notifications, the card strings and the simulator; `tests/test_translations.py` keeps them in sync.
+
+## Delivery
+
+- **One PR** with a commit per phase (1, 2, 3, then the simulator), with README and docs updates: `design.md` links here, `requirements.md` gains a short AIS section.
+- **Interim contract:** the implementation targets the draft contract above. When ha-nmea2000 freezes its contract, only `ais_adapter.py` and its tests change.
+
+## Open items (not blocking)
+
+- The final attribute names and units from ha-nmea2000 Phase 0.
+- Whether the user's transponder actually puts AIS targets on the N2K bus has to be confirmed on the boat.
+- Phase 3 defaults will be tuned after real-world use; they are options, so tuning needs no code change.
