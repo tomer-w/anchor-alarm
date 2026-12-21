@@ -12,7 +12,7 @@
       }
     },
     "create_entry": {
-      "dashboard": "To add the dashboard, go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Alarm Simulator, then select Create. Reload the Home Assistant page if the option isn't listed yet. Then add a Smart Anchor Alarm test boat that uses this simulator's tracker. Scenarios drive that boat automatically; bind one in the simulator options only if several boats use the tracker."
+      "dashboard": "After installing or updating, first hard-reload the browser (Ctrl+Shift+R, or Cmd+Shift+R on Mac); in the Companion app, use Settings → Companion app → Debugging → Reset frontend cache. Only then go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Alarm Simulator. The name and icon are filled in; select Create. Then add a Smart Anchor Alarm test boat that uses this simulator's tracker. Scenarios drive that boat automatically; bind one in the simulator options only if several boats use the tracker."
     }
   },
   "options": {

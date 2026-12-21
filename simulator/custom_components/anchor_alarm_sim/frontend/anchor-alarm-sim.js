@@ -140,7 +140,14 @@ class AnchorAlarmSimulatorStrategy extends (typeof HTMLElement !== "undefined" ?
   static async generate(_config, hass) {
     return generateSimDashboard(hass);
   }
+
+  // Prefills the Add dashboard form (Home Assistant 2026.12+); the URL is derived from the title.
+  static getCreateSuggestions(hass) {
+    return { title: translate(hassLanguage(hass), "title"), icon: "mdi:ferry" };
+  }
 }
+
+export { AnchorAlarmSimulatorStrategy };
 
 if (typeof customElements !== "undefined" && !customElements.get(`ll-strategy-dashboard-${TYPE}`)) {
   customElements.define(`ll-strategy-dashboard-${TYPE}`, AnchorAlarmSimulatorStrategy);

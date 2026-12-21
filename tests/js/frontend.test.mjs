@@ -165,3 +165,21 @@ test("strategy shows sector controls only for the wind-shaped zone and snooze on
   assert.deepEqual(snooze.conditions, [{ entity: "sensor.boat_alarm_level", state: "critical" }]);
   assert.equal(snooze.card.entity, "button.boat_snooze_alarm");
 });
+
+test("strategies suggest a translated title and icon for the Add dashboard form", async () => {
+  const defined = new Map();
+  globalThis.HTMLElement ??= class {};
+  globalThis.customElements ??= { get: (tag) => defined.get(tag), define: (tag, cls) => defined.set(tag, cls) };
+  globalThis.window ??= {};
+  await import("../../custom_components/anchor_alarm/frontend/anchor-alarm.js");
+  const watch = globalThis.customElements.get("ll-strategy-dashboard-anchor-watch");
+  assert.deepEqual(watch.getCreateSuggestions({ locale: { language: "en" } }), { title: "Anchor Watch", icon: "mdi:anchor" });
+  assert.equal(watch.getCreateSuggestions({ locale: { language: "nl" } }).title, STRINGS.nl.dashboardTitle);
+  const { AnchorAlarmSimulatorStrategy } = await import(
+    "../../simulator/custom_components/anchor_alarm_sim/frontend/anchor-alarm-sim.js"
+  );
+  assert.deepEqual(AnchorAlarmSimulatorStrategy.getCreateSuggestions({ locale: { language: "de" } }), {
+    title: SIM_STRINGS.de.title,
+    icon: "mdi:ferry",
+  });
+});

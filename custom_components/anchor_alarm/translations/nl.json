@@ -56,7 +56,7 @@
       "reconfigure_successful": "De boot is opnieuw geconfigureerd."
     },
     "create_entry": {
-      "dashboard": "Om het dashboard toe te voegen, ga je naar Instellingen → Dashboards → Dashboard toevoegen → Community-dashboards → Ankerwacht en kies je Aanmaken. Herlaad de Home Assistant-pagina als de optie nog niet in de lijst staat."
+      "dashboard": "Herlaad na installatie of een update eerst de browser zonder cache (Ctrl+Shift+R, of Cmd+Shift+R op een Mac); gebruik in de Companion-app Instellingen → Companion-app → Foutopsporing → Frontend-cache resetten. Ga pas daarna naar Instellingen → Dashboards → Dashboard toevoegen → Community-dashboards → Ankerwacht. Naam en pictogram zijn al ingevuld; kies Aanmaken."
     }
   },
   "options": {

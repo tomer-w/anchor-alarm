@@ -34,7 +34,7 @@ The highest active reason determines the alarm level. Runtime publishes `anchor_
 
 ## Dashboards and samples
 
-The integration registers the **Anchor Watch** community dashboard strategy and the **Anchor zone map** card. The user adds the dashboard through the picker. Its generated views use each boat's entities for status and controls. The card renders the engine's effective zone description, not a second alarm evaluation. It can display a track, a heatmap, or both. Basemap and satellite tiles are external; local watch evaluation does not depend on them.
+The integration registers the **Anchor Watch** community dashboard strategy and the **Anchor zone map** card. The user adds the dashboard through the picker. The strategy's static `getCreateSuggestions(hass)` prefills the Add dashboard form with a translated title and `mdi:anchor` icon (the frontend derives the URL from the title). The script is loaded through `add_extra_js_url`, so a browser page opened before setup lists the strategy only after a hard reload. Its generated views use each boat's entities for status and controls. The card renders the engine's effective zone description, not a second alarm evaluation. It can display a track, a heatmap, or both. Basemap and satellite tiles are external; local watch evaluation does not depend on them.
 
 The runtime samples new usable fixes while armed, at most once per 10 seconds. Samples are scoped to the session and bounded to 12 hours or 4,320 points; GPS interruptions can mark breaks in the track. The map endpoint checks access to the watch before returning its positions.
 

@@ -56,7 +56,7 @@
       "reconfigure_successful": "The boat was reconfigured."
     },
     "create_entry": {
-      "dashboard": "To add the dashboard, go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Watch, then select Create. Reload the Home Assistant page if the option isn't listed yet."
+      "dashboard": "After installing or updating, first hard-reload the browser (Ctrl+Shift+R, or Cmd+Shift+R on Mac); in the Companion app, use Settings → Companion app → Debugging → Reset frontend cache. Only then go to Settings → Dashboards → Add dashboard → Community dashboards → Anchor Watch. The name and icon are filled in; select Create."
     }
   },
   "options": {

@@ -3,7 +3,7 @@
 // loaded lazily by the card only when it is shown.
 // Nested modules carry the entry URL's ?v= so they can be cached long-term per release.
 const VERSION_QUERY = new URL(import.meta.url).search;
-const { pageLanguage, translate } = await import(`./i18n.js${VERSION_QUERY}`);
+const { language, pageLanguage, translate } = await import(`./i18n.js${VERSION_QUERY}`);
 const t = (key, vars) => translate(pageLanguage(), key, vars);
 
 const STRATEGY_TYPE = "anchor-watch";
@@ -13,6 +13,11 @@ class AnchorWatchStrategy extends HTMLElement {
   static async generate(config, hass) {
     const { generateDashboard } = await import(`./strategy.js${VERSION_QUERY}`);
     return generateDashboard(hass, config && config.title);
+  }
+
+  // Prefills the Add dashboard form (Home Assistant 2026.12+); the URL is derived from the title.
+  static getCreateSuggestions(hass) {
+    return { title: translate(language(hass), "dashboardTitle"), icon: "mdi:anchor" };
   }
 }
 
