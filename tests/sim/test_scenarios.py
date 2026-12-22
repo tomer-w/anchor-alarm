@@ -7,7 +7,14 @@ import math
 
 import pytest
 
-from custom_components.anchor_alarm_sim.scenarios import AIS_SCENARIOS, LIE, SCENARIOS, ScenarioEngine
+from custom_components.anchor_alarm_sim.scenarios import (
+    AIS_SCENARIOS,
+    LIE,
+    SCENARIOS,
+    SHOWCASE_HOURS,
+    WIND_FROM,
+    ScenarioEngine,
+)
 
 ORIGIN = (36.0, -5.0)
 
@@ -90,3 +97,28 @@ def test_ais_passing_comes_within_proximity_distance() -> None:
         if not s.own
     )
     assert closest == pytest.approx(15, abs=1)
+
+
+def test_ais_showcase_four_neighbours_swing_with_us_for_hours() -> None:
+    frames = [f for f in ScenarioEngine("ais_showcase", ORIGIN, 1).frames() if f.phase == "showcase"]
+    assert len(frames) >= SHOWCASE_HOURS * 3600
+    first = frames[0].state.ais
+    boats = [s for s in first if not s.own]
+    assert len(boats) == 4 and any(s.own for s in first)
+    # Realistic spacing: neighbours well apart from each other and from our boat.
+    spots = [(s.north, s.east) for s in boats] + [(0.0, -LIE)]
+    assert min(math.dist(a, b) for a, b in itertools.combinations(spots, 2)) > 40
+    # Over the first 20 minutes each boat sweeps a real arc (a track), lingering at its ends (a heatmap).
+    window = frames[: 20 * 60]
+    for index in range(1, 5):
+        path = [next(s for s in f.state.ais if s.index == index) for f in window]
+        span = max(
+            math.dist((a.north, a.east), (b.north, b.east)) for a, b in itertools.combinations(path[::30], 2)
+        )
+        assert span > 25, index
+        # Bow to the wind: heading follows the shared wind shift.
+        assert all(abs(((s.heading - WIND_FROM + 180) % 360) - 180) < 60 for s in path)
+    # Our own boat swings too, with the same wind.
+    bearings = [f.state.bearing for f in window]
+    assert max(bearings) - min(bearings) > 40
+    assert all(abs(((f.state.wind_dir - f.state.bearing) % 360) - 180) < 1 for f in window)

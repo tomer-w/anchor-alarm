@@ -16,7 +16,12 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.anchor_alarm import const as c
 from custom_components.anchor_alarm.geometry import haversine
 from custom_components.anchor_alarm_sim.const import CONF_BOUND_ENTRY, DOMAIN as SIM
-from custom_components.anchor_alarm_sim.scenarios import AIS_ANCHORAGE_ORIGIN, ScenarioEngine, scenario_origin
+from custom_components.anchor_alarm_sim.scenarios import (
+    AIS_ANCHORAGE_ORIGIN,
+    AIS_SHOWCASE_ORIGIN,
+    ScenarioEngine,
+    scenario_origin,
+)
 
 from ..conftest import FakeClock
 
@@ -296,6 +301,7 @@ async def test_ais_scenarios_start_in_the_fixed_anchorage(hass: HomeAssistant, c
 def test_scenario_origin_only_moves_ais_scenarios() -> None:
     assert scenario_origin("ais_crowded", ORIGIN) == AIS_ANCHORAGE_ORIGIN
     assert scenario_origin("slow_drag", ORIGIN) == ORIGIN
+    assert scenario_origin("ais_showcase", ORIGIN) == AIS_SHOWCASE_ORIGIN
 
 
 async def test_sim_ais_tracker_lifecycle(hass: HomeAssistant, clock: FakeClock) -> None:

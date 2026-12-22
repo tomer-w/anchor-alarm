@@ -28,6 +28,9 @@ import {
   drawHeatPoints,
   fitTargets,
   heatPalette,
+  historyLayers,
+  fitExtent,
+  fitPadding,
   hitTest,
   spriteRadius,
   statusChip,
@@ -478,4 +481,40 @@ test("AIS header chip: dragging, then too close, then the count in range", () =>
   assert.deepEqual(statusChip({ ...base, warnings: {} }), { key: "aisChipCount", vars: { count: 7 }, alert: false });
   assert.equal(statusChip({ targets: [], inRange: 0, warnings: {} }).key, "aisChipNone");
   assert.equal(translate("de", "aisChipClose", { count: 2 }), "AIS: 2 zu nah");
+});
+
+test("AIS history skips boats hidden by the display cap; boats that left stay dimmed", () => {
+  const { hideForLive, hideForDimmed } = historyLayers(["a", "b", "gone", "capped"], ["a", "b"], new Set(["capped"]));
+  // Full pass draws only shown boats.
+  assert.deepEqual([...hideForLive].sort(), ["capped", "gone"]);
+  // Dimmed pass draws only boats that left range or went silent, never capped ones.
+  assert.deepEqual([...hideForDimmed].sort(), ["a", "b", "capped"]);
+});
+
+test("All boats framing covers hulls, swing circles and label room", () => {
+  const boat = { lat: 36, lon: -5, len: 30, name: "SIM ALPHA", mmsi: "999000001", circle: { lat: 36.0003, lon: -5, r: 40 } };
+  const pts = fitExtent([boat]);
+  const north = Math.max(...pts.map((p) => p[0]));
+  assert.ok(haversine(36, -5, north, -5) > 70, "includes the far side of the swing circle");
+  const west = Math.min(...pts.map((p) => p[1]));
+  assert.ok(haversine(36, -5, 36, west) >= 15, "includes half the hull");
+  const desk = fitPadding([boat], 1000, 520);
+  assert.ok(desk.bottomRight[0] > desk.topLeft[0], "extra room on the right for the label");
+  assert.ok(desk.topLeft[1] > 28, "room above for the label");
+  const phone = fitPadding([{ ...boat, name: "A VERY LONG SYNTHETIC VESSEL NAME" }], 360, 400);
+  assert.ok(phone.bottomRight[0] <= 360 * 0.3, "a phone keeps most of its width");
+  assert.deepEqual(fitPadding([], 360, 400).bottomRight, [28, 28]);
+});
+
+test("AIS labels are drawn last, over a halo", () => {
+  const order = [];
+  const ctx = new Proxy(
+    {},
+    { get: (_t, name) => (["fill", "stroke", "strokeText", "fillText"].includes(name) ? () => order.push(name) : () => {}), set: () => true },
+  );
+  const items = [0, 1].map((i) => ({ target: simTarget(i), x: 100, y: 100 + i * 5, opacity: 1, lengthPx: 20, vector: null, label: `SIM ${i}`, selected: false }));
+  drawAisTargets(ctx, items);
+  const firstText = order.indexOf("strokeText");
+  assert.ok(firstText > order.lastIndexOf("stroke"), "every hull is stroked before any label");
+  assert.deepEqual(order.slice(firstText), ["strokeText", "fillText", "strokeText", "fillText"]);
 });

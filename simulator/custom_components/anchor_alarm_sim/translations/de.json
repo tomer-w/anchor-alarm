@@ -81,7 +81,8 @@
               "ais_neighbour_drag": "AIS: Nachbar treibt",
               "ais_passing": "AIS: vorbeifahrendes Boot",
               "ais_stale": "AIS: Ziele verstummen",
-              "ais_crowded": "AIS: voll (200 Ziele)"
+              "ais_crowded": "AIS: voll (200 Ziele)",
+              "ais_showcase": "AIS: Vorführung (4 Boote, 12 h)"
             }
           },
           "speed": {
@@ -124,7 +125,8 @@
               "silent": "Ziele stumm",
               "unavailable": "Ziele nicht verfügbar",
               "removed": "Ziele entfernt",
-              "crowded": "Voller Ankerplatz"
+              "crowded": "Voller Ankerplatz",
+              "showcase": "Vorführung"
             }
           },
           "error": {
@@ -181,7 +183,8 @@
           "ais_neighbour_drag": "AIS: Nachbar treibt",
           "ais_passing": "AIS: vorbeifahrendes Boot",
           "ais_stale": "AIS: Ziele verstummen",
-          "ais_crowded": "AIS: voll (200 Ziele)"
+          "ais_crowded": "AIS: voll (200 Ziele)",
+          "ais_showcase": "AIS: Vorführung (4 Boote, 12 h)"
         }
       },
       "speed": {

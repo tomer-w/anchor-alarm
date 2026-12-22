@@ -426,6 +426,8 @@ class AisWatch:
             "ais_names": names,
             "ais_max_age": history.max_age,
             "ais_in_range": self.in_range,
+            # Tracked for history and warnings but hidden by the display cap: the card skips their history.
+            "ais_capped": sorted({n.target.mmsi for n in self.tracked} - {n.target.mmsi for n in self.view}),
             "ais_warnings": {w: len(self.warnings.active[w]) for w in c.AIS_WARNINGS},
         }
         if rev != self.view_revision:

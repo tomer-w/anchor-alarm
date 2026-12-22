@@ -368,12 +368,20 @@ export class AnchorZoneMap {
   }
 
   fitBounds(bounds, targets) {
-    for (const t of targets) {
-      const point = L.latLng(t.lat, t.lon);
-      bounds = bounds ? bounds.extend(point) : L.latLngBounds(point, point);
+    // Whole boats: hulls and swing circles, not just their positions.
+    for (const point of AIS.fitExtent(targets)) {
+      const p = L.latLng(point[0], point[1]);
+      bounds = bounds ? bounds.extend(p) : L.latLngBounds(p, p);
     }
     if (!bounds) return false;
-    this.map.fitBounds(bounds, { animate: false, maxZoom: MAX_ZOOM, padding: targets.length ? [24, 24] : [0, 0] });
+    const size = this.map.getSize();
+    const pad = targets.length ? AIS.fitPadding(targets, size.x, size.y) : { topLeft: [0, 0], bottomRight: [0, 0] };
+    this.map.fitBounds(bounds, {
+      animate: false,
+      maxZoom: MAX_ZOOM,
+      paddingTopLeft: pad.topLeft,
+      paddingBottomRight: pad.bottomRight,
+    });
     this.userMoved = false;
     return true;
   }
@@ -694,6 +702,7 @@ export class AnchorZoneMap {
       names: res.ais_names || {},
       warnings: res.ais_warnings || {},
       inRange: res.ais_in_range ?? null,
+      capped: new Set(res.ais_capped || []),
     };
     this.aisHistory.apply(res);
     if (this.selectedAis && !this.ais.targets.some((t) => t.id === this.selectedAis)) this.closeAisPopup();
@@ -725,8 +734,11 @@ export class AnchorZoneMap {
     const center = this.map.getCenter();
     const [cx, cy] = this.pt(center.lat, center.lng);
     const project = AIS.makeProjector(this.map.getZoom(), center.lat, center.lng, cx, cy);
-    const live = new Set(this.ais.targets.map((t) => t.mmsi));
-    const historyOnly = new Set([...history.tracks().keys()].filter((m) => !live.has(m)));
+    const { hideForLive, hideForDimmed } = AIS.historyLayers(
+      history.tracks().keys(),
+      this.ais.targets.map((t) => t.mmsi),
+      this.ais.capped,
+    );
     if (this.mode !== "track") {
       const radius = Math.max(AIS_HEAT_MIN_PX, this.metersToPx(center.lat, center.lng, AIS_HEAT_RADIUS_M));
       const sprite = this.aisHeatSprite(radius);
@@ -737,11 +749,11 @@ export class AnchorZoneMap {
       }
       const hctx = heat.getContext("2d", { willReadFrequently: true });
       hctx.clearRect(0, 0, size.x, size.y);
-      // Boats that are no longer live (out of range or silent) count less.
+      // Boats that left range or went silent count less; capped boats are not drawn at all.
       hctx.globalAlpha = 0.45;
-      const drawn = AIS.drawAisHistory(hctx, history, project, size, "heatmap", sprite, live);
+      const drawn = AIS.drawAisHistory(hctx, history, project, size, "heatmap", sprite, hideForDimmed);
       hctx.globalAlpha = 1;
-      if (drawn + AIS.drawAisHistory(hctx, history, project, size, "heatmap", sprite, historyOnly) > 0) {
+      if (drawn + AIS.drawAisHistory(hctx, history, project, size, "heatmap", sprite, hideForLive) > 0) {
         const image = hctx.getImageData(0, 0, size.x, size.y);
         AIS.colorizeHeat(image.data, this.heatLut || (this.heatLut = AIS.heatPalette()));
         hctx.putImageData(image, 0, 0);
@@ -751,9 +763,9 @@ export class AnchorZoneMap {
     if (this.mode !== "heatmap") {
       ctx.save();
       ctx.globalAlpha = 0.45;
-      AIS.drawAisTracks(ctx, history, project, live);
+      AIS.drawAisTracks(ctx, history, project, hideForDimmed);
       ctx.globalAlpha = 1;
-      AIS.drawAisTracks(ctx, history, project, historyOnly);
+      AIS.drawAisTracks(ctx, history, project, hideForLive);
       ctx.restore();
     }
   }

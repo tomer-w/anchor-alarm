@@ -81,7 +81,8 @@
               "ais_neighbour_drag": "AIS : voisin qui dérape",
               "ais_passing": "AIS : bateau qui passe",
               "ais_stale": "AIS : cibles muettes",
-              "ais_crowded": "AIS : encombré (200 cibles)"
+              "ais_crowded": "AIS : encombré (200 cibles)",
+              "ais_showcase": "AIS : démonstration (4 bateaux, 12 h)"
             }
           },
           "speed": {
@@ -124,7 +125,8 @@
               "silent": "Cibles muettes",
               "unavailable": "Cibles indisponibles",
               "removed": "Cibles supprimées",
-              "crowded": "Mouillage encombré"
+              "crowded": "Mouillage encombré",
+              "showcase": "Démonstration"
             }
           },
           "error": {
@@ -181,7 +183,8 @@
           "ais_neighbour_drag": "AIS : voisin qui dérape",
           "ais_passing": "AIS : bateau qui passe",
           "ais_stale": "AIS : cibles muettes",
-          "ais_crowded": "AIS : encombré (200 cibles)"
+          "ais_crowded": "AIS : encombré (200 cibles)",
+          "ais_showcase": "AIS : démonstration (4 bateaux, 12 h)"
         }
       },
       "speed": {

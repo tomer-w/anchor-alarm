@@ -30,6 +30,7 @@ SCENARIOS = [
     "ais_passing",
     "ais_stale",
     "ais_crowded",
+    "ais_showcase",
 ]
 SPEEDS = [1, 10, 60]
 REQUIRES_BINDING = set(SCENARIOS)  # every scenario drops/sets or enters marina mode
@@ -80,12 +81,23 @@ class AisSim:
     own: bool = False  # our own transponder: at the simulated boat's position
 
 
-AIS_SCENARIOS = ["ais_anchorage", "ais_neighbour_drag", "ais_passing", "ais_stale", "ais_crowded"]
+AIS_SCENARIOS = [
+    "ais_anchorage",
+    "ais_neighbour_drag",
+    "ais_passing",
+    "ais_stale",
+    "ais_crowded",
+    "ais_showcase",
+]
 # AIS scenarios play out in a real, popular anchorage instead of the Home Assistant home location, so
 # every boat is on water with room to swing: Admiralty Bay, Bequia (St Vincent and the Grenadines),
 # open water off Port Elizabeth, ~500 m from shore to the north and east. Easterly trade winds match
 # WIND_FROM, so the boats lie west of their anchors, bows to the east.
 AIS_ANCHORAGE_ORIGIN = (13.0060, -61.2460)
+# ais_showcase: the inner bay off the Belmont waterfront, ~165 m west of the beach, so a default map
+# view shows the shoreline with four neighbours; every anchor is at least 75 m off the shore.
+AIS_SHOWCASE_ORIGIN = (13.0072, -61.2396)
+SHOWCASE_HOURS = 12
 AIS_OWN_INDEX = 99
 NAV_UNDERWAY = 0
 NAV_AT_ANCHOR = 1
@@ -283,6 +295,43 @@ def _lying(
     )
 
 
+def showcase_wind(t: float) -> float:
+    """Wind shift in degrees for the showcase: a 10 min oscillation with a slower wander.
+
+    Every boat in the anchorage swings to the same wind, so the tracks are arcs that line up and the
+    heatmap is hottest at the ends of each arc, where the boats linger.
+    """
+    return 35.0 * math.sin(2 * math.pi * t / 600.0) + 12.0 * math.sin(2 * math.pi * t / 2300.0 + 1.0)
+
+
+# Showcase neighbours: (north, east) anchor offsets from our anchor, rode in metres, boat length.
+SHOWCASE = [
+    (60.0, 70.0, 32.0, 14.0),
+    (-50.0, 90.0, 26.0, 11.0),
+    (-80.0, -60.0, 35.0, 16.0),
+    (90.0, -40.0, 28.0, 12.0),
+]
+
+
+def _showcase_boat(
+    index: int, anchor_n: float, anchor_e: float, rode: float, length: float, t: float
+) -> AisSim:
+    """A neighbour lying to the shared wind with its own small lag, so the arcs differ a little."""
+    shift = showcase_wind(t - 20.0 * index)
+    bearing = (DOWNWIND + shift) % 360
+    rad = math.radians(bearing)
+    reach = rode * (0.92 + 0.08 * math.sin(2 * math.pi * t / 170.0 + index))
+    return AisSim(
+        index,
+        anchor_n + reach * math.cos(rad),
+        anchor_e + reach * math.sin(rad),
+        heading=(bearing + 180) % 360,
+        sog=0.2,
+        nav=NAV_AT_ANCHOR,
+        length=length,
+    )
+
+
 # Anchors of the anchorage neighbours (north, east metres from our anchor).
 ANCHORAGE = [(90, 20), (70, 110), (-10, 140), (-90, 80), (-110, -40), (-60, -150), (60, -130), (160, -60)]
 
@@ -297,6 +346,23 @@ def _ais_phases(scenario: str) -> list[Phase]:
             return {"ais": (*boats, own)}
 
         return [Phase("anchorage", 30 * 60, anchorage, realtime=True)]
+    if scenario == "ais_showcase":
+
+        def showcase(t: float, rng: random.Random) -> dict[str, Any]:
+            shift = showcase_wind(t)
+            boats = tuple(_showcase_boat(i + 1, *spec, t) for i, spec in enumerate(SHOWCASE))
+            return {
+                "bearing": DOWNWIND + shift,
+                "distance": LIE - 1.5 + 1.5 * math.sin(2 * math.pi * t / 170.0),
+                "wind_dir": (WIND_FROM + shift) % 360,
+                "awa": 8.0 * math.cos(2 * math.pi * t / 600.0),
+                "sog": abs(0.25 * math.cos(2 * math.pi * t / 600.0)),
+                "heading_mag": (WIND_FROM + shift - 10.0) % 360,
+                "noise": (rng.gauss(0, 0.8), rng.gauss(0, 0.8)),
+                "ais": (*boats, own),
+            }
+
+        return [Phase("showcase", SHOWCASE_HOURS * 3600, showcase, realtime=True)]
     if scenario == "ais_neighbour_drag":
         anchor_e = 100.0  # upwind of us: dragging brings it down onto our bow
 
@@ -350,6 +416,8 @@ def _ais_phases(scenario: str) -> list[Phase]:
 
 def scenario_origin(scenario: str, default: tuple[float, float]) -> tuple[float, float]:
     """Where a scenario drops the anchor: the fixed anchorage for AIS scenarios, else the configured origin."""
+    if scenario == "ais_showcase":
+        return AIS_SHOWCASE_ORIGIN
     return AIS_ANCHORAGE_ORIGIN if scenario in AIS_SCENARIOS else default
 
 

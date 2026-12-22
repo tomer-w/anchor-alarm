@@ -301,6 +301,9 @@ async def test_live_boats_rank_first_and_all_in_range_are_tracked(
     assert sensor.attributes["mmsi"] == "999000001"  # the closest boat, even though it went quiet
     assert sensor.attributes["target_count"] == 9  # every boat in range, not the shown five
     assert len(runtime.ais.history.tracks) == 9  # history is kept beyond the display cap
+    # The card is told which boats the cap hides, so it draws no history without a marker.
+    payload = runtime.ais.map_payload(lambda _e: True, None, None, None)
+    assert payload["ais_capped"] == sorted({f"99900000{i}" for i in range(1, 10)} - set(shown))
 
 
 async def test_us_units_and_warning_clear_hold(hass: HomeAssistant, clock: FakeClock) -> None:
