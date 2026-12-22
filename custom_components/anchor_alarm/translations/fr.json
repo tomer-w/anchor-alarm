@@ -7,6 +7,9 @@
         "data": {
           "name": "Nom du bateau",
           "tracker": "Traceur GPS"
+        },
+        "data_description": {
+          "tracker": "Les cibles AIS (autres navires) ne sont pas proposées. Un tracker qui se déclare comme votre propre navire est présélectionné."
         }
       },
       "tracker_in_use": {
@@ -111,6 +114,23 @@
           "sector_half_angle": "Demi-angle du secteur",
           "wind_smoothing": "Fenêtre de lissage du vent",
           "inner_safe_radius": "Rayon de sécurité intérieur (0 = automatique)"
+        }
+      },
+      "ais": {
+        "title": "Navires AIS à proximité",
+        "description": "Affiche sur la carte les navires proches qui émettent en AIS. Les cibles proviennent de toute intégration qui publie des entités `device_tracker` avec `vessel_role: ais_target` ; {count} sont disponibles actuellement. Les navires sans AIS ne sont jamais affichés : une carte vide ne signifie pas que le mouillage est dégagé.",
+        "data": {
+          "ais_enabled": "Afficher les navires AIS",
+          "ais_max_targets": "Navires suivis",
+          "ais_range": "Portée d'affichage",
+          "ais_proximity_distance": "Distance d'alerte de proximité",
+          "ais_drag_margin": "Marge de dérapage des voisins"
+        },
+        "data_description": {
+          "ais_max_targets": "Nombre de navires les plus proches affichés sur la carte. Chaque navire dans la portée (jusqu'à 50) reste suivi pour l'historique de 12 heures et les avertissements.",
+          "ais_range": "Les navires plus éloignés de l'étrave ne sont pas affichés.",
+          "ais_proximity_distance": "Avertit lorsqu'un navire AIS reste aussi près de l'étrave pendant une minute au mouillage. Simple avertissement ; il ne déclenche jamais l'alarme de mouillage.",
+          "ais_drag_margin": "Avertit lorsqu'un voisin au mouillage sort de cette distance de son cercle d'évitage estimé et continue de se rapprocher."
         }
       }
     },
@@ -419,6 +439,23 @@
             "name": "Zone"
           }
         }
+      },
+      "nearest_ais_vessel": {
+        "name": "Navire AIS le plus proche",
+        "state_attributes": {
+          "name": {
+            "name": "Nom du navire"
+          },
+          "mmsi": {
+            "name": "MMSI"
+          },
+          "bearing": {
+            "name": "Relèvement"
+          },
+          "target_count": {
+            "name": "Navires dans la portée"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -513,6 +550,34 @@
           },
           "no_targets": {
             "name": "Aucun destinataire alors que la veille est armée"
+          }
+        }
+      },
+      "ais_proximity": {
+        "name": "Navire AIS trop proche",
+        "state_attributes": {
+          "targets": {
+            "name": "Navires"
+          },
+          "nearest_distance": {
+            "name": "Distance la plus courte"
+          },
+          "distance_unit": {
+            "name": "Unité de distance"
+          }
+        }
+      },
+      "ais_neighbour_drag": {
+        "name": "Voisin AIS qui dérape",
+        "state_attributes": {
+          "targets": {
+            "name": "Navires"
+          },
+          "nearest_distance": {
+            "name": "Distance la plus courte"
+          },
+          "distance_unit": {
+            "name": "Unité de distance"
           }
         }
       }
@@ -650,6 +715,11 @@
             "name": "Relèvement mouillage → accrochage"
           }
         }
+      }
+    },
+    "switch": {
+      "ais_notifications": {
+        "name": "Notifications AIS"
       }
     }
   },
@@ -880,6 +950,15 @@
     },
     "fallback_low_wind": {
       "message": "vent sous le minimum"
+    },
+    "notify_ais_proximity": {
+      "message": "⚠️ AIS : {vessel} est à {distance} de votre étrave ({bearing}°)."
+    },
+    "notify_ais_drag": {
+      "message": "⚠️ AIS : {vessel} semble déraper vers vous, maintenant à {distance}."
+    },
+    "notify_ais_clear": {
+      "message": "✅ AIS : plus aucun navire n'est trop proche."
     }
   },
   "services": {

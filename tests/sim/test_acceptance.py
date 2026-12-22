@@ -8,6 +8,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    async_capture_events,
     async_fire_time_changed,
     async_mock_service,
 )
@@ -15,7 +16,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.anchor_alarm import const as c
 from custom_components.anchor_alarm.geometry import haversine
 from custom_components.anchor_alarm_sim.const import CONF_BOUND_ENTRY, DOMAIN as SIM
-from custom_components.anchor_alarm_sim.scenarios import ScenarioEngine
+from custom_components.anchor_alarm_sim.scenarios import AIS_ANCHORAGE_ORIGIN, ScenarioEngine, scenario_origin
 
 from ..conftest import FakeClock
 
@@ -69,7 +70,8 @@ async def _setup(hass: HomeAssistant, options: dict | None = None):
 
 async def _run(hass: HomeAssistant, clock: FakeClock, sim, boat, scenario: str, speed: int = 1):
     history = []
-    for frame in ScenarioEngine(scenario, ORIGIN, speed).frames():
+    sim.scenario_origin = scenario_origin(scenario, ORIGIN)
+    for frame in ScenarioEngine(scenario, sim.scenario_origin, speed).frames():
         clock.tick(1)
         sim.apply_frame(frame)
         sim.publish()
@@ -259,3 +261,69 @@ async def test_sim_services_and_entities(hass: HomeAssistant, clock: FakeClock) 
     assert sim.running
     await hass.services.async_call(SIM, "sim_stop", {}, blocking=True)
     assert not sim.running
+
+
+async def test_ais_passing_boat_warns_without_touching_the_alarm(
+    hass: HomeAssistant, clock: FakeClock
+) -> None:
+    events = async_capture_events(hass, c.EVENT_AIS_WARNING)
+    sim, boat = await _setup(hass, {c.CONF_AIS_ENABLED: True})
+    history = await _run(hass, clock, sim, boat, "ais_passing", 1)
+    assert [(e.data["warning"], e.data["active"]) for e in events] == [
+        (c.AIS_PROXIMITY, True),
+        (c.AIS_PROXIMITY, False),
+    ]
+    assert _levels(history, "passing") == {c.LEVEL_OK}
+    # Our own transponder echo (the sim tracker's MMSI) is never a target.
+    assert all(n.target.mmsi != "999000099" for n in boat.ais.view)
+    # AIS scenarios play out in the fixed anchorage, not at the configured origin.
+    state = hass.states.get(sim.tracker_entity_id)
+    assert haversine(*AIS_ANCHORAGE_ORIGIN, state.attributes["latitude"], state.attributes["longitude"]) < 60
+
+
+async def test_ais_scenarios_start_in_the_fixed_anchorage(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, _boat = await _setup(hass)
+    await hass.services.async_call(SIM, "sim_run_scenario", {"scenario": "ais_crowded"}, blocking=True)
+    assert sim.scenario_origin == AIS_ANCHORAGE_ORIGIN
+    await hass.services.async_call(SIM, "sim_stop", {}, blocking=True)
+    await hass.services.async_call(
+        SIM, "sim_run_scenario", {"scenario": "calm_swing", "speed": 60}, blocking=True
+    )
+    assert sim.scenario_origin == ORIGIN
+    await hass.services.async_call(SIM, "sim_stop", {}, blocking=True)
+
+
+def test_scenario_origin_only_moves_ais_scenarios() -> None:
+    assert scenario_origin("ais_crowded", ORIGIN) == AIS_ANCHORAGE_ORIGIN
+    assert scenario_origin("slow_drag", ORIGIN) == ORIGIN
+
+
+async def test_sim_ais_tracker_lifecycle(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, _boat = await _setup(hass)
+    frames = list(ScenarioEngine("ais_stale", ORIGIN, 1).frames())
+    first = next(f for f in frames if f.phase == "reporting")
+    sim.apply_frame(first)
+    sim.publish()
+    await hass.async_block_till_done()
+    entity_id = sim.ais_entity_id(1)
+    state = hass.states.get(entity_id)
+    assert state.attributes["vessel_role"] == "ais_target"
+    assert state.attributes["mmsi"] == "999000001"
+    assert state.attributes["vessel_name"] == "SIM ALPHA"
+    assert state.attributes["navigation_status_code"] == 1
+    assert "course" not in state.attributes  # unknown values are omitted
+    seen = state.attributes["last_seen"]
+    # Silent: no new report, so last_seen and the position stay as they were.
+    clock.tick(120)
+    sim.apply_frame(next(f for f in frames if f.phase == "silent"))
+    sim.publish()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["last_seen"] == seen
+    sim.apply_frame(next(f for f in frames if f.phase == "unavailable"))
+    sim.publish()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
+    sim.apply_frame(next(f for f in frames if f.phase == "removed"))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id) is None
+    assert sim.ais_entity_id(1) is None

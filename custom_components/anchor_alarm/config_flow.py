@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from . import const as c
+from .ais_adapter import is_ais_tracker
 
 INPUT_FIELDS = [
     c.CONF_DEPTH,
@@ -35,6 +36,9 @@ LENGTH_KEYS = {
     c.CONF_CRITICAL_MARGIN,
     c.CONF_MARINA_RADIUS,
     c.CONF_INNER_RADIUS,
+    c.CONF_AIS_RANGE,
+    c.CONF_AIS_PROXIMITY,
+    c.CONF_AIS_DRAG_MARGIN,
 }
 
 DASHBOARDS_URL = "https://my.home-assistant.io/redirect/lovelace_dashboards/"
@@ -134,6 +138,25 @@ def _tracker_in_use(hass: HomeAssistant, entity_id: str, skip: str | None = None
     )
 
 
+def _tracker_selector(hass: HomeAssistant, keep: str | None = None) -> selector.EntitySelector:
+    """Device trackers that can be our boat: AIS targets (other vessels) are left out."""
+    config = selector.EntitySelectorConfig(domain="device_tracker")
+    others = [s.entity_id for s in hass.states.async_all("device_tracker") if is_ais_tracker(s.attributes)]
+    if others:
+        config["exclude_entities"] = [e for e in others if e != keep]
+    return selector.EntitySelector(config)
+
+
+def _own_ship_default(hass: HomeAssistant) -> str | None:
+    """The tracker to pre-select: the only one that declares itself our own ship, if any."""
+    own = [
+        s.entity_id
+        for s in hass.states.async_all("device_tracker")
+        if s.attributes.get("vessel_role") == "own_ship"
+    ]
+    return own[0] if len(own) == 1 else None
+
+
 def _clean(data: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in data.items() if v not in (None, "")}
 
@@ -166,12 +189,13 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
                 if _tracker_in_use(self.hass, user_input[c.CONF_TRACKER]):
                     return await self.async_step_tracker_in_use()
                 return await self._async_check_tracker_age()
+        own = _own_ship_default(self.hass)
         schema = vol.Schema(
             {
                 vol.Required(c.CONF_BOAT_NAME, default="My boat"): str,
-                vol.Required(c.CONF_TRACKER): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="device_tracker")
-                ),
+                (
+                    vol.Required(c.CONF_TRACKER, default=own) if own else vol.Required(c.CONF_TRACKER)
+                ): _tracker_selector(self.hass),
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -254,8 +278,8 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(c.CONF_BOAT_NAME, default=entry.data[c.CONF_BOAT_NAME]): str,
-                vol.Required(c.CONF_TRACKER, default=entry.data[c.CONF_TRACKER]): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="device_tracker")
+                vol.Required(c.CONF_TRACKER, default=entry.data[c.CONF_TRACKER]): _tracker_selector(
+                    self.hass, keep=entry.data[c.CONF_TRACKER]
                 ),
             }
         )
@@ -281,6 +305,11 @@ ZONE = [
     (c.CONF_HALF_ANGLE, 20, 180, 5, "°"),
     (c.CONF_SMOOTHING, 10, 1800, 10, "s"),
     (c.CONF_INNER_RADIUS, 0, 1000, 1, "m"),
+]
+AIS_LENGTHS = [
+    (c.CONF_AIS_RANGE, 100, 5000, 10, "m"),
+    (c.CONF_AIS_PROXIMITY, 10, 200, 1, "m"),
+    (c.CONF_AIS_DRAG_MARGIN, 5, 100, 1, "m"),
 ]
 
 
@@ -350,7 +379,7 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
                 self._options[key] = _stored(
                     self.hass, key, user_input[key], self._options.get(key, c.DEFAULTS[key])
                 )
-            return self.async_create_entry(data=self._options)
+            return await self.async_step_ais()
         opts = self._options
         default_mode = opts.get(c.CONF_DIRECTION_MODE) or (
             c.DIRECTION_FOLLOW_WIND if opts.get(c.CONF_WIND_DIR) else c.DIRECTION_FIXED
@@ -371,3 +400,29 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
             default = _shown(self.hass, key, opts.get(key, c.DEFAULTS[key]))
             schema[vol.Required(key, default=default)] = _length_num(self.hass, key, lo, hi, step, unit)
         return self.async_show_form(step_id="zone", data_schema=vol.Schema(schema))
+
+    async def async_step_ais(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """AIS nearby vessels."""
+        opts = self._options
+        if user_input is not None:
+            opts.pop("ais_own_mmsi", None)  # dropped pre-release option
+            opts[c.CONF_AIS_ENABLED] = bool(user_input[c.CONF_AIS_ENABLED])
+            opts[c.CONF_AIS_MAX_TARGETS] = int(user_input[c.CONF_AIS_MAX_TARGETS])
+            for key, *_ in AIS_LENGTHS:
+                opts[key] = _stored(self.hass, key, user_input[key], opts.get(key, c.DEFAULTS[key]))
+            return self.async_create_entry(data=opts)
+        schema: dict[Any, Any] = {
+            vol.Required(c.CONF_AIS_ENABLED, default=bool(opts.get(c.CONF_AIS_ENABLED, False))): bool,
+            vol.Required(c.CONF_AIS_MAX_TARGETS, default=int(opts.get(c.CONF_AIS_MAX_TARGETS, 20))): _num(
+                5, 50, 1
+            ),
+        }
+        for key, lo, hi, step, unit in AIS_LENGTHS:
+            default = _shown(self.hass, key, opts.get(key, c.DEFAULTS[key]))
+            schema[vol.Required(key, default=default)] = _length_num(self.hass, key, lo, hi, step, unit)
+        found = sum(1 for s in self.hass.states.async_all("device_tracker") if is_ais_tracker(s.attributes))
+        return self.async_show_form(
+            step_id="ais",
+            data_schema=vol.Schema(schema),
+            description_placeholders={"count": str(found)},
+        )

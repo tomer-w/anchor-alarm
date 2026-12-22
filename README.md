@@ -12,6 +12,7 @@ Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anch
 - **Two zone shapes.** Use a circle, or a downwind sector with an inner safe circle. Let the sector follow the wind or lock it to a bearing.
 - **More than a distance alarm.** Get position warnings, confirmed boundary alarms, GPS-loss alerts, and warnings for sustained drag or wind changes.
 - **A dashboard without YAML.** See the live zone, boat heading when available, and the session track or heatmap. Try it ashore with the companion simulator.
+- **Nearby AIS vessels (optional).** Show the boats around you, their 12-hour tracks, estimated swing circles, and get a warning when a boat comes too close or a neighbour drags toward you.
 
 ## Quick start
 
@@ -36,7 +37,7 @@ For the companion integration, follow the [simulator installation steps](#simula
 ### Configure your watch
 
 1. If the setup form hasn't opened, go to **Settings → Devices & services → Add integration** and choose **Smart Anchor Alarm**.
-2. Give the watch a name, such as **My boat**, and choose its GPS tracker. Add any optional instruments and notification targets. Create a separate entry for each boat; change inputs and thresholds later under **Configure**.
+2. Give the watch a name, such as **My boat**, and choose its GPS tracker. AIS targets (other vessels) are not offered, and a tracker that declares itself your own ship (`vessel_role: own_ship`, as ha-nmea2000's GPS trackers do) is pre-selected when it is the only one. Add any optional instruments and notification targets. Create a separate entry for each boat; change inputs and thresholds later under **Configure**.
 3. Hard-reload the browser (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac) so it loads the new dashboard; in the Companion app, use **Settings → Companion app → Debugging → Reset frontend cache**. Without this, **Anchor Watch** is missing from the Community dashboards list.
 4. Open your dashboards, then select **Add dashboard → Community dashboards → Anchor Watch → Create** (the name and icon are filled in; see [Dashboards](#dashboards)):
 
@@ -94,12 +95,30 @@ Each alarm level change fires an `anchor_alarm_level_changed` event with these f
 | `timestamp` | UTC time of the change. |
 | `low_accuracy`, `gps_status` | GPS accuracy flag and `ok`, `waiting`, `stale`, or `unavailable`. |
 
+## AIS nearby vessels
+
+Off by default. Turn it on in the boat's **Configure** options, on the **AIS nearby vessels** page. Targets come from any integration that publishes one `device_tracker` per vessel with `vessel_role: ais_target`, an `mmsi`, and the time of the last position report in `last_seen`; [ha-nmea2000](https://github.com/tomer-w/ha-nmea2000) does this from the release that adds its **AIS trackers** option. Nothing outside Home Assistant is used.
+
+- **Map.** The **Anchor zone map** shows the nearest vessels within the display range (default 500 m; the nearest 20 by default, 5 to 50), with heading, a three-minute course line for moving boats, and names at close zoom. Vessels that are reporting come before ones that have gone quiet, so silent boats never push live ones off the map. Tap a vessel for its details. A vessel fades after 6 minutes without a report and disappears after 10. The default view also takes in up to three live vessels within 200 m; **All boats** fits every vessel on the map, and the **AIS** button hides or shows them. The bar under the map says how many are shown and, when the cap hides some, how many are in range; a chip in the map header shows how many vessels are in range, or **too close** and **dragging** while those warnings are on.
+- **Dashboard.** With AIS on, the **Anchor Watch** view puts a taller, full-width map on top, with a **Neighbours (AIS)** card under it (nearest vessel, the two warnings and the notifications switch). On a phone it stacks under the map.
+- **History.** While a watch is armed, the position of every vessel in range (up to 50, even beyond the ones shown) is kept once a minute for 12 hours, in memory only (under 2 MB). The map's **Track**, **Heatmap** and **Both** buttons apply to it as well: **Track** draws each boat's path, fading with age, and **Heatmap** shows where boats spent the most time, from blue to red. It starts empty after a Home Assistant restart and with each new watch.
+- **Swing circles.** As soon as a vessel reports being at anchor or moored, or is moving slower than 0.5 kn, the map draws a guessed swing circle: its radius is your suggested rode (from the **Suggested rode** sensor; 30 m without one), placed ahead of its bow when it reports a heading, or centred on it when it doesn't. The guess is dotted. Over its first 15 minutes it blends smoothly into a circle fitted from the boat's own track, drawn dashed; tap the boat to see whether its circle is guessed, still refining, or fitted. It is tinted when it reaches your zone. These are estimates, for display only; the guess never triggers a warning.
+- **Warm-up.** Drag detection compares a neighbour with where it lay 10 minutes earlier, so it needs about 25 minutes of history: it cannot flag a boat during roughly its first 25 minutes after the boat is first seen, after a Home Assistant restart, or after you start a new watch. **AIS vessel too close** works from the first minute.
+- **Warnings (Anchored mode only).** **AIS vessel too close** turns on when a vessel stays within the proximity distance (default 30 m) of your bow for a minute. **AIS neighbour dragging** turns on when an anchored neighbour moves at least the drag margin (default 15 m) outside its estimated swing circle while closing on you. Each sends one ordinary notification (never critical) and a notification when all AIS warnings have ended. A boat that clears is not announced again for 15 minutes. **AIS notifications** mutes the messages without disabling the sensors. AIS warnings never change the anchor alarm level.
+- **Sensor.** **Nearest AIS vessel** gives the distance from the bow to the closest vessel in range, as a whole number in your unit system; `target_count` is the number of vessels in range.
+- **Own boat.** There is no MMSI to enter. The AIS source does not publish your own transmitter (ha-nmea2000 only creates trackers for vessels it receives), and Anchor Alarm also skips your GPS tracker, any `own_ship` tracker and a target whose MMSI matches your GPS tracker's `mmsi` attribute when it has one.
+
+Each AIS warning start and end fires an `anchor_alarm_ais_warning` event with `entry_id`, `warning` (`ais_proximity` or `ais_neighbour_drag`), `active`, `target_entity_id`, `distance` and `distance_unit` (`m` or `ft`, following your unit system). `distance` is empty when the warning ended because the vessel was lost.
+
+AIS integrations write many position updates. To keep your database small, exclude the AIS trackers from the [recorder](https://www.home-assistant.io/integrations/recorder/#configure-filter) (for example with an `entity_globs` pattern that matches their entity IDs). Anchor Alarm does not need their recorded history.
+
 ## Limitations
 
 - **Failures can be silent.** If Home Assistant, its host, the network, the notification service, or the phone stops working, the watch cannot alert you. Use the daily heartbeat so that a missing message tells you something is wrong.
 - **Keep an independent backup alarm**, such as a chartplotter or a standalone anchor-alarm app, and keep a proper watch in bad conditions.
 - **Alarms are only as good as the GPS feed.** A slow or noisy tracker delays alarms or causes false ones. A confirmed position alarm clears only after two fresh fixes over at least five seconds, each at least 5 m (or the reported GPS accuracy, if larger) inside the boundary.
 - **Rode is an estimate** from the drop and set positions and depth, not a measurement of chain paid out.
+- **AIS shows only boats that transmit.** Many small boats have no AIS, or only a receiver, so an empty AIS map does not mean the anchorage is clear. Swing circles are estimates and the AIS warnings are advisory; they are not a collision-avoidance system.
 
 ## Simulator
 
@@ -110,7 +129,7 @@ Use a dedicated **Test Boat** to practice the drop/set workflow, check alerts, o
 3. Scenarios drive that boat automatically when it is the only one using the simulator's tracker. If several boats use it, choose one as the **Test watch** in the simulator's **Configure** options. Every scenario refuses to start without such a watch.
 4. Hard-reload the browser (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac), then open [**Settings → Dashboards**](https://my.home-assistant.io/redirect/lovelace_dashboards/) and add **Anchor Alarm Simulator** from the **Community dashboards** picker; its name and icon are filled in. Choose a scenario and speed (1×, 10×, or 60×), then press **Start scenario**.
 
-Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps, drop and set, or marina drift. Faster playback speeds up simulated motion, not the watch's confirmation or staleness timers. For manual testing, use the sliders, nudge buttons, GPS-off and heading-off switches, or the `anchor_alarm_sim.sim_set_position`, `anchor_alarm_sim.sim_move`, `anchor_alarm_sim.sim_set_sensor`, `anchor_alarm_sim.sim_run_scenario`, and `anchor_alarm_sim.sim_stop` actions.
+Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps, drop and set, or marina drift. With AIS turned on for the test boat, the AIS scenarios add synthetic vessels (MMSIs from 999000001, named **SIM ALPHA**, **SIM BRAVO** and so on): a quiet anchorage, a neighbour that drags toward you after 27 minutes, a boat passing 15 m away, targets that go silent, and a crowded anchorage with 200 targets. They run in real time, because AIS freshness follows the clock. Faster playback speeds up simulated motion, not the watch's confirmation or staleness timers. For manual testing, use the sliders, nudge buttons, GPS-off and heading-off switches, or the `anchor_alarm_sim.sim_set_position`, `anchor_alarm_sim.sim_move`, `anchor_alarm_sim.sim_set_sensor`, `anchor_alarm_sim.sim_run_scenario`, and `anchor_alarm_sim.sim_stop` actions.
 
 ![Simulator dashboard with the simulated boat's track, scenario controls, nudge buttons, and instrument sliders](docs/images/simulator-dashboard.png)
 

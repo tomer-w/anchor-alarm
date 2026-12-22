@@ -26,6 +26,9 @@ def async_setup(hass: HomeAssistant) -> None:
         vol.Required("entry_id"): str,
         vol.Optional("since_seq"): vol.Any(None, int),
         vol.Optional("session_id"): vol.Any(None, str),
+        vol.Optional("ais_rev"): vol.Any(None, int),
+        vol.Optional("ais_since_seq"): vol.Any(None, int),
+        vol.Optional("ais_epoch"): vol.Any(None, int),
     }
 )
 @callback
@@ -64,6 +67,14 @@ def ws_map_positions(
             "last_known": snap.last_known,
             "offset_unapplied": snap.offset_unapplied,
         }
+    ais: dict[str, Any] = {"ais_enabled": False}
+    if runtime.ais is not None:
+        ais = runtime.ais.map_payload(
+            lambda entity_id: user.permissions.check_entity(entity_id, POLICY_READ),
+            msg.get("ais_rev"),
+            msg.get("ais_since_seq"),
+            msg.get("ais_epoch"),
+        )
     connection.send_result(
         msg["id"],
         {
@@ -83,5 +94,6 @@ def ws_map_positions(
             "effective_shape": snap.effective_shape,
             "fallback_reason": snap.fallback_reason,
             "max_age": samples.max_age,
+            **ais,
         },
     )

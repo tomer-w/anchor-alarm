@@ -7,6 +7,9 @@
         "data": {
           "name": "Boat name",
           "tracker": "GPS tracker"
+        },
+        "data_description": {
+          "tracker": "AIS targets (other vessels) are not listed. A tracker that reports itself as your own ship is pre-selected."
         }
       },
       "tracker_in_use": {
@@ -111,6 +114,23 @@
           "sector_half_angle": "Sector half-angle",
           "wind_smoothing": "Wind smoothing window",
           "inner_safe_radius": "Inner safe radius (0 = automatic)"
+        }
+      },
+      "ais": {
+        "title": "AIS nearby vessels",
+        "description": "Show nearby vessels that transmit AIS on the map. Targets come from any integration that publishes `device_tracker` entities with `vessel_role: ais_target`; {count} are available now. Vessels without AIS are never shown, so an empty map does not mean the anchorage is clear.",
+        "data": {
+          "ais_enabled": "Show AIS vessels",
+          "ais_max_targets": "Vessels to track",
+          "ais_range": "Display range",
+          "ais_proximity_distance": "Proximity warning distance",
+          "ais_drag_margin": "Neighbour drag margin"
+        },
+        "data_description": {
+          "ais_max_targets": "How many of the nearest vessels the map shows. Every vessel within range (up to 50) is still tracked for the 12-hour history and the warnings.",
+          "ais_range": "Vessels farther from the bow than this are not shown.",
+          "ais_proximity_distance": "Warn when an AIS vessel stays this close to the bow for a minute while anchored. Warning only; it never raises the anchor alarm.",
+          "ais_drag_margin": "Warn when an anchored neighbour moves this far outside its estimated swing circle and keeps closing on you."
         }
       }
     },
@@ -419,6 +439,23 @@
             "name": "Zone"
           }
         }
+      },
+      "nearest_ais_vessel": {
+        "name": "Nearest AIS vessel",
+        "state_attributes": {
+          "name": {
+            "name": "Vessel name"
+          },
+          "mmsi": {
+            "name": "MMSI"
+          },
+          "bearing": {
+            "name": "Bearing"
+          },
+          "target_count": {
+            "name": "Vessels in range"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -513,6 +550,34 @@
           },
           "no_targets": {
             "name": "No targets while armed"
+          }
+        }
+      },
+      "ais_proximity": {
+        "name": "AIS vessel too close",
+        "state_attributes": {
+          "targets": {
+            "name": "Vessels"
+          },
+          "nearest_distance": {
+            "name": "Nearest distance"
+          },
+          "distance_unit": {
+            "name": "Distance unit"
+          }
+        }
+      },
+      "ais_neighbour_drag": {
+        "name": "AIS neighbour dragging",
+        "state_attributes": {
+          "targets": {
+            "name": "Vessels"
+          },
+          "nearest_distance": {
+            "name": "Nearest distance"
+          },
+          "distance_unit": {
+            "name": "Distance unit"
           }
         }
       }
@@ -650,6 +715,11 @@
             "name": "Drop-to-set bearing"
           }
         }
+      }
+    },
+    "switch": {
+      "ais_notifications": {
+        "name": "AIS notifications"
       }
     }
   },
@@ -880,6 +950,15 @@
     },
     "fallback_low_wind": {
       "message": "wind below minimum"
+    },
+    "notify_ais_proximity": {
+      "message": "⚠️ AIS: {vessel} is {distance} from your bow ({bearing}°)."
+    },
+    "notify_ais_drag": {
+      "message": "⚠️ AIS: {vessel} appears to be dragging toward you, now {distance} away."
+    },
+    "notify_ais_clear": {
+      "message": "✅ AIS: no vessels are close any more."
     }
   },
   "services": {

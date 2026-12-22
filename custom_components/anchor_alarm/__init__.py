@@ -17,6 +17,7 @@ from homeassistant.loader import async_get_integration
 
 from . import dashboard, services, websocket
 from .const import (
+    CONF_AIS_ENABLED,
     CONF_CRITICAL_MARGIN,
     CONF_TRACKER,
     CONF_WARNING_MARGIN,
@@ -33,6 +34,7 @@ PLATFORMS = [
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
+    Platform.SWITCH,
 ]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -46,10 +48,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 def _signature(entry: AnchorConfigEntry) -> tuple:
-    return (entry.data.get(CONF_TRACKER), tuple(sorted(input_entities(entry).items())))
+    return (
+        entry.data.get(CONF_TRACKER),
+        tuple(sorted(input_entities(entry).items())),
+        bool(entry.options.get(CONF_AIS_ENABLED)),
+    )
 
 
 _LEGACY_MARGINS = ("swing_margin", "warning_distance", "safety_margin")
+# Pre-release options that were dropped; stale values are removed on setup.
+_REMOVED_OPTIONS = frozenset({"ais_own_mmsi"})
 
 
 def _migrate_margins(source: Mapping[str, Any]) -> dict[str, Any]:
@@ -85,6 +93,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: AnchorConfigEntry) -> 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AnchorConfigEntry) -> bool:
     """Set up one boat."""
+    if _REMOVED_OPTIONS & entry.options.keys():
+        hass.config_entries.async_update_entry(
+            entry, options={k: v for k, v in entry.options.items() if k not in _REMOVED_OPTIONS}
+        )
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},

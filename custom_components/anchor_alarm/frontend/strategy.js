@@ -26,6 +26,10 @@ export function findBoats(hass, platform = DOMAIN) {
 
 // Rows show only the entity's own name; the view title already names the boat.
 const ENTITY_NAME = { type: "entity" };
+export const AIS_MAP_HEIGHT = 520;
+
+// AIS entities exist only while AIS is enabled for the boat.
+export const hasAis = (boat) => Boolean(boat.entities["sensor.nearest_ais_vessel"]);
 
 const pick = (boat, keys) =>
   keys
@@ -46,19 +50,34 @@ const press = ({ entity }) => ({
   hold_action: { action: "more-info" },
 });
 
-export function boatCards(boat, lang = "en") {
+// Cards in three groups: the map, live watch state, and controls.
+export function boatGroups(boat, lang = "en") {
   const t = (key) => translate(lang, key);
   const e = boat.entities;
-  const cards = [];
+  const ais = hasAis(boat);
+  let map = null;
   if (e["sensor.anchor_location"]) {
-    cards.push({ type: "custom:anchor-alarm-map-card", entity: e["sensor.anchor_location"], title: boat.name });
+    map = { type: "custom:anchor-alarm-map-card", entity: e["sensor.anchor_location"], title: boat.name };
+    // A 500 m anchorage needs more room than the zone alone.
+    if (ais) map.map_height = AIS_MAP_HEIGHT;
   }
+  const cards = [];
   if (e["button.snooze_alarm"] && e["sensor.alarm_level"]) {
     cards.push({
       type: "conditional",
       conditions: [{ entity: e["sensor.alarm_level"], state: "critical" }],
       card: press({ entity: e["button.snooze_alarm"] }),
     });
+  }
+  // Right after the map, so it stacks under it on a phone.
+  const neighbours = pick(boat, [
+    "sensor.nearest_ais_vessel",
+    "binary_sensor.ais_proximity",
+    "binary_sensor.ais_neighbour_drag",
+    "switch.ais_notifications",
+  ]);
+  if (ais && neighbours.length) {
+    cards.push({ type: "entities", title: t("neighbours"), entities: neighbours, state_color: true });
   }
   const status = pick(boat, [
     "sensor.anchor_watch_state",
@@ -76,6 +95,7 @@ export function boatCards(boat, lang = "en") {
     "sensor.gps_age",
   ]);
   if (status.length) cards.push({ type: "entities", title: t("status"), entities: status, state_color: true });
+  const watch = cards.splice(0);
   const actions = pick(boat, [
     "button.drop_anchor",
     "button.anchor_set",
@@ -124,7 +144,28 @@ export function boatCards(boat, lang = "en") {
     "binary_sensor.notification_fault",
   ]);
   if (warnings.length) cards.push({ type: "entities", title: t("alarms"), entities: warnings, state_color: true });
-  return cards;
+  return { map, watch, controls: cards };
+}
+
+export function boatCards(boat, lang = "en") {
+  const { map, watch, controls } = boatGroups(boat, lang);
+  return [...(map ? [map] : []), ...watch, ...controls];
+}
+
+// AIS boats get a sections view: a full-width map on top, then two columns of cards.
+// Masonry picks its column count from the screen width, which left the map narrow on desktops.
+function aisSections(boat, lang) {
+  const { map, watch, controls } = boatGroups(boat, lang);
+  const sections = [];
+  if (map) {
+    sections.push({
+      type: "grid",
+      column_span: 2,
+      cards: [{ ...map, grid_options: { columns: "full", rows: "auto" } }],
+    });
+  }
+  for (const cards of [watch, controls]) if (cards.length) sections.push({ type: "grid", cards });
+  return sections;
 }
 
 const slug = (text) =>
@@ -160,7 +201,9 @@ export function generateDashboard(hass, title) {
       title: boat.name,
       path: `boat-${slug(boat.name)}-${boat.deviceId.slice(0, 6)}`,
       icon: "mdi:anchor",
-      cards: boatCards(boat, lang),
+      ...(hasAis(boat)
+        ? { type: "sections", max_columns: 2, sections: aisSections(boat, lang) }
+        : { cards: boatCards(boat, lang) }),
     })),
   };
 }

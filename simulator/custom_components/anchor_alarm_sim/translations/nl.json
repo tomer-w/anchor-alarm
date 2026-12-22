@@ -76,7 +76,12 @@
               "gps_dropout": "GPS-uitval",
               "gps_noise": "GPS-ruis / sprongen",
               "drop_and_set": "Laten vallen & vastzetten",
-              "marina_drift": "Drift in jachthaven"
+              "marina_drift": "Drift in jachthaven",
+              "ais_anchorage": "AIS: ankerplaats",
+              "ais_neighbour_drag": "AIS: buur krabt",
+              "ais_passing": "AIS: passerende boot",
+              "ais_stale": "AIS: doelen vallen stil",
+              "ais_crowded": "AIS: druk (200 doelen)"
             }
           },
           "speed": {
@@ -110,7 +115,16 @@
               "heading_off": "Koers uit",
               "heading_restored": "Koers hersteld",
               "marina": "Jachthavenmodus",
-              "outside": "Buiten de zone"
+              "outside": "Buiten de zone",
+              "anchorage": "Buren voor anker",
+              "neighbour_lying": "Buur ligt voor anker",
+              "neighbour_drags": "Buur krabt",
+              "passing": "Boot vaart voorbij",
+              "reporting": "Doelen melden",
+              "silent": "Doelen stil",
+              "unavailable": "Doelen niet beschikbaar",
+              "removed": "Doelen verwijderd",
+              "crowded": "Drukke ankerplaats"
             }
           },
           "error": {
@@ -162,7 +176,12 @@
           "gps_dropout": "GPS-uitval",
           "gps_noise": "GPS-ruis / sprongen",
           "drop_and_set": "Laten vallen & vastzetten",
-          "marina_drift": "Drift in jachthaven"
+          "marina_drift": "Drift in jachthaven",
+          "ais_anchorage": "AIS: ankerplaats",
+          "ais_neighbour_drag": "AIS: buur krabt",
+          "ais_passing": "AIS: passerende boot",
+          "ais_stale": "AIS: doelen vallen stil",
+          "ais_crowded": "AIS: druk (200 doelen)"
         }
       },
       "speed": {

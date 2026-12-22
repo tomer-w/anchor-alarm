@@ -84,6 +84,11 @@ sim_run_scenario:
             - gps_noise
             - drop_and_set
             - marina_drift
+            - ais_anchorage
+            - ais_neighbour_drag
+            - ais_passing
+            - ais_stale
+            - ais_crowded
     speed:
       default: 1
       selector:

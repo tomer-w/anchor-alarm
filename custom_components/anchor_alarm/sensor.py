@@ -212,8 +212,41 @@ async def async_setup_entry(
 ) -> None:
     """Set up sensors."""
     runtime = entry.runtime_data
-    keys = available_keys(hass, runtime, Platform.SENSOR, (d.key for d in SENSORS))
-    async_add_entities(AnchorSensor(runtime, d) for d in SENSORS if d.key in keys)
+    keys = available_keys(hass, runtime, Platform.SENSOR, [*(d.key for d in SENSORS), NEAREST_AIS.key])
+    entities: list[SensorEntity] = [AnchorSensor(runtime, d) for d in SENSORS if d.key in keys]
+    if NEAREST_AIS.key in keys:
+        entities.append(NearestAisSensor(runtime, NEAREST_AIS))
+    async_add_entities(entities)
+
+
+NEAREST_AIS = SensorEntityDescription(
+    key="nearest_ais_vessel",
+    device_class=SensorDeviceClass.DISTANCE,
+    native_unit_of_measurement=UnitOfLength.METERS,
+    suggested_display_precision=0,
+)
+
+
+class NearestAisSensor(AnchorEntity, SensorEntity):
+    """Distance from the bow to the nearest AIS vessel in range."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    # Vessel identities change all the time and are not ours to keep in history.
+    _unrecorded_attributes = frozenset({"name", "mmsi", "bearing", "target_count"})
+
+    def _update_from_runtime(self) -> None:
+        ais = self.runtime.ais
+        nearest = ais.nearest if ais is not None else None
+        # A whole number in the user's unit: converting metres would publish long floats (49.2125…).
+        self._attr_native_unit_of_measurement = self.runtime.length_unit
+        self._attr_native_value = None if nearest is None else self.runtime.length_value(nearest.distance)
+        self._attr_extra_state_attributes = {
+            "name": nearest.target.name if nearest else None,
+            "mmsi": nearest.target.mmsi if nearest else None,
+            "bearing": _round(nearest.bearing, 0) if nearest else None,
+            # Every boat in range, not only the nearest ones shown on the map.
+            "target_count": ais.in_range if ais is not None else 0,
+        }
 
 
 class AnchorSensor(AnchorEntity, SensorEntity):

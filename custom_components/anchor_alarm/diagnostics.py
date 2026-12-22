@@ -72,6 +72,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AnchorC
                 "count": len(runtime.samples.samples),
                 "fault": runtime.samples_fault,
             },
+            "ais": runtime.ais.diagnostics() if runtime.ais is not None else None,
             "store_fault": runtime.store_fault,
             "storage_versions": {"session": SESSION_VERSION, "samples": SAMPLES_VERSION},
             "frontend_registered": dashboard.is_registered(hass),

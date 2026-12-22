@@ -19,6 +19,7 @@ from .runtime import BoatRuntime
 DEPTH_KEYS = frozenset({"suggested_rode", "target_scope"})
 WIND_DIR_KEYS = frozenset({"wind_shift_delta", "wind_shift", "rebaseline_wind"})
 AWA_KEYS = frozenset({"awa_out_of_window"})
+AIS_KEYS = frozenset({"nearest_ais_vessel", "ais_proximity", "ais_neighbour_drag", "ais_notifications"})
 
 
 def available_keys(
@@ -34,6 +35,8 @@ def available_keys(
         unused |= WIND_DIR_KEYS
     if not settings.has_awa:
         unused |= AWA_KEYS
+    if runtime.ais is None:
+        unused |= AIS_KEYS
     ent_reg = er.async_get(hass)
     for key in keys & unused:
         if old := ent_reg.async_get_entity_id(platform, DOMAIN, f"{runtime.entry.entry_id}:{key}"):
@@ -59,6 +62,10 @@ class AnchorEntity(Entity):
     async def async_added_to_hass(self) -> None:
         """Subscribe to runtime updates."""
         self.async_on_remove(async_dispatcher_connect(self.hass, self.runtime.signal, self._handle_update))
+        if self.runtime.ais is not None and self.entity_description.key in AIS_KEYS:
+            self.async_on_remove(
+                async_dispatcher_connect(self.hass, self.runtime.ais.signal, self._handle_update)
+            )
         self._update_from_runtime()
 
     def _update_from_runtime(self) -> None:

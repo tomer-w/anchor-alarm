@@ -7,6 +7,9 @@
         "data": {
           "name": "Naam van de boot",
           "tracker": "GPS-tracker"
+        },
+        "data_description": {
+          "tracker": "AIS-doelen (andere schepen) staan er niet bij. Een tracker die zich als je eigen schip meldt, is vooraf geselecteerd."
         }
       },
       "tracker_in_use": {
@@ -111,6 +114,23 @@
           "sector_half_angle": "Halve sectorhoek",
           "wind_smoothing": "Afvlakvenster wind",
           "inner_safe_radius": "Binnenste veilige radius (0 = automatisch)"
+        }
+      },
+      "ais": {
+        "title": "AIS-schepen in de buurt",
+        "description": "Toont schepen in de buurt die AIS uitzenden op de kaart. Doelen komen van elke integratie die `device_tracker`-entiteiten met `vessel_role: ais_target` publiceert; er zijn er nu {count} beschikbaar. Schepen zonder AIS worden nooit getoond, dus een lege kaart betekent niet dat de ankerplaats vrij is.",
+        "data": {
+          "ais_enabled": "AIS-schepen tonen",
+          "ais_max_targets": "Te volgen schepen",
+          "ais_range": "Weergavebereik",
+          "ais_proximity_distance": "Waarschuwingsafstand nabijheid",
+          "ais_drag_margin": "Marge voor krabbende buren"
+        },
+        "data_description": {
+          "ais_max_targets": "Hoeveel van de dichtstbijzijnde schepen de kaart toont. Elk schip binnen bereik (tot 50) wordt toch gevolgd voor de geschiedenis van 12 uur en de waarschuwingen.",
+          "ais_range": "Schepen die verder van de boeg liggen, worden niet getoond.",
+          "ais_proximity_distance": "Waarschuwt als een AIS-schip voor anker een minuut zo dicht bij de boeg blijft. Alleen een waarschuwing; het ankeralarm gaat nooit af.",
+          "ais_drag_margin": "Waarschuwt als een ankerende buur zo ver buiten zijn geschatte zwaaicirkel komt en dichterbij blijft komen."
         }
       }
     },
@@ -419,6 +439,23 @@
             "name": "Zone"
           }
         }
+      },
+      "nearest_ais_vessel": {
+        "name": "Dichtstbijzijnd AIS-schip",
+        "state_attributes": {
+          "name": {
+            "name": "Scheepsnaam"
+          },
+          "mmsi": {
+            "name": "MMSI"
+          },
+          "bearing": {
+            "name": "Peiling"
+          },
+          "target_count": {
+            "name": "Schepen binnen bereik"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -513,6 +550,34 @@
           },
           "no_targets": {
             "name": "Geen doelen terwijl actief"
+          }
+        }
+      },
+      "ais_proximity": {
+        "name": "AIS-schip te dichtbij",
+        "state_attributes": {
+          "targets": {
+            "name": "Schepen"
+          },
+          "nearest_distance": {
+            "name": "Kleinste afstand"
+          },
+          "distance_unit": {
+            "name": "Afstandseenheid"
+          }
+        }
+      },
+      "ais_neighbour_drag": {
+        "name": "AIS-buur krabt",
+        "state_attributes": {
+          "targets": {
+            "name": "Schepen"
+          },
+          "nearest_distance": {
+            "name": "Kleinste afstand"
+          },
+          "distance_unit": {
+            "name": "Afstandseenheid"
           }
         }
       }
@@ -650,6 +715,11 @@
             "name": "Peiling ankeren-tot-vastzetten"
           }
         }
+      }
+    },
+    "switch": {
+      "ais_notifications": {
+        "name": "AIS-meldingen"
       }
     }
   },
@@ -880,6 +950,15 @@
     },
     "fallback_low_wind": {
       "message": "wind onder minimum"
+    },
+    "notify_ais_proximity": {
+      "message": "⚠️ AIS: {vessel} ligt {distance} van je boeg ({bearing}°)."
+    },
+    "notify_ais_drag": {
+      "message": "⚠️ AIS: {vessel} lijkt naar je toe te krabben, nu {distance} weg."
+    },
+    "notify_ais_clear": {
+      "message": "✅ AIS: geen schepen meer te dichtbij."
     }
   },
   "services": {

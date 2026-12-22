@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -20,6 +21,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
@@ -32,9 +34,38 @@ from .const import (
 )
 from .dashboard import async_register_frontend
 from .geo import destination
-from .scenarios import REQUIRES_BINDING, SCENARIOS, SPEEDS, Frame, ScenarioEngine
+from .scenarios import (
+    AIS_OWN_INDEX,
+    REQUIRES_BINDING,
+    SCENARIOS,
+    SPEEDS,
+    AisSim,
+    Frame,
+    ScenarioEngine,
+    scenario_origin,
+)
 
 _LOGGER = logging.getLogger(__name__)
+AIS_MMSI_BASE = 999_000_000  # no valid country code: never a real vessel
+AIS_OWN_MMSI = str(AIS_MMSI_BASE + AIS_OWN_INDEX)
+KNOT_MS = 1852.0 / 3600.0
+AIS_MOVING_KN = 0.5
+AIS_MOVING_INTERVAL_S = 10.0  # ha-nmea2000 writes at most every 10 s
+AIS_ANCHORED_INTERVAL_S = 60.0
+
+
+@dataclass
+class AisPublished:
+    """What a synthetic AIS tracker currently publishes (positions only change on a report)."""
+
+    sim: AisSim
+    latitude: float | None = None
+    longitude: float | None = None
+    last_seen: datetime | None = None
+    available: bool = True
+    version: int = 0
+
+
 PLATFORMS = [
     Platform.BUTTON,
     Platform.DEVICE_TRACKER,
@@ -68,6 +99,8 @@ class SimRuntime:
         self.signal = f"{DOMAIN}_update_{entry.entry_id}"
         self.origin = (float(entry.data[CONF_LATITUDE]), float(entry.data[CONF_LONGITUDE]))
         self.latitude, self.longitude = self.origin
+        # Origin of the running (or last) scenario; AIS scenarios use a fixed anchorage.
+        self.scenario_origin = self.origin
         self.accuracy = 5.0
         self.gps_off = False
         self.heading_off = False
@@ -81,6 +114,9 @@ class SimRuntime:
         self.generation = 0
         self._task: asyncio.Task | None = None
         self._unsubs: list[Callable[[], None]] = []
+        self.ais: dict[int, AisPublished] = {}
+        # Set by the device_tracker platform: adds AIS trackers as scenarios create them.
+        self.add_ais_trackers: Callable[[list[int]], None] | None = None
 
     @property
     def running(self) -> bool:
@@ -113,9 +149,58 @@ class SimRuntime:
     async def async_unload(self) -> None:
         """Stop everything."""
         await self.async_stop()
+        self.clear_ais()
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+
+    # ------------------------------------------------------------------ synthetic AIS targets
+    def ais_entity_id(self, index: int) -> str | None:
+        """Entity id of a synthetic AIS tracker."""
+        return er.async_get(self.hass).async_get_entity_id(
+            "device_tracker", DOMAIN, f"{self.entry.entry_id}:ais_{AIS_MMSI_BASE + index}"
+        )
+
+    @callback
+    def apply_ais(self, sims: tuple[AisSim, ...]) -> None:
+        """Update synthetic AIS targets; create and remove their trackers as needed."""
+        now = dt_util.utcnow()
+        current = {s.index for s in sims}
+        for sim in sims:
+            pub = self.ais.get(sim.index)
+            new = pub is None
+            if pub is None:
+                pub = self.ais[sim.index] = AisPublished(sim)
+            if sim.own:
+                lat, lon = self.latitude, self.longitude
+            else:
+                lat, lon = destination(self.scenario_origin[0], self.scenario_origin[1], 0.0, sim.north)
+                lat, lon = destination(lat, lon, 90.0, sim.east)
+            interval = AIS_MOVING_INTERVAL_S if sim.sog >= AIS_MOVING_KN else AIS_ANCHORED_INTERVAL_S
+            due = pub.last_seen is None or (now - pub.last_seen).total_seconds() >= interval
+            if sim.available and sim.report and due:
+                pub.sim, pub.latitude, pub.longitude, pub.last_seen = sim, lat, lon, now
+                pub.version += 1
+            if sim.available != pub.available:
+                pub.available = sim.available
+                if not sim.available:
+                    pub.latitude = pub.longitude = None
+                pub.version += 1
+            if new and self.add_ais_trackers is not None:
+                self.add_ais_trackers([sim.index])
+        for index in [i for i in self.ais if i not in current]:
+            self._remove_ais(index)
+
+    def _remove_ais(self, index: int) -> None:
+        self.ais.pop(index, None)
+        if entity_id := self.ais_entity_id(index):
+            er.async_get(self.hass).async_remove(entity_id)
+
+    @callback
+    def clear_ais(self) -> None:
+        """Remove every synthetic AIS tracker (scenario ended)."""
+        for index in list(self.ais):
+            self._remove_ais(index)
 
     # ------------------------------------------------------------------ manual control
     def _manual(self) -> None:
@@ -126,6 +211,7 @@ class SimRuntime:
             self._task = None
             self.status = "stopped"
             self.phase = None
+            self.clear_ais()
 
     @callback
     def set_position(self, latitude: float, longitude: float) -> None:
@@ -183,6 +269,7 @@ class SimRuntime:
             variation=s.variation,
         )
         self.phase = frame.phase
+        self.apply_ais(s.ais)
         if self.status != "action_failed":
             self.status = "real_time" if frame.realtime and self.speed > 1 else "running"
 
@@ -249,7 +336,8 @@ class SimRuntime:
         await self.async_stop()
         self.scenario, self.speed = scenario, speed
         self.generation += 1
-        engine = ScenarioEngine(scenario, self.origin, speed)
+        engine = ScenarioEngine(scenario, scenario_origin(scenario, self.origin), speed)
+        self.scenario_origin = engine.origin
         self.status = "starting"
         self.error = None
         self._task = self.entry.async_create_background_task(
@@ -279,6 +367,7 @@ class SimRuntime:
                 self.phase = None
                 self.gps_off = False
                 self.heading_off = False
+                self.clear_ais()
                 self.publish()
 
     async def async_stop(self) -> None:
@@ -297,6 +386,7 @@ class SimRuntime:
         self.phase = None
         self.gps_off = False
         self.heading_off = False
+        self.clear_ais()
         self.publish()
 
 

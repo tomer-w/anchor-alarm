@@ -76,7 +76,12 @@
               "gps_dropout": "GPS-Ausfall",
               "gps_noise": "GPS-Rauschen / Sprünge",
               "drop_and_set": "Werfen & Einfahren",
-              "marina_drift": "Drift im Hafen"
+              "marina_drift": "Drift im Hafen",
+              "ais_anchorage": "AIS: Ankerplatz",
+              "ais_neighbour_drag": "AIS: Nachbar treibt",
+              "ais_passing": "AIS: vorbeifahrendes Boot",
+              "ais_stale": "AIS: Ziele verstummen",
+              "ais_crowded": "AIS: voll (200 Ziele)"
             }
           },
           "speed": {
@@ -110,7 +115,16 @@
               "heading_off": "Steuerkurs aus",
               "heading_restored": "Steuerkurs wieder da",
               "marina": "Hafenmodus",
-              "outside": "Außerhalb der Zone"
+              "outside": "Außerhalb der Zone",
+              "anchorage": "Nachbarn vor Anker",
+              "neighbour_lying": "Nachbar liegt vor Anker",
+              "neighbour_drags": "Nachbar treibt",
+              "passing": "Boot fährt vorbei",
+              "reporting": "Ziele melden",
+              "silent": "Ziele stumm",
+              "unavailable": "Ziele nicht verfügbar",
+              "removed": "Ziele entfernt",
+              "crowded": "Voller Ankerplatz"
             }
           },
           "error": {
@@ -162,7 +176,12 @@
           "gps_dropout": "GPS-Ausfall",
           "gps_noise": "GPS-Rauschen / Sprünge",
           "drop_and_set": "Werfen & Einfahren",
-          "marina_drift": "Drift im Hafen"
+          "marina_drift": "Drift im Hafen",
+          "ais_anchorage": "AIS: Ankerplatz",
+          "ais_neighbour_drag": "AIS: Nachbar treibt",
+          "ais_passing": "AIS: vorbeifahrendes Boot",
+          "ais_stale": "AIS: Ziele verstummen",
+          "ais_crowded": "AIS: voll (200 Ziele)"
         }
       },
       "speed": {

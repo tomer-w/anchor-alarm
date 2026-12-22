@@ -76,7 +76,12 @@
               "gps_dropout": "GPS dropout",
               "gps_noise": "GPS noise / jumps",
               "drop_and_set": "Drop & set",
-              "marina_drift": "Marina drift"
+              "marina_drift": "Marina drift",
+              "ais_anchorage": "AIS: anchorage",
+              "ais_neighbour_drag": "AIS: neighbour dragging",
+              "ais_passing": "AIS: passing boat",
+              "ais_stale": "AIS: targets go silent",
+              "ais_crowded": "AIS: crowded (200 targets)"
             }
           },
           "speed": {
@@ -110,7 +115,16 @@
               "heading_off": "Heading off",
               "heading_restored": "Heading restored",
               "marina": "Marina mode",
-              "outside": "Outside the zone"
+              "outside": "Outside the zone",
+              "anchorage": "Neighbours at anchor",
+              "neighbour_lying": "Neighbour lying to anchor",
+              "neighbour_drags": "Neighbour dragging",
+              "passing": "Boat passing",
+              "reporting": "Targets reporting",
+              "silent": "Targets silent",
+              "unavailable": "Targets unavailable",
+              "removed": "Targets removed",
+              "crowded": "Crowded anchorage"
             }
           },
           "error": {
@@ -162,7 +176,12 @@
           "gps_dropout": "GPS dropout",
           "gps_noise": "GPS noise / jumps",
           "drop_and_set": "Drop & set",
-          "marina_drift": "Marina drift"
+          "marina_drift": "Marina drift",
+          "ais_anchorage": "AIS: anchorage",
+          "ais_neighbour_drag": "AIS: neighbour dragging",
+          "ais_passing": "AIS: passing boat",
+          "ais_stale": "AIS: targets go silent",
+          "ais_crowded": "AIS: crowded (200 targets)"
         }
       },
       "speed": {
