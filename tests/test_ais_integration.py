@@ -198,7 +198,7 @@ async def test_swing_circle_on_map(hass: HomeAssistant, clock: FakeClock, hass_w
         if step == 0:
             # Shown at once as a guess from our rode, before any history builds up.
             first = runtime.ais.circles["999000001"]
-            assert first.kind == "guess" and first.radius == pytest.approx(c.AIS_DEFAULT_RODE_M + 6)
+            assert first.kind == "guess" and first.radius == pytest.approx(c.AIS_DEFAULT_RODE_M)
             assert not runtime.ais.lagged
         clock.tick(61)
     client = await hass_ws_client(hass)

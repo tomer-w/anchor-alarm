@@ -253,7 +253,7 @@ def test_display_circle_guesses_at_once_then_fits_the_track() -> None:
     lat, lon = destination(LAT, LON, 270, 30)
     guess = display_swing([], c.AIS_NAV_AT_ANCHOR, 0.1, 90.0, lat, lon, 12.0, 40.0, 10_000.0)
     assert guess is not None and guess.kind == KIND_GUESS and guess.confidence == 0
-    assert guess.radius == pytest.approx(46.0)
+    assert guess.radius == pytest.approx(40.0)  # exactly our suggested rode, not plus the boat length
     assert haversine(guess.lat, guess.lon, *destination(lat, lon, 90, 40)) < 0.5
     # Without a heading the guess is centred on the boat.
     blind = display_swing([], None, 0.2, None, lat, lon, None, 40.0, 10_000.0)

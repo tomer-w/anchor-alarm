@@ -388,7 +388,7 @@ def display_swing(
         g_lat, g_lon = destination(lat, lon, heading, rode)
     else:
         g_lat, g_lon = lat, lon
-    g_r = rode + half
+    g_r = rode  # the guess is exactly our suggested rode; the fit adds the boat's half length
     used = [s for s in samples if now - c.AIS_ESTIMATE_WINDOW_S <= s[0] <= now]
     weight = 0.0
     if len(used) >= 2:
@@ -399,7 +399,7 @@ def display_swing(
     headed = [s for s in used if not math.isnan(s[3])]
     if len(headed) >= 2 and 2 * len(headed) >= len(used):
         points = [destination(s[1], s[2], s[3], rode) for s in headed]
-        f_lat, f_lon, f_r = _median([p[0] for p in points]), _median([p[1] for p in points]), g_r
+        f_lat, f_lon, f_r = _median([p[0] for p in points]), _median([p[1] for p in points]), rode + half
     else:
         f_lat, f_lon, f_r = _spread_fit(used, half)
     return DisplayCircle(

@@ -184,10 +184,10 @@ These are setup-time choices, so they live in the options flow rather than as nu
 **Display circle (guess, then refined):**
 
 1. **Guess** (`kind: "guess"`, confidence 0), at once:
-   - radius = `R + length/2`;
+   - radius = `R`, exactly our suggested rode;
    - centre = the boat's position projected along its reported heading by `R` (an anchored bow points roughly at its anchor), or the boat's own position when it reports no heading.
 2. **Fit** from the observed samples in the window:
-   - with headings on at least half of them: the **component-wise median** of each sample's position projected along its heading by `R`; radius `R + length/2`. As the wind swings the boat, the projections converge on the real anchor;
+   - with headings on at least half of them: the **component-wise median** of each sample's position projected along its heading by `R`; radius `R + length/2` (the bow-to-stern reach of the fitted boat). As the wind swings the boat, the projections converge on the real anchor;
    - without headings: the **centroid** of the samples; radius = the 90th-percentile distance from the centroid plus `length/2`, at least 10 m.
 3. **Blend:** confidence `w = min(1, span / 15 min) × min(1, samples / 5)`. Centre and radius move linearly from the guess to the fit as `w` grows, so the circle never jumps. At `w = 1` the circle is refined (`kind: "swing"`).
 
