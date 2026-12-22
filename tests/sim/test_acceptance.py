@@ -16,7 +16,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.anchor_alarm import const as c
 from custom_components.anchor_alarm.geometry import haversine
 from custom_components.anchor_alarm_sim.const import CONF_BOUND_ENTRY, DOMAIN as SIM
-from custom_components.anchor_alarm_sim.scenarios import ScenarioEngine
+from custom_components.anchor_alarm_sim.scenarios import AIS_ANCHORAGE_ORIGIN, ScenarioEngine, scenario_origin
 
 from ..conftest import FakeClock
 
@@ -70,7 +70,8 @@ async def _setup(hass: HomeAssistant, options: dict | None = None):
 
 async def _run(hass: HomeAssistant, clock: FakeClock, sim, boat, scenario: str, speed: int = 1):
     history = []
-    for frame in ScenarioEngine(scenario, ORIGIN, speed).frames():
+    sim.scenario_origin = scenario_origin(scenario, ORIGIN)
+    for frame in ScenarioEngine(scenario, sim.scenario_origin, speed).frames():
         clock.tick(1)
         sim.apply_frame(frame)
         sim.publish()
@@ -275,6 +276,26 @@ async def test_ais_passing_boat_warns_without_touching_the_alarm(
     assert _levels(history, "passing") == {c.LEVEL_OK}
     # Our own transponder echo (the sim tracker's MMSI) is never a target.
     assert all(n.target.mmsi != "999000099" for n in boat.ais.view)
+    # AIS scenarios play out in the fixed anchorage, not at the configured origin.
+    state = hass.states.get(sim.tracker_entity_id)
+    assert haversine(*AIS_ANCHORAGE_ORIGIN, state.attributes["latitude"], state.attributes["longitude"]) < 60
+
+
+async def test_ais_scenarios_start_in_the_fixed_anchorage(hass: HomeAssistant, clock: FakeClock) -> None:
+    sim, _boat = await _setup(hass)
+    await hass.services.async_call(SIM, "sim_run_scenario", {"scenario": "ais_crowded"}, blocking=True)
+    assert sim.scenario_origin == AIS_ANCHORAGE_ORIGIN
+    await hass.services.async_call(SIM, "sim_stop", {}, blocking=True)
+    await hass.services.async_call(
+        SIM, "sim_run_scenario", {"scenario": "calm_swing", "speed": 60}, blocking=True
+    )
+    assert sim.scenario_origin == ORIGIN
+    await hass.services.async_call(SIM, "sim_stop", {}, blocking=True)
+
+
+def test_scenario_origin_only_moves_ais_scenarios() -> None:
+    assert scenario_origin("ais_crowded", ORIGIN) == AIS_ANCHORAGE_ORIGIN
+    assert scenario_origin("slow_drag", ORIGIN) == ORIGIN
 
 
 async def test_sim_ais_tracker_lifecycle(hass: HomeAssistant, clock: FakeClock) -> None:

@@ -34,7 +34,16 @@ from .const import (
 )
 from .dashboard import async_register_frontend
 from .geo import destination
-from .scenarios import AIS_OWN_INDEX, REQUIRES_BINDING, SCENARIOS, SPEEDS, AisSim, Frame, ScenarioEngine
+from .scenarios import (
+    AIS_OWN_INDEX,
+    REQUIRES_BINDING,
+    SCENARIOS,
+    SPEEDS,
+    AisSim,
+    Frame,
+    ScenarioEngine,
+    scenario_origin,
+)
 
 _LOGGER = logging.getLogger(__name__)
 AIS_MMSI_BASE = 999_000_000  # no valid country code: never a real vessel
@@ -90,6 +99,8 @@ class SimRuntime:
         self.signal = f"{DOMAIN}_update_{entry.entry_id}"
         self.origin = (float(entry.data[CONF_LATITUDE]), float(entry.data[CONF_LONGITUDE]))
         self.latitude, self.longitude = self.origin
+        # Origin of the running (or last) scenario; AIS scenarios use a fixed anchorage.
+        self.scenario_origin = self.origin
         self.accuracy = 5.0
         self.gps_off = False
         self.heading_off = False
@@ -163,7 +174,7 @@ class SimRuntime:
             if sim.own:
                 lat, lon = self.latitude, self.longitude
             else:
-                lat, lon = destination(self.origin[0], self.origin[1], 0.0, sim.north)
+                lat, lon = destination(self.scenario_origin[0], self.scenario_origin[1], 0.0, sim.north)
                 lat, lon = destination(lat, lon, 90.0, sim.east)
             interval = AIS_MOVING_INTERVAL_S if sim.sog >= AIS_MOVING_KN else AIS_ANCHORED_INTERVAL_S
             due = pub.last_seen is None or (now - pub.last_seen).total_seconds() >= interval
@@ -325,7 +336,8 @@ class SimRuntime:
         await self.async_stop()
         self.scenario, self.speed = scenario, speed
         self.generation += 1
-        engine = ScenarioEngine(scenario, self.origin, speed)
+        engine = ScenarioEngine(scenario, scenario_origin(scenario, self.origin), speed)
+        self.scenario_origin = engine.origin
         self.status = "starting"
         self.error = None
         self._task = self.entry.async_create_background_task(

@@ -19,6 +19,9 @@ const FETCH_MIN_INTERVAL_MS = 1000;
 const POLL_MS = 5000;
 const TOKEN_REFRESH_MS = 20 * 60 * 1000;
 const HEAT_RADIUS_M = 4;
+// AIS boats wander tens of metres, so their density blobs are wider than our own GPS heat.
+const AIS_HEAT_RADIUS_M = 8;
+const AIS_HEAT_MIN_PX = 6;
 // A heat blob never grows beyond this on screen: large sprites drawn per sample stall the page.
 const HEAT_MAX_PX = 40;
 // The cached heat layer is used up to this size per side; beyond it, draw the visible part directly.
@@ -35,7 +38,8 @@ const STYLE = `
   .chip { padding: 2px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--divider-color, #ccc);
     color: var(--secondary-text-color); }
   .chip.alert { background: var(--warning-color, #f08c00); border-color: transparent; color: #fff; }
-  .map { position: relative; flex: 1; min-height: 320px; height: 400px; background: #dfe7ee; }
+  /* flex-basis auto keeps the configured height; flex-grow still fills a fixed-height grid cell. */
+  .map { position: relative; flex: 1 0 auto; min-height: 320px; height: 400px; background: #dfe7ee; }
   .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 450; }
   .bar { display: flex; gap: 4px; padding: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 12px; }
   .bar button { font: inherit; border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff);
@@ -451,7 +455,10 @@ export class AnchorZoneMap {
     }
     if (d && d.bow && d.bow.offset_unapplied) add(this.t("gpsAsBow"), "warn");
     if (this.ais && this.showAis) {
-      if (this.ais.targets.length) add(this.t("aisCount", { count: this.ais.targets.length }));
+      const shown = this.ais.targets.length;
+      const total = this.ais.inRange ?? shown;
+      if (total > shown) add(this.t("aisCountOf", { shown, total }));
+      else if (shown) add(this.t("aisCount", { count: shown }));
       else add(this.t("aisNone"));
       if (this.ais.status === "stale") add(this.t("aisStale"), "warn");
     }
@@ -513,11 +520,12 @@ export class AnchorZoneMap {
     if (ais) this.drawAisHistory(ctx, size);
     if (this.mode !== "heatmap") this.drawTrack(ctx);
     if (d.zone) this.drawZone(ctx, d.zone, color);
+    // The compass sits under the boats so it never hides an AIS label.
+    if (d.wind_direction !== null && d.wind_direction !== undefined) this.drawWind(ctx, size, d.wind_direction);
     if (ais) this.drawAisTargets(ctx);
     else this.aisPoints = [];
     if (d.anchor) this.drawAnchor(ctx, d.anchor);
     if (d.bow) this.drawBoat(ctx, d.bow, color);
-    if (d.wind_direction !== null && d.wind_direction !== undefined) this.drawWind(ctx, size, d.wind_direction);
   }
 
   drawGraticule(ctx, size) {
@@ -701,10 +709,10 @@ export class AnchorZoneMap {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 2 * r;
     const ctx = canvas.getContext("2d");
-    const [cr, cg, cb] = AIS.AIS_COLORS.heat;
+    // Density only (black alpha); colorizeHeat turns the summed alpha into the heat palette.
     const g = ctx.createRadialGradient(r, r, 0, r, r, r);
-    g.addColorStop(0, `rgba(${cr},${cg},${cb},0.3)`);
-    g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    g.addColorStop(0, "rgba(0,0,0,0.25)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 2 * r, 2 * r);
     this.aisSprite = { r, canvas };
@@ -717,16 +725,37 @@ export class AnchorZoneMap {
     const center = this.map.getCenter();
     const [cx, cy] = this.pt(center.lat, center.lng);
     const project = AIS.makeProjector(this.map.getZoom(), center.lat, center.lng, cx, cy);
-    const sprite = this.aisHeatSprite(this.metersToPx(center.lat, center.lng, HEAT_RADIUS_M));
     const live = new Set(this.ais.targets.map((t) => t.mmsi));
     const historyOnly = new Set([...history.tracks().keys()].filter((m) => !live.has(m)));
-    ctx.save();
-    // Boats that are no longer live (out of range or silent) keep their history, dimmed.
-    ctx.globalAlpha = 0.45;
-    AIS.drawAisHistory(ctx, history, project, size, this.mode, sprite, live);
-    ctx.globalAlpha = 1;
-    AIS.drawAisHistory(ctx, history, project, size, this.mode, sprite, historyOnly);
-    ctx.restore();
+    if (this.mode !== "track") {
+      const radius = Math.max(AIS_HEAT_MIN_PX, this.metersToPx(center.lat, center.lng, AIS_HEAT_RADIUS_M));
+      const sprite = this.aisHeatSprite(radius);
+      const heat = this.aisHeatCanvas || (this.aisHeatCanvas = document.createElement("canvas"));
+      if (heat.width !== size.x || heat.height !== size.y) {
+        heat.width = size.x;
+        heat.height = size.y;
+      }
+      const hctx = heat.getContext("2d", { willReadFrequently: true });
+      hctx.clearRect(0, 0, size.x, size.y);
+      // Boats that are no longer live (out of range or silent) count less.
+      hctx.globalAlpha = 0.45;
+      const drawn = AIS.drawAisHistory(hctx, history, project, size, "heatmap", sprite, live);
+      hctx.globalAlpha = 1;
+      if (drawn + AIS.drawAisHistory(hctx, history, project, size, "heatmap", sprite, historyOnly) > 0) {
+        const image = hctx.getImageData(0, 0, size.x, size.y);
+        AIS.colorizeHeat(image.data, this.heatLut || (this.heatLut = AIS.heatPalette()));
+        hctx.putImageData(image, 0, 0);
+        ctx.drawImage(heat, 0, 0, size.x, size.y);
+      }
+    }
+    if (this.mode !== "heatmap") {
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      AIS.drawAisTracks(ctx, history, project, live);
+      ctx.globalAlpha = 1;
+      AIS.drawAisTracks(ctx, history, project, historyOnly);
+      ctx.restore();
+    }
   }
 
   drawAisTargets(ctx) {
@@ -804,8 +833,7 @@ export class AnchorZoneMap {
     const nav = this.navText(target.nav);
     if (nav) line(nav);
     if (target.circle) {
-      const key = target.circle.kind === "guess" ? "aisGuess" : "aisSwing";
-      line(this.t(key, { radius: this.formatLength(target.circle.r) }));
+      line(this.t(AIS.circleTextKey(target.circle), { radius: this.formatLength(target.circle.r) }));
     }
     line(this.t("aisAge", { minutes: Math.round(this.aisAge(target) / 60) }));
     this.closeAisPopup(false);
@@ -879,13 +907,14 @@ export class AnchorZoneMap {
   }
 
   drawWind(ctx, size, from) {
-    const cx = size.x - 34;
-    const cy = 34;
+    // Small, bottom-left: away from the zoom control, the attribution and most boat labels.
+    const cx = 26;
+    const cy = size.y - 40;
     const r = ((from + 180 - 90) * Math.PI) / 180;
     ctx.save();
     ctx.fillStyle = "rgba(255,255,255,0.8)";
     ctx.beginPath();
-    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
     ctx.fill();
     ctx.translate(cx, cy);
     ctx.rotate(r);
@@ -893,21 +922,21 @@ export class AnchorZoneMap {
     ctx.fillStyle = "#5c2d91";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(-16, 0);
-    ctx.lineTo(10, 0);
+    ctx.moveTo(-11, 0);
+    ctx.lineTo(7, 0);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(16, 0);
-    ctx.lineTo(8, -5);
-    ctx.lineTo(8, 5);
+    ctx.moveTo(12, 0);
+    ctx.lineTo(6, -4);
+    ctx.lineTo(6, 4);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
     ctx.save();
     ctx.fillStyle = "#333";
     ctx.font = "10px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`wind ${Math.round(from)}°`, cx, cy + 36);
+    ctx.textAlign = "left";
+    ctx.fillText(`wind ${Math.round(from)}°`, 8, cy + 30);
     ctx.restore();
   }
 }

@@ -13,16 +13,21 @@ import {
   metersPerPixel,
   zoneOutline,
 } from "../../custom_components/anchor_alarm/frontend/geo.js";
-import { findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
+import { boatCards, findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
 import {
   AisHistoryBuffer,
+  TRACK_BANDS,
   circleOverlapsZone,
+  circleTextKey,
+  colorizeHeat,
   drawAisCircles,
   circleStyle,
   drawAisHistory,
   drawAisTargets,
+  drawAisTracks,
   drawHeatPoints,
   fitTargets,
+  heatPalette,
   hitTest,
   spriteRadius,
   statusChip,
@@ -332,7 +337,54 @@ test("AIS swing circle tints only when it reaches our zone", () => {
     { x: 10, y: 10, rPx: 20, kind: "swing", overlap: true, opacity: 0 },
   ]);
   assert.equal(calls.fill || 0, 1);
-  assert.equal(calls.stroke, 2);
+  assert.equal(calls.stroke, 4); // a white halo under each of the two visible circles
+});
+
+test("AIS swing popup wording follows the blend: guessed, refining, fitted", () => {
+  assert.equal(circleTextKey({ kind: "guess", conf: 0 }), "aisGuess");
+  assert.equal(circleTextKey({ kind: "guess", conf: 0.4 }), "aisRefining");
+  assert.equal(circleTextKey({ kind: "swing", conf: 1 }), "aisSwing");
+  for (const lang of ["en", "de", "fr", "nl"]) assert.ok(STRINGS[lang].aisRefining.includes("{radius}"));
+});
+
+test("AIS tracks fade with age in a few batched strokes", () => {
+  const buf = new AisHistoryBuffer();
+  const samples = [];
+  for (let i = 0; i < 721; i += 1) samples.push([i + 1, i * 60, "999000001", 36 + i * 1e-6, -5]);
+  buf.apply({ ais_epoch: 1, ais_replace: true, ais_samples: samples });
+  const alphas = [];
+  let alpha = 1;
+  const ctx = {
+    save() {},
+    restore() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {
+      alphas.push(alpha);
+    },
+    get globalAlpha() {
+      return alpha;
+    },
+    set globalAlpha(v) {
+      alpha = v;
+    },
+  };
+  drawAisTracks(ctx, buf, makeProjector(17, 36, -5, 400, 300));
+  assert.equal(alphas.length, 2 * TRACK_BANDS); // halo + line per age band
+  const line = alphas.slice(TRACK_BANDS);
+  assert.equal(line[0], 1);
+  assert.ok(line.every((a, i) => i === 0 || a < line[i - 1]));
+});
+
+test("AIS heat density maps blue to red", () => {
+  const lut = heatPalette();
+  const data = new Uint8ClampedArray([0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 255]);
+  colorizeHeat(data, lut);
+  assert.equal(data[3], 0);
+  assert.ok(data[6] > data[4], "low density is blue");
+  assert.ok(data[8] > data[10], "high density is red");
+  assert.ok(data[11] > data[7]);
 });
 
 test("AIS guessed swing circles are dotted and lighter until fitted", () => {
@@ -350,9 +402,9 @@ const addEntity = (hass, domain, key) => {
   hass.states[id] = { state: "x", attributes: {} };
 };
 
-test("strategy adds a Neighbours (AIS) card and a larger map only when AIS is enabled", () => {
+test("strategy gives AIS boats a full-width map and a Neighbours (AIS) card", () => {
   const plain = generateDashboard(fakeHass()).views[0];
-  assert.equal(plain.max_columns, undefined);
+  assert.equal(plain.type, undefined);
   assert.equal(plain.cards[0].map_height, undefined);
   assert.ok(!plain.cards.some((c) => c.title === "Neighbours (AIS)"));
 
@@ -362,10 +414,16 @@ test("strategy adds a Neighbours (AIS) card and a larger map only when AIS is en
   addEntity(hass, "binary_sensor", "ais_neighbour_drag");
   addEntity(hass, "switch", "ais_notifications");
   const view = generateDashboard(hass).views[0];
+  assert.equal(view.type, "sections");
   assert.equal(view.max_columns, 2);
-  assert.equal(view.cards[0].map_height, 520);
-  // Right after the map, so it stacks under it on a phone.
-  const card = view.cards[1];
+  assert.equal(view.cards, undefined);
+  const [mapSection, watch, controls] = view.sections;
+  assert.equal(mapSection.column_span, 2);
+  assert.equal(mapSection.cards[0].type, "custom:anchor-alarm-map-card");
+  assert.equal(mapSection.cards[0].map_height, 520);
+  assert.deepEqual(mapSection.cards[0].grid_options, { columns: "full", rows: "auto" });
+  // First under the map, so it stacks right below it on a phone.
+  const card = watch.cards[0];
   assert.equal(card.title, "Neighbours (AIS)");
   assert.deepEqual(card.entities.map((r) => r.entity), [
     "sensor.boat_nearest_ais_vessel",
@@ -373,6 +431,9 @@ test("strategy adds a Neighbours (AIS) card and a larger map only when AIS is en
     "binary_sensor.boat_ais_neighbour_drag",
     "switch.boat_ais_notifications",
   ]);
+  assert.ok(controls.cards.some((c) => c.title === "Safe zone"));
+  // Same cards as the masonry layout, just grouped.
+  assert.equal(watch.cards.length + controls.cards.length + 1, boatCards(findBoats(hass)[0]).length);
 });
 
 test("heat sprites stay small at any zoom and overlapping points draw once", () => {

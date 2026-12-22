@@ -208,23 +208,86 @@ export function drawAisHistory(ctx, history, project, size, mode, sprite, hidden
     }
     drawn = drawHeatPoints(ctx, points, sprite, 0, 0, size.x, size.y, cell);
   }
-  if (mode !== "heatmap") {
-    ctx.save();
-    ctx.strokeStyle = AIS_COLORS.track;
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    for (const [mmsi, rows] of history.tracks()) {
-      if (hidden.has(mmsi) || rows.length < 2) continue;
-      rows.forEach((row, i) => {
-        const [x, y] = project(row.m);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
+  if (mode !== "heatmap") drawAisTracks(ctx, history, project, hidden);
   return drawn;
+}
+
+export const TRACK_BANDS = 6;
+
+/**
+ * Draw each boat's track as a thick line that fades with age: newest opaque, 12 h old faint.
+ * Segments are batched into TRACK_BANDS age bands, so the cost is a few strokes, not one per row.
+ */
+export function drawAisTracks(ctx, history, project, hidden = new Set()) {
+  const rows = history.rows;
+  if (rows.length < 2) return;
+  const newest = rows[rows.length - 1].t;
+  const maxAge = history.maxAge || 12 * 3600;
+  const bands = Array.from({ length: TRACK_BANDS }, () => []);
+  for (const [mmsi, track] of history.tracks()) {
+    if (hidden.has(mmsi) || track.length < 2) continue;
+    let prev = project(track[0].m);
+    for (let i = 1; i < track.length; i += 1) {
+      const p = project(track[i].m);
+      const age = Math.min(1, Math.max(0, (newest - track[i].t) / maxAge));
+      bands[Math.min(TRACK_BANDS - 1, Math.floor(age * TRACK_BANDS))].push(prev[0], prev[1], p[0], p[1]);
+      prev = p;
+    }
+  }
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const base = ctx.globalAlpha;
+  for (const [width, style] of [
+    [5, "rgba(255,255,255,0.7)"],
+    [2.5, AIS_COLORS.track],
+  ]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = style;
+    bands.forEach((segs, band) => {
+      if (!segs.length) return;
+      ctx.globalAlpha = base * (1 - (band / TRACK_BANDS) * 0.8);
+      ctx.beginPath();
+      for (let i = 0; i < segs.length; i += 4) {
+        ctx.moveTo(segs[i], segs[i + 1]);
+        ctx.lineTo(segs[i + 2], segs[i + 3]);
+      }
+      ctx.stroke();
+    });
+  }
+  ctx.restore();
+}
+
+/** Heat palette: density (0-255 alpha) to colour, blue for a little time, red for a lot. */
+export function heatPalette() {
+  const stops = [
+    [0, [77, 171, 247]],
+    [0.45, [255, 212, 59]],
+    [1, [240, 62, 62]],
+  ];
+  const lut = new Uint8ClampedArray(256 * 4);
+  for (let a = 0; a < 256; a += 1) {
+    const v = a / 255;
+    let i = 0;
+    while (i < stops.length - 2 && v > stops[i + 1][0]) i += 1;
+    const [v0, c0] = stops[i];
+    const [v1, c1] = stops[i + 1];
+    const f = Math.min(1, Math.max(0, (v - v0) / (v1 - v0)));
+    for (let k = 0; k < 3; k += 1) lut[a * 4 + k] = c0[k] + f * (c1[k] - c0[k]);
+    lut[a * 4 + 3] = a ? Math.min(200, 40 + a * 1.6) : 0;
+  }
+  return lut;
+}
+
+/** Recolour an alpha-only density image in place with a palette from heatPalette(). */
+export function colorizeHeat(data, lut) {
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3] * 4;
+    data[i] = lut[a];
+    data[i + 1] = lut[a + 1];
+    data[i + 2] = lut[a + 2];
+    data[i + 3] = lut[a + 3];
+  }
 }
 
 function hull(ctx, x, y, headingDeg, lengthPx) {
@@ -256,18 +319,23 @@ export function circleOverlapsZone(circle, zone) {
   return haversine(circle.lat, circle.lon, zone.latitude, zone.longitude) < circle.r + zone.radius;
 }
 
-/** Stroke style of a swing circle: a rode-based guess is dotted and light; a fitted one is dashed. */
+/** Stroke style of a swing circle: a rode-based guess is dotted; a fitted one is dashed and solid. */
 export function circleStyle(kind, conf) {
   const c = Number.isFinite(conf) ? Math.min(1, Math.max(0, conf)) : 1;
-  if (kind === "guess") return { dash: [2, 4], alpha: 0.35 + 0.35 * c };
-  return { dash: [6, 4], alpha: 0.8 };
+  if (kind === "guess") return { dash: [2, 4], alpha: 0.6 + 0.3 * c };
+  return { dash: [6, 4], alpha: 0.95 };
 }
 
-/** Draw swing circles: guesses dotted and light, fitted estimates dashed. Items: {x, y, rPx, kind, conf, overlap, opacity}. */
+/** Popup wording: guessed from our rode, refining from its track, or fitted from its track. */
+export function circleTextKey(circle) {
+  if (circle.kind !== "guess") return "aisSwing";
+  return circle.conf > 0 ? "aisRefining" : "aisGuess";
+}
+
+/** Draw swing circles over a white halo so they read on any basemap. Items: {x, y, rPx, kind, conf, overlap, opacity}. */
 export function drawAisCircles(ctx, items) {
   ctx.save();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = AIS_COLORS.circle;
+  ctx.lineCap = "round";
   ctx.fillStyle = AIS_COLORS.circle;
   for (const it of items) {
     if (it.opacity <= 0 || !(it.rPx > 0.5)) continue;
@@ -278,8 +346,14 @@ export function drawAisCircles(ctx, items) {
       ctx.globalAlpha = 0.15 * style.alpha * it.opacity;
       ctx.fill();
     }
-    ctx.globalAlpha = style.alpha * it.opacity;
     ctx.setLineDash(style.dash);
+    ctx.globalAlpha = 0.75 * it.opacity;
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.globalAlpha = style.alpha * it.opacity;
+    ctx.strokeStyle = AIS_COLORS.circle;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
   }
   ctx.restore();

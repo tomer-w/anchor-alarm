@@ -125,11 +125,13 @@ These are setup-time choices, so they live in the options flow rather than as nu
 - **Control bar:**
   - an **AIS** toggle button, remembered per browser in `localStorage`, shown only when the backend reports AIS enabled;
   - an **All boats** button that fits the zone and every AIS boat on the map;
-  - info text: "AIS: n" or "No AIS targets".
-- **Header chip** next to the level badge: "AIS: dragging" or "AIS: n close" (warning colour) while a warning is on, else "AIS: n" boats in range.
+  - info text: "AIS: n shown", or "AIS: n shown / m in range" when the display cap hides some, or "No AIS targets".
+- **Header chip** next to the level badge: "AIS: dragging" or "AIS: n close" (warning colour) while a warning is on, else "AIS: n in range".
 - **Default fit:** the zone plus up to 3 live boats within 200 m, so close neighbours are on screen without zooming out. The fit is redone once when AIS data first arrives, unless the user has moved the map.
 - **Card config:** `show_ais` (default true) and `map_height` (px, 200–1200).
-- **Dashboard strategy** (only when the boat's AIS entities exist): the map gets `map_height: 520`, the view `max_columns: 2` so the map column is wider on a desktop, and a **Neighbours (AIS)** entities card (nearest vessel, both warnings, the notifications switch) follows the map, so it stacks under it on a phone.
+- **Dashboard strategy** (only when the boat's AIS entities exist): the view becomes a **sections** view with `max_columns: 2`. The map sits alone in a section spanning both columns (`grid_options: {columns: full, rows: auto}`, `map_height: 520`); below it, one section holds the live watch cards, starting with a **Neighbours (AIS)** entities card (nearest vessel, both warnings, the notifications switch), and another the controls. A masonry view picks its column count from the screen width, which left the map about 435 px wide on a 1600 px screen. On a phone the sections stack: map, Neighbours, the rest.
+- **Map height:** the map element is `flex: 1 0 auto`, so `map_height` sets its real height and it still grows to fill a fixed-height grid cell.
+- **Wind compass:** small, in the bottom-left corner, and drawn under the boats so it never hides an AIS label.
 - **Disclaimer:** the help text and README say vessels without AIS are not shown.
 
 ### AIS history, heatmap and track
@@ -157,8 +159,8 @@ These are setup-time choices, so they live in the options flow rather than as nu
 
 **Card:**
 - The Heatmap / Track / Both mode applies to AIS boats too.
-- The AIS heatmap uses its own sprite in a cool colour (blue-violet), so it never reads as our own track.
-- Tracks are thin lines, one per boat.
+- **Heatmap** is a density map: AIS samples (8 m sprites, at least 6 px) are summed into an offscreen alpha image, then recoloured with a palette from blue (a little time) through yellow to red (a lot of time), so a boat's favourite spots stand out.
+- **Track** is a 2.5 px line per boat on a white casing, fading with age from opaque (now) to faint (12 h ago). Segments are batched into 6 age bands, so the cost is a dozen strokes, not one per row.
 - Boats with history but no live target draw their history at reduced opacity, with no icon.
 - The AIS toggle hides AIS history as well.
 - **Draw cost:** points outside the view are skipped. Per frame, AIS heatmap points are de-duplicated on a 2 px screen grid, so drawing cost is bounded by visible area rather than row count.
@@ -197,7 +199,7 @@ The old dotted "observed area" footprint is gone from the map; the refined circl
 
 **WS:** each target may carry `circle: {lat, lon, r, kind, conf}` with `kind` `guess` or `swing` and `conf` the blend weight 0–1.
 
-**Card:** a guess is dotted and light, getting stronger as `conf` grows; a refined circle is dashed. A filled tint marks a circle that overlaps our zone (display only). The popup says "guessed from your rode" or "fitted from its track".
+**Card:** a guess is dotted, getting stronger as `conf` grows; a refined circle is dashed. Each circle is a 2.5 px stroke over a white halo so it reads on street tiles. A filled tint marks a circle that overlaps our zone (display only). The popup says "guessed from your rode" (`conf` 0), "estimated, refining from its track" (blending) or "fitted from its track" (final).
 
 **Alarm fit:** none. Display only.
 
@@ -241,7 +243,9 @@ The simulator's `device_tracker` platform gains **dynamic AIS target trackers** 
 
 Targets are created when a scenario needs them and removed from the entity registry when it ends or is stopped. Like ha-nmea2000, a synthetic tracker writes its state only on a new report (every 60 s at anchor, every 10 s when moving) or an availability change; a silent target keeps its last position and `last_seen`, and an unavailable one has no coordinates. The simulator's own tracker exposes `mmsi: 999000099`, the MMSI of the own-ship echo target.
 
-**Synthetic identities only:** MMSIs `999000001` and up (no valid MID, so never a real vessel), names `SIM ALPHA`, `SIM BRAVO`, and so on. Positions are offsets from the simulator origin.
+**Synthetic identities only:** MMSIs `999000001` and up (no valid MID, so never a real vessel), names `SIM ALPHA`, `SIM BRAVO`, and so on. Positions are offsets from the scenario origin.
+
+**Fixed anchorage:** AIS scenarios ignore the configured simulator origin (Home Assistant's home location by default, often on land) and play out in Admiralty Bay, Bequia (13.0060 N, 61.2460 W): open water off Port Elizabeth, about 500 m from shore to the north and east, with room for the crowded grid. Its easterly trade wind matches the simulated wind, so every boat lies west of its anchor with its bow to the east. Other scenarios keep the configured origin.
 
 | Scenario | What it shows |
 |---|---|

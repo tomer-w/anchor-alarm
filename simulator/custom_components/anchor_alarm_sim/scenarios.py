@@ -81,6 +81,11 @@ class AisSim:
 
 
 AIS_SCENARIOS = ["ais_anchorage", "ais_neighbour_drag", "ais_passing", "ais_stale", "ais_crowded"]
+# AIS scenarios play out in a real, popular anchorage instead of the Home Assistant home location, so
+# every boat is on water with room to swing: Admiralty Bay, Bequia (St Vincent and the Grenadines),
+# open water off Port Elizabeth, ~500 m from shore to the north and east. Easterly trade winds match
+# WIND_FROM, so the boats lie west of their anchors, bows to the east.
+AIS_ANCHORAGE_ORIGIN = (13.0060, -61.2460)
 AIS_OWN_INDEX = 99
 NAV_UNDERWAY = 0
 NAV_AT_ANCHOR = 1
@@ -341,6 +346,11 @@ def _ais_phases(scenario: str) -> list[Phase]:
     cells = [(n, e) for n, e in cells if math.hypot(n, e + LIE) > 45.0][:200]
     grid = tuple(AisSim(i + 1, n, e, heading=WIND_FROM, nav=NAV_AT_ANCHOR) for i, (n, e) in enumerate(cells))
     return [Phase("crowded", 180, _steady(ais=grid), realtime=True)]
+
+
+def scenario_origin(scenario: str, default: tuple[float, float]) -> tuple[float, float]:
+    """Where a scenario drops the anchor: the fixed anchorage for AIS scenarios, else the configured origin."""
+    return AIS_ANCHORAGE_ORIGIN if scenario in AIS_SCENARIOS else default
 
 
 class ScenarioEngine:
