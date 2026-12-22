@@ -121,14 +121,12 @@
         "description": "Affiche sur la carte les navires proches qui émettent en AIS. Les cibles proviennent de toute intégration qui publie des entités `device_tracker` avec `vessel_role: ais_target` ; {count} sont disponibles actuellement. Les navires sans AIS ne sont jamais affichés : une carte vide ne signifie pas que le mouillage est dégagé.",
         "data": {
           "ais_enabled": "Afficher les navires AIS",
-          "ais_own_mmsi": "MMSI de votre bateau",
           "ais_max_targets": "Navires suivis",
           "ais_range": "Portée d'affichage",
           "ais_proximity_distance": "Distance d'alerte de proximité",
           "ais_drag_margin": "Marge de dérapage des voisins"
         },
         "data_description": {
-          "ais_own_mmsi": "Le MMSI de votre propre transpondeur (9 chiffres), pour que votre bateau ne s'affiche pas comme cible. Saisissez-le vous-même ; il n'est rempli que si le tracker GPS fournit un attribut `mmsi`.",
           "ais_max_targets": "Nombre de navires les plus proches affichés sur la carte. Chaque navire dans la portée (jusqu'à 50) reste suivi pour l'historique de 12 heures et les avertissements.",
           "ais_range": "Les navires plus éloignés de l'étrave ne sont pas affichés.",
           "ais_proximity_distance": "Avertit lorsqu'un navire AIS reste aussi près de l'étrave pendant une minute au mouillage. Simple avertissement ; il ne déclenche jamais l'alarme de mouillage.",
@@ -138,8 +136,7 @@
     },
     "error": {
       "stale_order": "La durée critique doit être plus longue que la durée d'avertissement.",
-      "margin_order": "La marge critique doit être supérieure à la marge d'avertissement.",
-      "invalid_mmsi": "Un MMSI compte exactement 9 chiffres."
+      "margin_order": "La marge critique doit être supérieure à la marge d'avertissement."
     }
   },
   "selector": {

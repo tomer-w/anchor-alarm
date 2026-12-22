@@ -56,6 +56,8 @@ def _signature(entry: AnchorConfigEntry) -> tuple:
 
 
 _LEGACY_MARGINS = ("swing_margin", "warning_distance", "safety_margin")
+# Pre-release options that were dropped; stale values are removed on setup.
+_REMOVED_OPTIONS = frozenset({"ais_own_mmsi"})
 
 
 def _migrate_margins(source: Mapping[str, Any]) -> dict[str, Any]:
@@ -91,6 +93,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: AnchorConfigEntry) -> 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AnchorConfigEntry) -> bool:
     """Set up one boat."""
+    if _REMOVED_OPTIONS & entry.options.keys():
+        hass.config_entries.async_update_entry(
+            entry, options={k: v for k, v in entry.options.items() if k not in _REMOVED_OPTIONS}
+        )
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},

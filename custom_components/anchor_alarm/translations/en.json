@@ -121,14 +121,12 @@
         "description": "Show nearby vessels that transmit AIS on the map. Targets come from any integration that publishes `device_tracker` entities with `vessel_role: ais_target`; {count} are available now. Vessels without AIS are never shown, so an empty map does not mean the anchorage is clear.",
         "data": {
           "ais_enabled": "Show AIS vessels",
-          "ais_own_mmsi": "Own MMSI",
           "ais_max_targets": "Vessels to track",
           "ais_range": "Display range",
           "ais_proximity_distance": "Proximity warning distance",
           "ais_drag_margin": "Neighbour drag margin"
         },
         "data_description": {
-          "ais_own_mmsi": "Your own transponder's MMSI (9 digits), so your boat is not shown as a target. Enter it by hand; it is filled in only when the GPS tracker reports an `mmsi` attribute.",
           "ais_max_targets": "How many of the nearest vessels the map shows. Every vessel within range (up to 50) is still tracked for the 12-hour history and the warnings.",
           "ais_range": "Vessels farther from the bow than this are not shown.",
           "ais_proximity_distance": "Warn when an AIS vessel stays this close to the bow for a minute while anchored. Warning only; it never raises the anchor alarm.",
@@ -138,8 +136,7 @@
     },
     "error": {
       "stale_order": "The critical time must be longer than the warning time.",
-      "margin_order": "The critical margin must be larger than the warning margin.",
-      "invalid_mmsi": "An MMSI has exactly 9 digits."
+      "margin_order": "The critical margin must be larger than the warning margin."
     }
   },
   "selector": {

@@ -89,8 +89,8 @@ class AisWatch:
         return int(self._option(c.CONF_AIS_MAX_TARGETS))
 
     def own_mmsi(self) -> set[str]:
-        """Our own MMSI(s): the option and the own tracker's ``mmsi`` attribute."""
-        own = {m for m in (parse_mmsi(self._option(c.CONF_AIS_OWN_MMSI)),) if m}
+        """Our own MMSI, when the own tracker reports an ``mmsi`` attribute."""
+        own: set[str] = set()
         state = self.hass.states.get(self.runtime.tracker)
         if state is not None and (mmsi := parse_mmsi(state.attributes.get("mmsi"))):
             own.add(mmsi)

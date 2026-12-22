@@ -52,7 +52,6 @@ CONF_NOTIFY_TARGETS = "notify_targets"
 CONF_AIS_ENABLED = "ais_enabled"
 CONF_AIS_RANGE = "ais_range"
 CONF_AIS_MAX_TARGETS = "ais_max_targets"
-CONF_AIS_OWN_MMSI = "ais_own_mmsi"
 CONF_AIS_PROXIMITY = "ais_proximity_distance"
 CONF_AIS_DRAG_MARGIN = "ais_drag_margin"
 

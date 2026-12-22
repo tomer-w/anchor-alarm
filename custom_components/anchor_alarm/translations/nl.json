@@ -121,14 +121,12 @@
         "description": "Toont schepen in de buurt die AIS uitzenden op de kaart. Doelen komen van elke integratie die `device_tracker`-entiteiten met `vessel_role: ais_target` publiceert; er zijn er nu {count} beschikbaar. Schepen zonder AIS worden nooit getoond, dus een lege kaart betekent niet dat de ankerplaats vrij is.",
         "data": {
           "ais_enabled": "AIS-schepen tonen",
-          "ais_own_mmsi": "Eigen MMSI",
           "ais_max_targets": "Te volgen schepen",
           "ais_range": "Weergavebereik",
           "ais_proximity_distance": "Waarschuwingsafstand nabijheid",
           "ais_drag_margin": "Marge voor krabbende buren"
         },
         "data_description": {
-          "ais_own_mmsi": "Het MMSI van je eigen transponder (9 cijfers), zodat je boot niet als doel verschijnt. Vul het zelf in; het wordt alleen ingevuld als de GPS-tracker een attribuut `mmsi` meldt.",
           "ais_max_targets": "Hoeveel van de dichtstbijzijnde schepen de kaart toont. Elk schip binnen bereik (tot 50) wordt toch gevolgd voor de geschiedenis van 12 uur en de waarschuwingen.",
           "ais_range": "Schepen die verder van de boeg liggen, worden niet getoond.",
           "ais_proximity_distance": "Waarschuwt als een AIS-schip voor anker een minuut zo dicht bij de boeg blijft. Alleen een waarschuwing; het ankeralarm gaat nooit af.",
@@ -138,8 +136,7 @@
     },
     "error": {
       "stale_order": "De kritieke tijd moet langer zijn dan de waarschuwingstijd.",
-      "margin_order": "De kritieke marge moet groter zijn dan de waarschuwingsmarge.",
-      "invalid_mmsi": "Een MMSI heeft precies 9 cijfers."
+      "margin_order": "De kritieke marge moet groter zijn dan de waarschuwingsmarge."
     }
   },
   "selector": {

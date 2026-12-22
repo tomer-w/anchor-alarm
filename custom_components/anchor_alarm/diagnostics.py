@@ -34,7 +34,6 @@ TO_REDACT = {
     "tracker",
     "notify_targets",
     "session_id",
-    c.CONF_AIS_OWN_MMSI,
 }
 
 

@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from . import const as c
-from .ais_adapter import is_ais_tracker, parse_mmsi
+from .ais_adapter import is_ais_tracker
 
 INPUT_FIELDS = [
     c.CONF_DEPTH,
@@ -403,26 +403,16 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
 
     async def async_step_ais(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """AIS nearby vessels."""
-        errors: dict[str, str] = {}
         opts = self._options
         if user_input is not None:
-            own = str(user_input.get(c.CONF_AIS_OWN_MMSI) or "").strip()
-            if own and parse_mmsi(own) is None:
-                errors[c.CONF_AIS_OWN_MMSI] = "invalid_mmsi"
-            else:
-                opts[c.CONF_AIS_ENABLED] = bool(user_input[c.CONF_AIS_ENABLED])
-                opts[c.CONF_AIS_OWN_MMSI] = own
-                opts[c.CONF_AIS_MAX_TARGETS] = int(user_input[c.CONF_AIS_MAX_TARGETS])
-                for key, *_ in AIS_LENGTHS:
-                    opts[key] = _stored(self.hass, key, user_input[key], opts.get(key, c.DEFAULTS[key]))
-                return self.async_create_entry(data=opts)
-        own_default = opts.get(c.CONF_AIS_OWN_MMSI)
-        if own_default is None:
-            tracker = self.hass.states.get(self.config_entry.data[c.CONF_TRACKER])
-            own_default = (tracker and parse_mmsi(tracker.attributes.get("mmsi"))) or ""
+            opts.pop("ais_own_mmsi", None)  # dropped pre-release option
+            opts[c.CONF_AIS_ENABLED] = bool(user_input[c.CONF_AIS_ENABLED])
+            opts[c.CONF_AIS_MAX_TARGETS] = int(user_input[c.CONF_AIS_MAX_TARGETS])
+            for key, *_ in AIS_LENGTHS:
+                opts[key] = _stored(self.hass, key, user_input[key], opts.get(key, c.DEFAULTS[key]))
+            return self.async_create_entry(data=opts)
         schema: dict[Any, Any] = {
             vol.Required(c.CONF_AIS_ENABLED, default=bool(opts.get(c.CONF_AIS_ENABLED, False))): bool,
-            vol.Optional(c.CONF_AIS_OWN_MMSI, description={"suggested_value": own_default or None}): str,
             vol.Required(c.CONF_AIS_MAX_TARGETS, default=int(opts.get(c.CONF_AIS_MAX_TARGETS, 20))): _num(
                 5, 50, 1
             ),
@@ -434,6 +424,5 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="ais",
             data_schema=vol.Schema(schema),
-            errors=errors,
             description_placeholders={"count": str(found)},
         )

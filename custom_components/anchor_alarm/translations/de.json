@@ -121,14 +121,12 @@
         "description": "Zeigt Schiffe in der Nähe, die AIS senden, auf der Karte. Die Ziele kommen von jeder Integration, die `device_tracker`-Entitäten mit `vessel_role: ais_target` bereitstellt; derzeit sind {count} verfügbar. Schiffe ohne AIS werden nie angezeigt, eine leere Karte bedeutet also nicht, dass der Ankerplatz frei ist.",
         "data": {
           "ais_enabled": "AIS-Schiffe anzeigen",
-          "ais_own_mmsi": "Eigene MMSI",
           "ais_max_targets": "Verfolgte Schiffe",
           "ais_range": "Anzeigebereich",
           "ais_proximity_distance": "Annäherungs-Warnabstand",
           "ais_drag_margin": "Spielraum für treibende Nachbarn"
         },
         "data_description": {
-          "ais_own_mmsi": "Die MMSI deines eigenen Transponders (9 Ziffern), damit dein Boot nicht als Ziel erscheint. Von Hand eingeben; sie wird nur übernommen, wenn der GPS-Tracker ein Attribut `mmsi` meldet.",
           "ais_max_targets": "Wie viele der nächstgelegenen Schiffe die Karte zeigt. Jedes Schiff in Reichweite (bis zu 50) wird trotzdem für den 12-Stunden-Verlauf und die Warnungen verfolgt.",
           "ais_range": "Schiffe, die weiter vom Bug entfernt sind, werden nicht angezeigt.",
           "ais_proximity_distance": "Warnt, wenn ein AIS-Schiff vor Anker eine Minute lang so nah am Bug bleibt. Nur eine Warnung; der Ankeralarm wird nie ausgelöst.",
@@ -138,8 +136,7 @@
     },
     "error": {
       "stale_order": "Die kritische Zeit muss länger als die Warnzeit sein.",
-      "margin_order": "Der kritische Zuschlag muss größer als der Warnzuschlag sein.",
-      "invalid_mmsi": "Eine MMSI hat genau 9 Ziffern."
+      "margin_order": "Der kritische Zuschlag muss größer als der Warnzuschlag sein."
     }
   },
   "selector": {

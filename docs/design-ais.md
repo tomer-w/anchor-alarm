@@ -53,9 +53,9 @@ The contract the adapter accepts follows the ha-nmea2000 AIS trackers (one `devi
 **Own-ship exclusion.** Never treat as a target:
 - the watch's own tracker;
 - any tracker with `vessel_role: own_ship`;
-- any target whose MMSI equals the **own MMSI** option (entered by hand; the options flow pre-fills it only when the tracker has an `mmsi` attribute, which ha-nmea2000's per-PGN own-ship trackers do not), or the `mmsi` attribute of the watch's own tracker when it has one.
+- any target whose MMSI equals the `mmsi` attribute of the watch's own tracker, when it has one.
 
-There is deliberately no position heuristic, because it could hide a real boat that is very close.
+There is no own-MMSI option: the source contract publishes only received vessels, never our own transmitter (ha-nmea2000 creates trackers only for real A/B receptions). An `ais_own_mmsi` value stored by a pre-release build is dropped when the entry is set up. There is deliberately no position heuristic, because it could hide a real boat that is very close, such as one rafted alongside.
 
 ## Architecture
 
@@ -92,7 +92,6 @@ flowchart LR
 | `ais_enabled` | off | The step shows how many `ais_target` trackers are currently found |
 | `ais_range` | 500 m | 100–5,000 |
 | `ais_max_targets` | 20 | 5–50; nearest boats shown, tracked and kept in history |
-| `ais_own_mmsi` | empty; pre-filled only from a tracker `mmsi` attribute | 9 digits or empty; normally entered by hand |
 | `ais_proximity_distance` | 30 m | 10–200; Phase 3 |
 | `ais_drag_margin` | 15 m | 5–100; Phase 3 |
 
