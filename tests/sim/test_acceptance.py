@@ -304,6 +304,46 @@ def test_scenario_origin_only_moves_ais_scenarios() -> None:
     assert scenario_origin("ais_showcase", ORIGIN) == AIS_SHOWCASE_ORIGIN
 
 
+async def test_ais_showcase_warms_up_twelve_hours_of_history(hass: HomeAssistant, clock: FakeClock) -> None:
+    events = async_capture_events(hass, c.EVENT_AIS_WARNING)
+    sim, boat = await _setup(hass, {c.CONF_AIS_ENABLED: True})
+    sim.scenario_origin = scenario_origin("ais_showcase", ORIGIN)
+    live = 0
+    for frame in ScenarioEngine("ais_showcase", sim.scenario_origin, 1).frames():
+        clock.tick(1)
+        sim.apply_frame(frame)
+        sim.publish()
+        await hass.async_block_till_done()
+        await sim.async_run_actions(frame.actions)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        if frame.phase == "showcase":
+            if live == 0:
+                # Right after the first showcase frame: a full night of history, at the live cadence.
+                now = boat.ais.now_ts
+                tracks = boat.ais.history.tracks
+                assert sorted(tracks) == [f"99900000{i}" for i in range(1, 5)]
+                for track in tracks.values():
+                    assert len(track) >= 700
+                    assert track.row(0)[1] <= now - 11.9 * 3600
+                    gaps = [track.row(i + 1)[1] - track.row(i)[1] for i in range(len(track) - 1)]
+                    assert min(gaps) >= 60 - 1e-6
+                own = boat.samples.samples
+                assert len(own) >= 700 and own[0][1] <= now - 11.9 * 3600
+                # Swing circles are fitted from the replayed track at once.
+                assert {n.target.mmsi: boat.ais.circles[n.target.mmsi].kind for n in boat.ais.view} == {
+                    f"99900000{i}": "swing" for i in range(1, 5)
+                }
+                before = {m: t.last_t for m, t in tracks.items()}
+            live += 1
+            if live > 150:
+                break
+    # Live reports keep extending the same history afterwards (the oldest rows roll off at 12 h).
+    assert all(t.last_t > before[m] for m, t in boat.ais.history.tracks.items())
+    assert boat.snapshot.level == c.LEVEL_OK
+    assert events == []  # neighbours swinging on their anchors never warn
+
+
 async def test_sim_ais_tracker_lifecycle(hass: HomeAssistant, clock: FakeClock) -> None:
     sim, _boat = await _setup(hass)
     frames = list(ScenarioEngine("ais_stale", ORIGIN, 1).frames())

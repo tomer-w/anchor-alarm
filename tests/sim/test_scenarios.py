@@ -14,6 +14,8 @@ from custom_components.anchor_alarm_sim.scenarios import (
     SHOWCASE_HOURS,
     WIND_FROM,
     ScenarioEngine,
+    showcase_boats,
+    showcase_history,
 )
 
 ORIGIN = (36.0, -5.0)
@@ -64,7 +66,8 @@ def _ais_frames(scenario: str):
 def test_ais_scenarios_are_real_time_with_synthetic_targets() -> None:
     for scenario in AIS_SCENARIOS:
         frames = _ais_frames(scenario)
-        assert [a for f in frames for a in f.actions] == ["drop", "set"]
+        warm_up = ["warm_up"] if scenario == "ais_showcase" else []
+        assert [a for f in frames for a in f.actions] == ["drop", "set", *warm_up]
         ais = [f for f in frames if f.state.ais]
         assert ais and all(f.realtime for f in ais), scenario
         for frame in ais:
@@ -122,3 +125,22 @@ def test_ais_showcase_four_neighbours_swing_with_us_for_hours() -> None:
     bearings = [f.state.bearing for f in window]
     assert max(bearings) - min(bearings) > 40
     assert all(abs(((f.state.wind_dir - f.state.bearing) % 360) - 180) < 1 for f in window)
+
+
+def test_ais_showcase_history_replays_the_same_model_before_the_start() -> None:
+    rows = showcase_history()
+    assert len(rows) == SHOWCASE_HOURS * 60
+    times = [t for t, _own, _boats in rows]
+    assert times[0] == -SHOWCASE_HOURS * 3600 and times[-1] == -60
+    assert all(b - a == 60 for a, b in itertools.pairwise(times))
+    # The same deterministic model as the live phase, just earlier, so history joins the live track.
+    t, own, boats = rows[-1]
+    assert boats == showcase_boats(t)
+    assert abs(own["distance"] - LIE) < 3
+    assert showcase_history() == rows  # repeatable
+    # Only the showcase asks for the warm-up, once, on its first frame.
+    first = next(f for f in ScenarioEngine("ais_showcase", ORIGIN, 1).frames() if f.phase == "showcase")
+    assert first.actions == ["warm_up"]
+    for scenario in SCENARIOS:
+        if scenario != "ais_showcase":
+            assert all("warm_up" not in f.actions for f in ScenarioEngine(scenario, ORIGIN, 60).frames())

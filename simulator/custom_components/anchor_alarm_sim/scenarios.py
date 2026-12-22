@@ -332,6 +332,47 @@ def _showcase_boat(
     )
 
 
+def showcase_state(t: float, rng: random.Random | None = None) -> dict[str, Any]:
+    """Our own boat and instruments in the showcase at time ``t`` (seconds; negative is before the start)."""
+    shift = showcase_wind(t)
+    state: dict[str, Any] = {
+        "bearing": DOWNWIND + shift,
+        "distance": LIE - 1.5 + 1.5 * math.sin(2 * math.pi * t / 170.0),
+        "wind_dir": (WIND_FROM + shift) % 360,
+        "awa": 8.0 * math.cos(2 * math.pi * t / 600.0),
+        "sog": abs(0.25 * math.cos(2 * math.pi * t / 600.0)),
+        "heading_mag": (WIND_FROM + shift - 10.0) % 360,
+    }
+    if rng is not None:
+        state["noise"] = (rng.gauss(0, 0.8), rng.gauss(0, 0.8))
+    return state
+
+
+def showcase_boats(t: float) -> tuple[AisSim, ...]:
+    """The showcase neighbours at time ``t``."""
+    return tuple(_showcase_boat(i + 1, *spec, t) for i, spec in enumerate(SHOWCASE))
+
+
+SHOWCASE_HISTORY_STEP_S = 60.0
+
+
+def showcase_history(
+    hours: float = SHOWCASE_HOURS, step: float = SHOWCASE_HISTORY_STEP_S, seed: int = 7
+) -> list[tuple[float, dict[str, Any], tuple[AisSim, ...]]]:
+    """The showcase model over the ``hours`` before it starts: ``(t, own state, boats)``, oldest first.
+
+    ``t`` is negative (seconds before the start) and ends one ``step`` before it, so the first live
+    report is the next sample.
+    """
+    rng = random.Random(f"ais_showcase_history:{seed}")
+    count = int(hours * 3600 / step)
+    out = []
+    for k in range(count, 0, -1):
+        t = -k * step
+        out.append((t, showcase_state(t, rng), showcase_boats(t)))
+    return out
+
+
 # Anchors of the anchorage neighbours (north, east metres from our anchor).
 ANCHORAGE = [(90, 20), (70, 110), (-10, 140), (-90, 80), (-110, -40), (-60, -150), (60, -130), (160, -60)]
 
@@ -349,20 +390,11 @@ def _ais_phases(scenario: str) -> list[Phase]:
     if scenario == "ais_showcase":
 
         def showcase(t: float, rng: random.Random) -> dict[str, Any]:
-            shift = showcase_wind(t)
-            boats = tuple(_showcase_boat(i + 1, *spec, t) for i, spec in enumerate(SHOWCASE))
-            return {
-                "bearing": DOWNWIND + shift,
-                "distance": LIE - 1.5 + 1.5 * math.sin(2 * math.pi * t / 170.0),
-                "wind_dir": (WIND_FROM + shift) % 360,
-                "awa": 8.0 * math.cos(2 * math.pi * t / 600.0),
-                "sog": abs(0.25 * math.cos(2 * math.pi * t / 600.0)),
-                "heading_mag": (WIND_FROM + shift - 10.0) % 360,
-                "noise": (rng.gauss(0, 0.8), rng.gauss(0, 0.8)),
-                "ais": (*boats, own),
-            }
+            return {**showcase_state(t, rng), "ais": (*showcase_boats(t), own)}
 
-        return [Phase("showcase", SHOWCASE_HOURS * 3600, showcase, realtime=True)]
+        # The first frame warms the bound watch's history up with the previous hours of this same
+        # model, so the track and heatmap are meaningful at once instead of after a long wait.
+        return [Phase("showcase", SHOWCASE_HOURS * 3600, showcase, realtime=True, actions=["warm_up"])]
     if scenario == "ais_neighbour_drag":
         anchor_e = 100.0  # upwind of us: dragging brings it down onto our bow
 
