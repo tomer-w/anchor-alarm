@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+import voluptuous as vol
 
 from custom_components.anchor_alarm import const as c
 
@@ -31,6 +32,35 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["description_placeholders"]["dashboards_url"].startswith("https://my.home-assistant.io/")
     assert result["options"][c.CONF_DIRECTION_MODE] == c.DIRECTION_FOLLOW_WIND
     assert result["options"][c.CONF_BOW_OFFSET] == 5
+
+
+async def test_user_flow_tracker_picker_skips_ais_and_preselects_own_ship(hass: HomeAssistant) -> None:
+    own = "device_tracker.sim_own_ship"
+    hass.states.async_set(own, "not_home", {"latitude": 36, "longitude": -5, "vessel_role": "own_ship"})
+    hass.states.async_set("device_tracker.phone", "home", {"latitude": 36, "longitude": -5})
+    for i in (1, 2):
+        hass.states.async_set(
+            f"device_tracker.sim_ais_{i}",
+            "not_home",
+            {"latitude": 36, "longitude": -5, "vessel_role": "ais_target", "mmsi": f"99900000{i}"},
+        )
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    field = next(k for k in result["data_schema"].schema if k == c.CONF_TRACKER)
+    assert field.default() == own
+    config = result["data_schema"].schema[field].config
+    assert sorted(config["exclude_entities"]) == ["device_tracker.sim_ais_1", "device_tracker.sim_ais_2"]
+
+    # Two own-ship trackers: nothing is guessed.
+    hass.states.async_set(
+        "device_tracker.sim_own_2", "not_home", {"latitude": 36, "longitude": -5, "vessel_role": "own_ship"}
+    )
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    field = next(k for k in result["data_schema"].schema if k == c.CONF_TRACKER)
+    assert field.default is vol.UNDEFINED
 
 
 async def test_user_flow_rejects_presence_tracker(hass: HomeAssistant) -> None:

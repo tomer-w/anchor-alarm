@@ -138,6 +138,25 @@ def _tracker_in_use(hass: HomeAssistant, entity_id: str, skip: str | None = None
     )
 
 
+def _tracker_selector(hass: HomeAssistant, keep: str | None = None) -> selector.EntitySelector:
+    """Device trackers that can be our boat: AIS targets (other vessels) are left out."""
+    config = selector.EntitySelectorConfig(domain="device_tracker")
+    others = [s.entity_id for s in hass.states.async_all("device_tracker") if is_ais_tracker(s.attributes)]
+    if others:
+        config["exclude_entities"] = [e for e in others if e != keep]
+    return selector.EntitySelector(config)
+
+
+def _own_ship_default(hass: HomeAssistant) -> str | None:
+    """The tracker to pre-select: the only one that declares itself our own ship, if any."""
+    own = [
+        s.entity_id
+        for s in hass.states.async_all("device_tracker")
+        if s.attributes.get("vessel_role") == "own_ship"
+    ]
+    return own[0] if len(own) == 1 else None
+
+
 def _clean(data: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in data.items() if v not in (None, "")}
 
@@ -170,12 +189,13 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
                 if _tracker_in_use(self.hass, user_input[c.CONF_TRACKER]):
                     return await self.async_step_tracker_in_use()
                 return await self._async_check_tracker_age()
+        own = _own_ship_default(self.hass)
         schema = vol.Schema(
             {
                 vol.Required(c.CONF_BOAT_NAME, default="My boat"): str,
-                vol.Required(c.CONF_TRACKER): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="device_tracker")
-                ),
+                (
+                    vol.Required(c.CONF_TRACKER, default=own) if own else vol.Required(c.CONF_TRACKER)
+                ): _tracker_selector(self.hass),
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -258,8 +278,8 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(c.CONF_BOAT_NAME, default=entry.data[c.CONF_BOAT_NAME]): str,
-                vol.Required(c.CONF_TRACKER, default=entry.data[c.CONF_TRACKER]): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="device_tracker")
+                vol.Required(c.CONF_TRACKER, default=entry.data[c.CONF_TRACKER]): _tracker_selector(
+                    self.hass, keep=entry.data[c.CONF_TRACKER]
                 ),
             }
         )

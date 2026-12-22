@@ -7,6 +7,9 @@
         "data": {
           "name": "Naam van de boot",
           "tracker": "GPS-tracker"
+        },
+        "data_description": {
+          "tracker": "AIS-doelen (andere schepen) staan er niet bij. Een tracker die zich als je eigen schip meldt, is vooraf geselecteerd."
         }
       },
       "tracker_in_use": {
@@ -125,8 +128,8 @@
           "ais_drag_margin": "Marge voor krabbende buren"
         },
         "data_description": {
-          "ais_own_mmsi": "De MMSI van je eigen transponder (9 cijfers), zodat je boot niet als doel wordt getoond. Overgenomen van de GPS-tracker als die er een meldt.",
-          "ais_max_targets": "Alleen de dichtstbijzijnde schepen binnen bereik worden getoond, in de geschiedenis van 12 uur bewaard en op waarschuwingen gecontroleerd.",
+          "ais_own_mmsi": "Het MMSI van je eigen transponder (9 cijfers), zodat je boot niet als doel verschijnt. Vul het zelf in; het wordt alleen ingevuld als de GPS-tracker een attribuut `mmsi` meldt.",
+          "ais_max_targets": "Hoeveel van de dichtstbijzijnde schepen de kaart toont. Elk schip binnen bereik (tot 50) wordt toch gevolgd voor de geschiedenis van 12 uur en de waarschuwingen.",
           "ais_range": "Schepen die verder van de boeg liggen, worden niet getoond.",
           "ais_proximity_distance": "Waarschuwt als een AIS-schip voor anker een minuut zo dicht bij de boeg blijft. Alleen een waarschuwing; het ankeralarm gaat nooit af.",
           "ais_drag_margin": "Waarschuwt als een ankerende buur zo ver buiten zijn geschatte zwaaicirkel komt en dichterbij blijft komen."
@@ -561,6 +564,9 @@
           },
           "nearest_distance": {
             "name": "Kleinste afstand"
+          },
+          "distance_unit": {
+            "name": "Afstandseenheid"
           }
         }
       },
@@ -572,6 +578,9 @@
           },
           "nearest_distance": {
             "name": "Kleinste afstand"
+          },
+          "distance_unit": {
+            "name": "Afstandseenheid"
           }
         }
       }

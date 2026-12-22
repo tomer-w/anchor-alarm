@@ -96,6 +96,9 @@ async def test_nearby_targets_sensor_and_map(hass: HomeAssistant, clock: FakeClo
     result = await _map(hass, client, entry)
     assert result["ais_enabled"] is True
     assert result["ais_status"] == "ok"
+    # The header chip reads these (frontend/ais.js statusChip).
+    assert result["ais_in_range"] == 2
+    assert result["ais_warnings"] == {"ais_proximity": 0, "ais_neighbour_drag": 0}
     assert [t["mmsi"] for t in result["ais"]] == ["999000001", "999000002"]
     first = result["ais"][0]
     assert first["id"] == near
@@ -266,3 +269,76 @@ async def test_ais_warnings_notify_without_touching_the_alarm(hass: HomeAssistan
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(proximity).state == "off"
     assert sum("AIS" in call.data["message"] for call in calls) == 2
+
+
+async def test_live_boats_rank_first_and_all_in_range_are_tracked(
+    hass: HomeAssistant, clock: FakeClock
+) -> None:
+    entry = await setup_boat(hass, options={**AIS_ON, c.CONF_AIS_MAX_TARGETS: 5})
+    runtime = entry.runtime_data
+    await runtime.async_marina()
+    await hass.async_block_till_done()
+    set_fix(hass, LAT, LON)
+    for i in range(1, 7):
+        ais_target(hass, i, 20 + i, age=c.AIS_FADE_S + 30)  # close but silent for 6.5 min
+    for i in range(7, 10):
+        ais_target(hass, i, 300 + i, age=0)
+    await hass.async_block_till_done()
+    runtime.ais.tick()
+    await hass.async_block_till_done()
+
+    shown = [n.target.mmsi for n in runtime.ais.view]
+    assert shown[:3] == ["999000007", "999000008", "999000009"]  # live first, despite being farther
+    assert len(shown) == 5
+    sensor = hass.states.get(_entity(hass, "sensor", entry, "nearest_ais_vessel"))
+    assert sensor.attributes["mmsi"] == "999000001"  # the closest boat, even though it went quiet
+    assert sensor.attributes["target_count"] == 9  # every boat in range, not the shown five
+    assert len(runtime.ais.history.tracks) == 9  # history is kept beyond the display cap
+
+
+async def test_us_units_and_warning_clear_hold(hass: HomeAssistant, clock: FakeClock) -> None:
+    from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    events = async_capture_events(hass, c.EVENT_AIS_WARNING)
+    entry = await setup_boat(hass, options=AIS_ON)
+    await anchor(hass, clock, entry)
+    runtime = entry.runtime_data
+    bow = destination(LAT, LON, 270, 20)
+
+    async def step(distance: float, dt: float = 61, **attrs) -> None:
+        set_fix(hass, *bow)
+        ais_target(hass, 1, distance, age=0, origin=bow, speed=0.0, **attrs)
+        await hass.async_block_till_done()
+        runtime.ais.tick()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        clock.tick(dt)
+
+    await step(15)
+    await step(15)
+    proximity = hass.states.get(_entity(hass, "binary_sensor", entry, "ais_proximity"))
+    assert proximity.state == "on"
+    assert proximity.attributes["nearest_distance"] == round(15 / 0.3048)
+    assert proximity.attributes["distance_unit"] == "ft"
+    assert (events[-1].data["distance"], events[-1].data["distance_unit"]) == (round(15 / 0.3048), "ft")
+    nearest = hass.states.get(_entity(hass, "sensor", entry, "nearest_ais_vessel"))
+    assert nearest.state == str(round(15 / 0.3048))  # whole number, no long float
+
+    # Drifting out of range does not end the warning at once: the clear hold still applies.
+    await step(700, dt=30)
+    assert hass.states.get(_entity(hass, "binary_sensor", entry, "ais_proximity")).state == "on"
+    await step(700, dt=40)
+    await step(700)
+    assert hass.states.get(_entity(hass, "binary_sensor", entry, "ais_proximity")).state == "off"
+    assert events[-1].data["active"] is False
+    assert events[-1].data["distance"] == pytest.approx(700 / 0.3048, abs=2)  # current, not stale
+
+    # A boat that is lost (no position) clears at once, with no distance.
+    await step(15)
+    await step(15)
+    assert events[-1].data["active"] is True
+    hass.states.async_set("device_tracker.sim_ais_1", "unavailable", {"vessel_role": "ais_target"})
+    await hass.async_block_till_done()
+    runtime.ais.tick()
+    await hass.async_block_till_done()
+    assert (events[-1].data["active"], events[-1].data["distance"]) == (False, None)

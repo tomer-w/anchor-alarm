@@ -19,6 +19,11 @@ const FETCH_MIN_INTERVAL_MS = 1000;
 const POLL_MS = 5000;
 const TOKEN_REFRESH_MS = 20 * 60 * 1000;
 const HEAT_RADIUS_M = 4;
+// A heat blob never grows beyond this on screen: large sprites drawn per sample stall the page.
+const HEAT_MAX_PX = 40;
+// The cached heat layer is used up to this size per side; beyond it, draw the visible part directly.
+const HEAT_CACHE_MAX_PX = 2048;
+const MAX_ZOOM = 19;
 const MODES = ["heatmap", "track", "both"];
 
 const STYLE = `
@@ -27,6 +32,9 @@ const STYLE = `
   .head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex-wrap: wrap; }
   .title { font-weight: 500; flex: 1; }
   .badge { padding: 2px 8px; border-radius: 10px; color: #fff; font-size: 12px; text-transform: uppercase; }
+  .chip { padding: 2px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--divider-color, #ccc);
+    color: var(--secondary-text-color); }
+  .chip.alert { background: var(--warning-color, #f08c00); border-color: transparent; color: #fff; }
   .map { position: relative; flex: 1; min-height: 320px; height: 400px; background: #dfe7ee; }
   .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 450; }
   .bar { display: flex; gap: 4px; padding: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 12px; }
@@ -47,7 +55,7 @@ export class AnchorZoneMap {
     this.host = host;
     this.root = host.shadowRoot || host.attachShadow({ mode: "open" });
     this.root.innerHTML = `<link rel="stylesheet" href="${CSS_URL}"><style>${STYLE}</style>
-      <ha-card><div class="head"><span class="title"></span><span class="badge"></span></div>
+      <ha-card><div class="head"><span class="title"></span><span class="chip" hidden></span><span class="badge"></span></div>
       <div class="map"><canvas class="overlay"></canvas><div class="loading"></div></div>
       <div class="bar"></div></ha-card>`;
     this.mapEl = this.root.querySelector(".map");
@@ -55,6 +63,7 @@ export class AnchorZoneMap {
     this.bar = this.root.querySelector(".bar");
     this.titleEl = this.root.querySelector(".title");
     this.badgeEl = this.root.querySelector(".badge");
+    this.chipEl = this.root.querySelector(".chip");
     this.loadingEl = this.root.querySelector(".loading");
     this.lang = "en";
     this.loadingEl.textContent = this.t("loading");
@@ -94,6 +103,8 @@ export class AnchorZoneMap {
     this.config = config;
     if (config.history_mode && MODES.includes(config.history_mode)) this.mode = config.history_mode;
     this.titleEl.textContent = config.title || "";
+    const height = Number(config.map_height);
+    this.mapEl.style.height = Number.isFinite(height) && height >= 200 ? `${Math.min(height, 1200)}px` : "";
     this.showAis = config.show_ais !== false;
     try {
       const stored = localStorage.getItem(this.aisStorageKey());
@@ -170,18 +181,27 @@ export class AnchorZoneMap {
   initMap(center) {
     const started = performance.now();
     this.mapEl.querySelectorAll(".err").forEach((e) => e.remove());
-    this.map = L.map(this.mapEl, { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
+    // maxZoom from the start: before the tile layer exists, fitting a small zone could zoom far past
+    // the tiles, where every heat sample becomes a huge sprite.
+    this.map = L.map(this.mapEl, {
+      zoomControl: true, attributionControl: true, zoomSnap: 0.25, maxZoom: MAX_ZOOM, minZoom: 2,
+    });
     this.map.setView(center || [0, 0], center ? 17 : 2);
     this.map.on("move zoom resize viewreset", () => this.draw());
     this.map.on("dragstart zoomstart", (ev) => {
       if (ev && ev.originalEvent) this.userMoved = true;
     });
     this.map.on("click", (ev) => this.selectAisAt(ev.containerPoint));
-    new ResizeObserver(() => {
+    new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1].contentRect;
+      const size = `${Math.round(box.width)}x${Math.round(box.height)}`;
+      // Only a real size change matters: refitting on every callback can loop during layout.
+      if (size === this.observedSize) return;
+      this.observedSize = size;
       this.map.invalidateSize();
       // The card may get its real size after the first fit (fitBounds on a 0×0 map
       // lands on zoom 0), so refit unless the user has panned/zoomed.
-      if (!this.userMoved) this.fitView(true);
+      if (!this.userMoved && box.width > 0 && box.height > 0) this.fitView(true);
       this.draw();
     }).observe(this.mapEl);
     // Never hide the zone behind a slow basemap/token request for long.
@@ -320,25 +340,54 @@ export class AnchorZoneMap {
 
   fitView(force = false) {
     if (!this.map || !this.data) return;
-    const key = `${this.sessionId}|${this.data.zone ? this.data.zone.radius : ""}`;
+    // With AIS shown, the default view also takes in the closest live neighbours.
+    const nearby = this.ais && this.showAis ? AIS.fitTargets(this.ais.targets, (t) => this.aisAge(t)) : [];
+    const key = `${this.sessionId}|${this.data.zone ? this.data.zone.radius : ""}|${nearby.length > 0}`;
     if (!force && (this.fitted === key || this.userMoved)) return;
+    if (this.fitBounds(this.baseBounds(), nearby)) this.fitted = key;
+  }
+
+  baseBounds() {
     const d = this.data;
-    let bounds = null;
     if (d.zone) {
       const r = d.zone.radius * 1.3;
       const c = [d.zone.latitude, d.zone.longitude];
-      bounds = L.latLngBounds([destination(c[0], c[1], 0, r), destination(c[0], c[1], 180, r)]).extend(
+      return L.latLngBounds([destination(c[0], c[1], 0, r), destination(c[0], c[1], 180, r)]).extend(
         L.latLngBounds([destination(c[0], c[1], 90, r), destination(c[0], c[1], 270, r)]),
       );
-    } else if (d.bow) {
+    }
+    if (d.bow) {
       const c = [d.bow.latitude, d.bow.longitude];
-      bounds = L.latLngBounds([destination(c[0], c[1], 45, 80), destination(c[0], c[1], 225, 80)]);
+      return L.latLngBounds([destination(c[0], c[1], 45, 80), destination(c[0], c[1], 225, 80)]);
     }
-    if (bounds) {
-      this.map.fitBounds(bounds, { animate: false });
-      this.fitted = key;
-      this.userMoved = false;
+    return null;
+  }
+
+  fitBounds(bounds, targets) {
+    for (const t of targets) {
+      const point = L.latLng(t.lat, t.lon);
+      bounds = bounds ? bounds.extend(point) : L.latLngBounds(point, point);
     }
+    if (!bounds) return false;
+    this.map.fitBounds(bounds, { animate: false, maxZoom: MAX_ZOOM, padding: targets.length ? [24, 24] : [0, 0] });
+    this.userMoved = false;
+    return true;
+  }
+
+  // Zone plus every AIS boat on the map (the "All boats" button).
+  fitAllAis() {
+    if (!this.map || !this.data || !this.ais) return;
+    const shown = this.ais.targets.filter((t) => AIS.targetOpacity(this.aisAge(t)) > 0);
+    this.fitBounds(this.baseBounds(), shown);
+    this.draw();
+  }
+
+  renderChip() {
+    const chip = this.ais && this.showAis ? AIS.statusChip(this.ais) : null;
+    this.chipEl.hidden = !chip;
+    if (!chip) return;
+    this.chipEl.textContent = this.t(chip.key, chip.vars);
+    this.chipEl.classList.toggle("alert", chip.alert);
   }
 
   renderBar() {
@@ -377,6 +426,12 @@ export class AnchorZoneMap {
         this.draw();
       });
       nodes.push(toggle);
+      if (this.showAis && this.ais.targets.length) {
+        const all = el("button", this.t("aisFitAll"));
+        all.dataset.act = "ais-fit";
+        all.addEventListener("click", () => this.fitAllAis());
+        nodes.push(all);
+      }
     }
     const d = this.data;
     const info = el("span", "", "info");
@@ -403,6 +458,7 @@ export class AnchorZoneMap {
     if (this.tilesFailed) add(this.t("basemap"), "warn");
     nodes.push(info);
     this.bar.replaceChildren(...nodes);
+    this.renderChip();
   }
 
   // ------------------------------------------------------------------ drawing
@@ -491,7 +547,7 @@ export class AnchorZoneMap {
   }
 
   heatSprite(radius) {
-    const r = Math.max(3, Math.round(radius));
+    const r = AIS.spriteRadius(radius, HEAT_MAX_PX);
     if (this.sprite && this.sprite.r === r) return this.sprite;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 2 * r;
@@ -505,16 +561,51 @@ export class AnchorZoneMap {
     return this.sprite;
   }
 
+  // The heat layer is rendered once per zoom and sample set in projected pixels; a pan or a redraw
+  // only places that image. Every sample is drawn, so time spent in one spot still builds up heat.
   drawHeatmap(ctx) {
     if (!this.samples.length) return;
+    const zoom = this.map.getZoom();
     const s0 = this.samples[0];
-    const { r, canvas } = this.heatSprite(this.metersToPx(s0[2], s0[3], HEAT_RADIUS_M));
-    const size = this.map.getSize();
-    for (const s of this.samples) {
-      const [x, y] = this.pt(s[2], s[3]);
-      if (x < -r || y < -r || x > size.x + r || y > size.y + r) continue;
-      ctx.drawImage(canvas, x - r, y - r);
+    const sprite = this.heatSprite(this.metersToPx(s0[2], s0[3], HEAT_RADIUS_M));
+    const last = this.samples[this.samples.length - 1];
+    const key = `${this.sessionId}|${zoom}|${sprite.r}|${this.samples.length}|${s0[0]}|${last[0]}`;
+    if (!this.heatCache || this.heatCache.key !== key) this.heatCache = this.buildHeat(zoom, sprite, key);
+    const cache = this.heatCache;
+    if (cache.canvas) {
+      const [x, y] = this.pt(cache.origin.lat, cache.origin.lng);
+      ctx.drawImage(cache.canvas, x, y);
+      return;
     }
+    const size = this.map.getSize();
+    const points = this.samples.map((s) => this.pt(s[2], s[3]));
+    AIS.drawHeatPoints(ctx, points, sprite, 0, 0, size.x, size.y, 0);
+  }
+
+  buildHeat(zoom, sprite, key) {
+    const { r } = sprite;
+    const projected = this.samples.map((s) => this.map.project([s[2], s[3]], zoom));
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of projected) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    const width = Math.ceil(maxX - minX) + 2 * r;
+    const height = Math.ceil(maxY - minY) + 2 * r;
+    if (width > HEAT_CACHE_MAX_PX || height > HEAT_CACHE_MAX_PX) return { key, canvas: null };
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, width);
+    canvas.height = Math.max(1, height);
+    const ox = minX - r;
+    const oy = minY - r;
+    const points = projected.map((p) => [p.x - ox, p.y - oy]);
+    AIS.drawHeatPoints(canvas.getContext("2d"), points, sprite, 0, 0, canvas.width, canvas.height, 0);
+    return { key, canvas, origin: this.map.unproject([ox, oy], zoom) };
   }
 
   drawTrack(ctx) {
@@ -593,6 +684,8 @@ export class AnchorZoneMap {
       now: res.ais_now,
       receivedAt: Date.now(),
       names: res.ais_names || {},
+      warnings: res.ais_warnings || {},
+      inRange: res.ais_in_range ?? null,
     };
     this.aisHistory.apply(res);
     if (this.selectedAis && !this.ais.targets.some((t) => t.id === this.selectedAis)) this.closeAisPopup();
@@ -603,7 +696,7 @@ export class AnchorZoneMap {
   }
 
   aisHeatSprite(radius) {
-    const r = Math.max(3, Math.round(radius));
+    const r = AIS.spriteRadius(radius, HEAT_MAX_PX);
     if (this.aisSprite && this.aisSprite.r === r) return this.aisSprite;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 2 * r;

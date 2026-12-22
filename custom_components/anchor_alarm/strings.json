@@ -7,6 +7,9 @@
         "data": {
           "name": "Boat name",
           "tracker": "GPS tracker"
+        },
+        "data_description": {
+          "tracker": "AIS targets (other vessels) are not listed. A tracker that reports itself as your own ship is pre-selected."
         }
       },
       "tracker_in_use": {
@@ -125,8 +128,8 @@
           "ais_drag_margin": "Neighbour drag margin"
         },
         "data_description": {
-          "ais_own_mmsi": "Your own transponder's MMSI (9 digits), so your boat is not shown as a target. Filled in from the GPS tracker when it reports one.",
-          "ais_max_targets": "Only the nearest vessels within range are shown, kept in the 12-hour history and checked for warnings.",
+          "ais_own_mmsi": "Your own transponder's MMSI (9 digits), so your boat is not shown as a target. Enter it by hand; it is filled in only when the GPS tracker reports an `mmsi` attribute.",
+          "ais_max_targets": "How many of the nearest vessels the map shows. Every vessel within range (up to 50) is still tracked for the 12-hour history and the warnings.",
           "ais_range": "Vessels farther from the bow than this are not shown.",
           "ais_proximity_distance": "Warn when an AIS vessel stays this close to the bow for a minute while anchored. Warning only; it never raises the anchor alarm.",
           "ais_drag_margin": "Warn when an anchored neighbour moves this far outside its estimated swing circle and keeps closing on you."
@@ -561,6 +564,9 @@
           },
           "nearest_distance": {
             "name": "Nearest distance"
+          },
+          "distance_unit": {
+            "name": "Distance unit"
           }
         }
       },
@@ -572,6 +578,9 @@
           },
           "nearest_distance": {
             "name": "Nearest distance"
+          },
+          "distance_unit": {
+            "name": "Distance unit"
           }
         }
       }

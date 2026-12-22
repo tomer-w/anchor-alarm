@@ -46,6 +46,30 @@ export function labelText(target) {
   return target.name || `AIS …${String(target.mmsi).slice(-3)}`;
 }
 
+// Default map fit: the closest live neighbours.
+export const FIT_MAX_M = 200;
+export const FIT_COUNT = 3;
+
+/** Live targets the default map view should include: the nearest few within FIT_MAX_M. */
+export function fitTargets(targets, ageOf, maxM = FIT_MAX_M, count = FIT_COUNT) {
+  return targets
+    .filter((t) => t.dist !== null && t.dist !== undefined && t.dist <= maxM && ageOf(t) < AIS_FADE_S)
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, count);
+}
+
+/**
+ * Header chip for the AIS state: warnings first (alert), else how many boats are in range.
+ * Returns {key, vars, alert} for translation, or null when there is nothing to show.
+ */
+export function statusChip(ais) {
+  const warnings = ais.warnings || {};
+  if (warnings.ais_neighbour_drag) return { key: "aisChipDrag", vars: {}, alert: true };
+  if (warnings.ais_proximity) return { key: "aisChipClose", vars: { count: warnings.ais_proximity }, alert: true };
+  const count = ais.inRange ?? ais.targets.length;
+  return { key: count ? "aisChipCount" : "aisChipNone", vars: { count }, alert: false };
+}
+
 /** Ids of targets to label: the nearest few at high zoom, and always the selected one. */
 export function labelIds(targets, zoom, selectedId, max = LABEL_MAX) {
   const ids = new Set();
@@ -143,6 +167,33 @@ export class AisHistoryBuffer {
   }
 }
 
+/** Heat sprite radius in pixels: at least 3, at most `maxPx`, whatever the zoom. */
+export function spriteRadius(radiusPx, maxPx) {
+  const r = Number.isFinite(radiusPx) ? Math.round(radiusPx) : 3;
+  return Math.min(maxPx, Math.max(3, r));
+}
+
+/**
+ * Draw a heat sprite at each [x, y] point inside the box, once per `cell`-pixel grid cell
+ * (every point when `cell` is 0). Returns the number of sprites drawn.
+ */
+export function drawHeatPoints(ctx, points, sprite, minX, minY, maxX, maxY, cell = 2) {
+  const { r, canvas } = sprite;
+  const seen = new Set();
+  let drawn = 0;
+  for (const [x, y] of points) {
+    if (x < minX - r || y < minY - r || x > maxX + r || y > maxY + r) continue;
+    if (cell > 0) {
+      const key = Math.floor(x / cell) * 100003 + Math.floor(y / cell);
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    ctx.drawImage(canvas, x - r, y - r);
+    drawn += 1;
+  }
+  return drawn;
+}
+
 /**
  * Draw AIS history (heatmap and/or tracks). Heatmap points are culled to the view and
  * de-duplicated on a `cell`-pixel grid, so cost follows the visible area, not the row count.
@@ -151,18 +202,11 @@ export class AisHistoryBuffer {
 export function drawAisHistory(ctx, history, project, size, mode, sprite, hidden = new Set(), cell = 2) {
   let drawn = 0;
   if (mode !== "track" && sprite) {
-    const { r, canvas } = sprite;
-    const seen = new Set();
+    const points = [];
     for (const row of history.rows) {
-      if (hidden.has(row.mmsi)) continue;
-      const [x, y] = project(row.m);
-      if (x < -r || y < -r || x > size.x + r || y > size.y + r) continue;
-      const key = Math.floor(x / cell) * 100003 + Math.floor(y / cell);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      ctx.drawImage(canvas, x - r, y - r);
-      drawn += 1;
+      if (!hidden.has(row.mmsi)) points.push(project(row.m));
     }
+    drawn = drawHeatPoints(ctx, points, sprite, 0, 0, size.x, size.y, cell);
   }
   if (mode !== "heatmap") {
     ctx.save();

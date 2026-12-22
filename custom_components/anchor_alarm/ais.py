@@ -78,24 +78,36 @@ class AisIndex:
         lon: float,
         now: float,
         range_m: float,
-        limit: int,
+        limit: int | None = None,
         exclude_mmsi: set[str] | frozenset[str] = frozenset(),
         exclude_entities: set[str] | frozenset[str] = frozenset(),
     ) -> list[Nearby]:
-        """Targets within range, not hidden, nearest first, capped to ``limit``."""
+        """Targets within range, not hidden: live ones nearest first, then stale ones; capped to ``limit``.
+
+        Live boats rank first so boats that stopped reporting never crowd them out of a cap.
+        """
         found: list[Nearby] = []
         for target in self.targets.values():
             if target.mmsi in exclude_mmsi or target.entity_id in exclude_entities:
                 continue
-            age = max(0.0, now - target.last_seen)
-            if age >= c.AIS_HIDE_S:
-                continue
-            distance = haversine(lat, lon, target.lat, target.lon)
-            if distance > range_m:
-                continue
-            found.append(Nearby(target, distance, initial_bearing(lat, lon, target.lat, target.lon), age))
-        found.sort(key=lambda n: n.distance)
-        return found[: max(0, limit)]
+            item = self._seen_from(target, lat, lon, now)
+            if item is not None and item.distance <= range_m:
+                found.append(item)
+        found.sort(key=lambda n: (not n.fresh, n.distance))
+        return found if limit is None else found[: max(0, limit)]
+
+    def locate(self, entity_id: str, lat: float, lon: float, now: float) -> Nearby | None:
+        """One indexed, not hidden target seen from (lat, lon), whatever its range."""
+        target = self.targets.get(entity_id)
+        return None if target is None else self._seen_from(target, lat, lon, now)
+
+    @staticmethod
+    def _seen_from(target: AisTarget, lat: float, lon: float, now: float) -> Nearby | None:
+        age = max(0.0, now - target.last_seen)
+        if age >= c.AIS_HIDE_S:
+            return None
+        distance = haversine(lat, lon, target.lat, target.lon)
+        return Nearby(target, distance, initial_bearing(lat, lon, target.lat, target.lon), age)
 
 
 class BoatTrack:
@@ -361,6 +373,10 @@ class AisWarningEvaluator:
         """Whether any target has this warning active."""
         return bool(self.active[warning])
 
+    def warned(self) -> set[str]:
+        """Entity ids with any warning active."""
+        return {entity_id for active in self.active.values() for entity_id in active}
+
     def reset(self) -> list[AisChange]:
         """Forget everything (not Anchored); returns the warnings that ended."""
         changes = [
@@ -386,11 +402,12 @@ class AisWarningEvaluator:
         seen = {item.target.entity_id for item in view}
         for entity_id in list(self._state):
             if entity_id not in seen:
-                # Hidden (silent ≥ 10 min, unavailable, gone) or out of view: the warning ends.
+                # Hidden (silent ≥ 10 min, unavailable, gone): the warning ends. Its last distance
+                # is no longer current, so the change carries none.
                 del self._state[entity_id]
                 for warning, active in self.active.items():
-                    if (old := active.pop(entity_id, None)) is not None:
-                        changes.append(AisChange(warning, False, entity_id, old))
+                    if active.pop(entity_id, None) is not None:
+                        changes.append(AisChange(warning, False, entity_id, None))
         for item in view:
             state = self._state.setdefault(item.target.entity_id, _Watch())
             changes.extend(self._proximity(now, item, state, proximity_m))

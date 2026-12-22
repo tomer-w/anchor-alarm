@@ -237,12 +237,15 @@ class NearestAisSensor(AnchorEntity, SensorEntity):
     def _update_from_runtime(self) -> None:
         ais = self.runtime.ais
         nearest = ais.nearest if ais is not None else None
-        self._attr_native_value = None if nearest is None else round(nearest.distance, 1)
+        # A whole number in the user's unit: converting metres would publish long floats (49.2125…).
+        self._attr_native_unit_of_measurement = self.runtime.length_unit
+        self._attr_native_value = None if nearest is None else self.runtime.length_value(nearest.distance)
         self._attr_extra_state_attributes = {
             "name": nearest.target.name if nearest else None,
             "mmsi": nearest.target.mmsi if nearest else None,
             "bearing": _round(nearest.bearing, 0) if nearest else None,
-            "target_count": len(ais.view) if ais is not None else 0,
+            # Every boat in range, not only the nearest ones shown on the map.
+            "target_count": ais.in_range if ais is not None else 0,
         }
 
 

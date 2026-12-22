@@ -20,7 +20,11 @@ import {
   drawAisCircles,
   drawAisHistory,
   drawAisTargets,
+  drawHeatPoints,
+  fitTargets,
   hitTest,
+  spriteRadius,
+  statusChip,
   labelIds,
   labelText,
   makeProjector,
@@ -328,4 +332,79 @@ test("AIS swing circle tints only when it reaches our zone", () => {
   ]);
   assert.equal(calls.fill || 0, 1);
   assert.equal(calls.stroke, 2);
+});
+
+const addEntity = (hass, domain, key) => {
+  const id = `${domain}.boat_${key}`;
+  hass.entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: "dev1", translation_key: key };
+  hass.states[id] = { state: "x", attributes: {} };
+};
+
+test("strategy adds a Neighbours (AIS) card and a larger map only when AIS is enabled", () => {
+  const plain = generateDashboard(fakeHass()).views[0];
+  assert.equal(plain.max_columns, undefined);
+  assert.equal(plain.cards[0].map_height, undefined);
+  assert.ok(!plain.cards.some((c) => c.title === "Neighbours (AIS)"));
+
+  const hass = fakeHass();
+  addEntity(hass, "sensor", "nearest_ais_vessel");
+  addEntity(hass, "binary_sensor", "ais_proximity");
+  addEntity(hass, "binary_sensor", "ais_neighbour_drag");
+  addEntity(hass, "switch", "ais_notifications");
+  const view = generateDashboard(hass).views[0];
+  assert.equal(view.max_columns, 2);
+  assert.equal(view.cards[0].map_height, 520);
+  // Right after the map, so it stacks under it on a phone.
+  const card = view.cards[1];
+  assert.equal(card.title, "Neighbours (AIS)");
+  assert.deepEqual(card.entities.map((r) => r.entity), [
+    "sensor.boat_nearest_ais_vessel",
+    "binary_sensor.boat_ais_proximity",
+    "binary_sensor.boat_ais_neighbour_drag",
+    "switch.boat_ais_notifications",
+  ]);
+});
+
+test("heat sprites stay small at any zoom and overlapping points draw once", () => {
+  assert.equal(spriteRadius(2, 40), 3);
+  assert.equal(spriteRadius(13.4, 40), 13);
+  assert.equal(spriteRadius(900, 40), 40); // zoom far past the tiles used to make huge sprites
+  assert.equal(spriteRadius(Number.NaN, 40), 3);
+  const calls = [];
+  const ctx = { drawImage: (...args) => calls.push(args) };
+  const sprite = { r: 4, canvas: {} };
+  const points = [[10, 10], [10.5, 10.4], [50, 50], [-100, 5]];
+  assert.equal(drawHeatPoints(ctx, points, sprite, 0, 0, 100, 100), 2);
+  assert.deepEqual(calls.map((c) => [c[1], c[2]]), [[6, 6], [46, 46]]);
+  assert.equal(drawHeatPoints(ctx, points, sprite, 0, 0, 100, 100, 0), 3); // own heatmap keeps every sample
+});
+
+test("default AIS fit takes the closest live boats within 200 m", () => {
+  const ages = { a: 10, b: 400, c: 20, d: 30, e: 5 };
+  const targets = [
+    { id: "a", dist: 150 },
+    { id: "b", dist: 40 }, // faded
+    { id: "c", dist: 60 },
+    { id: "d", dist: 250 }, // too far
+    { id: "e", dist: 90 },
+  ];
+  assert.deepEqual(fitTargets(targets, (t) => ages[t.id]).map((t) => t.id), ["c", "e", "a"]);
+  assert.deepEqual(fitTargets(targets, (t) => ages[t.id], 200, 2).map((t) => t.id), ["c", "e"]);
+});
+
+test("AIS header chip: dragging, then too close, then the count in range", () => {
+  const base = { targets: [{}, {}], inRange: 7 };
+  assert.deepEqual(statusChip({ ...base, warnings: { ais_neighbour_drag: 1, ais_proximity: 2 } }), {
+    key: "aisChipDrag",
+    vars: {},
+    alert: true,
+  });
+  assert.deepEqual(statusChip({ ...base, warnings: { ais_proximity: 2 } }), {
+    key: "aisChipClose",
+    vars: { count: 2 },
+    alert: true,
+  });
+  assert.deepEqual(statusChip({ ...base, warnings: {} }), { key: "aisChipCount", vars: { count: 7 }, alert: false });
+  assert.equal(statusChip({ targets: [], inRange: 0, warnings: {} }).key, "aisChipNone");
+  assert.equal(translate("de", "aisChipClose", { count: 2 }), "AIS: 2 zu nah");
 });

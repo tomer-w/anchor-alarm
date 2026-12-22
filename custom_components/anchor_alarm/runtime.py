@@ -214,6 +214,21 @@ class BoatRuntime:
             return f"{value / FOOT_M:.0f} ft"
         return f"{value:.0f} m"
 
+    @property
+    def length_unit(self) -> str:
+        """Length unit shown to the user: ``ft`` on US installs, else ``m``."""
+        return (
+            UnitOfLength.FEET
+            if self.hass.config.units.length_unit == UnitOfLength.MILES
+            else UnitOfLength.METERS
+        )
+
+    def length_value(self, value: float | None) -> int | None:
+        """A length in metres as a whole number in ``length_unit``."""
+        if value is None:
+            return None
+        return round(value / FOOT_M) if self.length_unit == UnitOfLength.FEET else round(value)
+
     # ------------------------------------------------------------------ setup
     async def async_setup(self) -> None:
         """Load state and subscribe to inputs."""

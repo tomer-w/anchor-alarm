@@ -185,6 +185,9 @@ AIS_TICK_S = 5.0
 AIS_SAMPLE_INTERVAL_S = 60.0
 AIS_HISTORY_MAX_AGE_S = 12 * 3600.0
 AIS_HISTORY_MAX_PER_BOAT = 720
+# Boats in range that are tracked (history, swing estimates, warnings), whatever the display cap:
+# a dragging neighbour beyond the nearest boats shown still needs its history.
+AIS_TRACKED_MAX = 50
 AIS_LABEL_MAX = 30
 # Phase 2: swing-circle estimate.
 AIS_ESTIMATE_WINDOW_S = 3600.0

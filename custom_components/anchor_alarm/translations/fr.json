@@ -7,6 +7,9 @@
         "data": {
           "name": "Nom du bateau",
           "tracker": "Traceur GPS"
+        },
+        "data_description": {
+          "tracker": "Les cibles AIS (autres navires) ne sont pas proposées. Un tracker qui se déclare comme votre propre navire est présélectionné."
         }
       },
       "tracker_in_use": {
@@ -125,8 +128,8 @@
           "ais_drag_margin": "Marge de dérapage des voisins"
         },
         "data_description": {
-          "ais_own_mmsi": "Le MMSI de votre propre transpondeur (9 chiffres), pour que votre bateau n'apparaisse pas comme une cible. Repris du traceur GPS lorsqu'il en fournit un.",
-          "ais_max_targets": "Seuls les navires les plus proches dans la portée sont affichés, conservés dans l'historique de 12 heures et surveillés pour les avertissements.",
+          "ais_own_mmsi": "Le MMSI de votre propre transpondeur (9 chiffres), pour que votre bateau ne s'affiche pas comme cible. Saisissez-le vous-même ; il n'est rempli que si le tracker GPS fournit un attribut `mmsi`.",
+          "ais_max_targets": "Nombre de navires les plus proches affichés sur la carte. Chaque navire dans la portée (jusqu'à 50) reste suivi pour l'historique de 12 heures et les avertissements.",
           "ais_range": "Les navires plus éloignés de l'étrave ne sont pas affichés.",
           "ais_proximity_distance": "Avertit lorsqu'un navire AIS reste aussi près de l'étrave pendant une minute au mouillage. Simple avertissement ; il ne déclenche jamais l'alarme de mouillage.",
           "ais_drag_margin": "Avertit lorsqu'un voisin au mouillage sort de cette distance de son cercle d'évitage estimé et continue de se rapprocher."
@@ -561,6 +564,9 @@
           },
           "nearest_distance": {
             "name": "Distance la plus courte"
+          },
+          "distance_unit": {
+            "name": "Unité de distance"
           }
         }
       },
@@ -572,6 +578,9 @@
           },
           "nearest_distance": {
             "name": "Distance la plus courte"
+          },
+          "distance_unit": {
+            "name": "Unité de distance"
           }
         }
       }

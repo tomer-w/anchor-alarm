@@ -58,6 +58,8 @@ class AisWatch:
         self.index = AisIndex()
         self.history = AisHistory()
         self.view: list[Nearby] = []
+        self.tracked: list[Nearby] = []
+        self.in_range = 0
         self.view_revision = 0
         self.now_ts = 0.0
         self._view_key: tuple = ()
@@ -146,27 +148,48 @@ class AisWatch:
         """Refresh the nearby view and history; publish when something changed."""
         self.now_ts = dt_util.utcnow().timestamp() if now is None else now
         snap = self.runtime.snapshot
+        own = self.own_mmsi()
         if snap.bow_lat is None or snap.bow_lon is None:
-            view: list[Nearby] = []
+            in_range: list[Nearby] = []
         else:
-            view = self.index.nearby(
+            in_range = self.index.nearby(
                 snap.bow_lat,
                 snap.bow_lon,
                 self.now_ts,
                 self.range_m,
-                self.max_targets,
-                exclude_mmsi=self.own_mmsi(),
+                exclude_mmsi=own,
                 exclude_entities={self.runtime.tracker},
             )
+        self.in_range = len(in_range)
+        # Tracked boats get history, estimates and warnings; the nearest of them are shown.
+        tracked = in_range[: c.AIS_TRACKED_MAX]
+        view = tracked[: self.max_targets]
         self.view = view
-        self._record_history(view)
-        self._estimate(view)
+        self.tracked = tracked
+        self._record_history(tracked)
+        self._estimate(tracked)
         key = tuple((n.target, round(n.distance), self.circles.get(n.target.mmsi)) for n in view)
         if key != self._view_key:
             self._view_key = key
             self.view_revision += 1
-        self._warn(view)
+        self._warn(self._warning_candidates(tracked))
         async_dispatcher_send(self.hass, self.signal)
+
+    def _warning_candidates(self, tracked: list[Nearby]) -> list[Nearby]:
+        """Tracked boats plus warned boats that left them, seen at their current position.
+
+        A warned boat that drifts out of range or out of the tracked set keeps its clear hold;
+        only a hidden one (silent ≥ 10 min, unavailable, gone) ends the warning at once.
+        """
+        snap = self.runtime.snapshot
+        if snap.bow_lat is None or snap.bow_lon is None:
+            return tracked
+        present = {n.target.entity_id for n in tracked}
+        extra = []
+        for entity_id in sorted(self.warnings.warned() - present):
+            if (item := self.index.locate(entity_id, snap.bow_lat, snap.bow_lon, self.now_ts)) is not None:
+                extra.append(item)
+        return tracked + extra
 
     # ------------------------------------------------------------------ warnings (phase 3)
     def _warn(self, view: list[Nearby]) -> None:
@@ -198,7 +221,9 @@ class AisWatch:
                     "warning": change.warning,
                     "active": change.active,
                     "target_entity_id": change.entity_id,
-                    "distance": _round(change.nearby.distance) if change.nearby else None,
+                    # In the user's length unit; None when the boat was lost (no current position).
+                    "distance": self.runtime.length_value(change.nearby.distance) if change.nearby else None,
+                    "distance_unit": self.runtime.length_unit,
                 },
             )
             key = (change.warning, change.entity_id)
@@ -261,19 +286,20 @@ class AisWatch:
         distances = [item.distance for item in active.values()]
         return {
             "targets": sorted(active),
-            "nearest_distance": _round(min(distances)) if distances else None,
+            "nearest_distance": self.runtime.length_value(min(distances)) if distances else None,
+            "distance_unit": self.runtime.length_unit,
         }
 
-    def _record_history(self, view: list[Nearby]) -> None:
+    def _record_history(self, tracked: list[Nearby]) -> None:
         engine = self.runtime.engine
         session_id = self.runtime.snapshot.session_id if engine.armed else None
         if session_id != self.history.session_id:
             self.history.reset(session_id)
         if session_id is None:
             return
-        nearest = {n.target.mmsi for n in view}
-        for item in view:
-            self.history.record(item.target, nearest, self.max_targets)
+        nearest = {n.target.mmsi for n in tracked}
+        for item in tracked:
+            self.history.record(item.target, nearest, c.AIS_TRACKED_MAX)
         self.history.trim(self.now_ts)
 
     def reference_rode(self) -> float:
@@ -317,8 +343,8 @@ class AisWatch:
     # ------------------------------------------------------------------ outputs
     @property
     def nearest(self) -> Nearby | None:
-        """Closest target in range, if any."""
-        return self.view[0] if self.view else None
+        """Closest target in range, if any, including one that has gone quiet but is not hidden."""
+        return min(self.tracked, key=lambda n: n.distance) if self.tracked else None
 
     @property
     def status(self) -> str:
@@ -387,6 +413,8 @@ class AisWatch:
             "ais_samples": [row for row in rows if readable.get(str(row[2]))],
             "ais_names": names,
             "ais_max_age": history.max_age,
+            "ais_in_range": self.in_range,
+            "ais_warnings": {w: len(self.warnings.active[w]) for w in c.AIS_WARNINGS},
         }
         if rev != self.view_revision:
             result["ais"] = [self.target_payload(n) for n in self.view if can_read(n.target.entity_id)]
@@ -396,6 +424,8 @@ class AisWatch:
         """Counts only: no MMSIs, names or positions."""
         return {
             "indexed": len(self.index.targets),
+            "in_range": self.in_range,
+            "tracked": len(self.tracked),
             "shown": len(self.view),
             "stale": sum(1 for n in self.view if age_class(n.age) == AGE_STALE),
             "history_boats": len(self.history.tracks),

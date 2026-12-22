@@ -26,6 +26,10 @@ export function findBoats(hass, platform = DOMAIN) {
 
 // Rows show only the entity's own name; the view title already names the boat.
 const ENTITY_NAME = { type: "entity" };
+export const AIS_MAP_HEIGHT = 520;
+
+// AIS entities exist only while AIS is enabled for the boat.
+export const hasAis = (boat) => Boolean(boat.entities["sensor.nearest_ais_vessel"]);
 
 const pick = (boat, keys) =>
   keys
@@ -50,8 +54,12 @@ export function boatCards(boat, lang = "en") {
   const t = (key) => translate(lang, key);
   const e = boat.entities;
   const cards = [];
+  const ais = hasAis(boat);
   if (e["sensor.anchor_location"]) {
-    cards.push({ type: "custom:anchor-alarm-map-card", entity: e["sensor.anchor_location"], title: boat.name });
+    const map = { type: "custom:anchor-alarm-map-card", entity: e["sensor.anchor_location"], title: boat.name };
+    // A 500 m anchorage needs more room than the zone alone.
+    if (ais) map.map_height = AIS_MAP_HEIGHT;
+    cards.push(map);
   }
   if (e["button.snooze_alarm"] && e["sensor.alarm_level"]) {
     cards.push({
@@ -59,6 +67,16 @@ export function boatCards(boat, lang = "en") {
       conditions: [{ entity: e["sensor.alarm_level"], state: "critical" }],
       card: press({ entity: e["button.snooze_alarm"] }),
     });
+  }
+  // Right after the map, so it stacks under it on a phone.
+  const neighbours = pick(boat, [
+    "sensor.nearest_ais_vessel",
+    "binary_sensor.ais_proximity",
+    "binary_sensor.ais_neighbour_drag",
+    "switch.ais_notifications",
+  ]);
+  if (ais && neighbours.length) {
+    cards.push({ type: "entities", title: t("neighbours"), entities: neighbours, state_color: true });
   }
   const status = pick(boat, [
     "sensor.anchor_watch_state",
@@ -160,6 +178,8 @@ export function generateDashboard(hass, title) {
       title: boat.name,
       path: `boat-${slug(boat.name)}-${boat.deviceId.slice(0, 6)}`,
       icon: "mdi:anchor",
+      // Fewer, wider columns give the AIS map room on a desktop; phones still get one column.
+      ...(hasAis(boat) ? { max_columns: 2 } : {}),
       cards: boatCards(boat, lang),
     })),
   };
