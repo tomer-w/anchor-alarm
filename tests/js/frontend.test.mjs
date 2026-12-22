@@ -18,6 +18,7 @@ import {
   AisHistoryBuffer,
   circleOverlapsZone,
   drawAisCircles,
+  circleStyle,
   drawAisHistory,
   drawAisTargets,
   drawHeatPoints,
@@ -327,11 +328,20 @@ test("AIS swing circle tints only when it reaches our zone", () => {
   const { ctx, calls } = recordingCtx();
   drawAisCircles(ctx, [
     { x: 10, y: 10, rPx: 20, kind: "swing", overlap: true, opacity: 1 },
-    { x: 10, y: 10, rPx: 20, kind: "footprint", overlap: false, opacity: 1 },
+    { x: 10, y: 10, rPx: 20, kind: "guess", conf: 0, overlap: false, opacity: 1 },
     { x: 10, y: 10, rPx: 20, kind: "swing", overlap: true, opacity: 0 },
   ]);
   assert.equal(calls.fill || 0, 1);
   assert.equal(calls.stroke, 2);
+});
+
+test("AIS guessed swing circles are dotted and lighter until fitted", () => {
+  const guess = circleStyle("guess", 0);
+  const half = circleStyle("guess", 0.5);
+  const fitted = circleStyle("swing", 1);
+  assert.deepEqual(guess.dash, [2, 4]);
+  assert.deepEqual(fitted.dash, [6, 4]);
+  assert.ok(guess.alpha < half.alpha && half.alpha < fitted.alpha);
 });
 
 const addEntity = (hass, domain, key) => {

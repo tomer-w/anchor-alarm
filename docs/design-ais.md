@@ -22,7 +22,7 @@ Status: **draft for approval**. It covers Phases 1–3 of the approved AIS requi
 | AIS heatmap and track | Yes. The existing Heatmap / Track / Both buttons apply to AIS boats too, in a distinct colour | One consistent control; no new UI concepts |
 | Fade and hide | Faded from **6 min** since `last_seen`; hidden from **10 min**, or as soon as the tracker is `unavailable` (both fixed) | The approved retention policy. Anchor Alarm hides at 10 min too, so a source that never marks targets unavailable still behaves |
 | Nearest-distance sensor | **Ships in Phase 1** | Cheap, and users can build automations before Phase 3 exists |
-| Swing-circle estimate | Projection along the bow with a **reference rode**; falls back to an observed **footprint** circle (see Phase 2) | Uses only the data AIS really gives; always labelled "estimated" |
+| Swing-circle estimate | Shown at once as a **guess** from our suggested rode, then blended into a circle **fitted** from the boat's track over 15 min (see Phase 2) | Gives a useful picture immediately and improves with real data; always labelled as an estimate |
 | Proximity threshold | **30 m** default (option 10–200 m), bow to target antenna | Larger than GPS error plus a typical antenna offset; small enough to mean "too close" |
 | Proximity confirm and clear | Condition holds **60 s** on fresh data to raise; distance stays above **threshold + 10 m for 60 s** to clear | Mirrors the existing confirm and clear hysteresis; Class A and B position reports at anchor are minutes apart, so time-based confirmation is fairer than counting reports |
 | Drag margin | **15 m** beyond the neighbour's estimated swing circle, **and** its range to us has shrunk **≥ 10 m over 5 min**, confirmed on **2 consecutive reports** | Both conditions together cut false alarms from a poor estimate |
@@ -177,26 +177,27 @@ These are setup-time choices, so they live in the options flow rather than as nu
 
 **History:** the estimator reads the last 60 min of the tracked boat's AIS history (see Phase 1). Boats that aren't tracked get no circle.
 
-**Anchored candidates:** `nav_status` 1 or 5, or every SOG in the last 10 min under 0.5 kn. A candidate needs ≥ 15 min of history and ≥ 5 samples before it gets a circle, which allows for 3 min reporting at anchor.
+**Anchored candidates:** `nav_status` 1 or 5, or the current SOG and every SOG in the last 10 min under 0.5 kn. A candidate gets a circle from its first report; there is no display warm-up.
 
-**Estimate:**
+**Reference rode `R`:** our own suggested rode, the value the **Suggested rode** sensor shows (neighbours usually lie in similar depth). Without one, our estimated rode while Anchored; otherwise 30 m.
 
-1. **Reference rode `R`:** our own estimated rode while Anchored (neighbours usually lie in similar depth). Otherwise 30 m.
-2. **With heading** (an anchored bow points roughly at its anchor):
-   - project each sample's position along its heading by `R`;
-   - the estimated anchor is the **component-wise median** of those points;
-   - radius = `R + length/2`; `kind: "swing"`.
+**Display circle (guess, then refined):**
 
-   The median is robust, and as the wind swings the boat the projections converge on the real anchor.
-3. **Without heading:**
-   - centre = centroid of the samples;
-   - radius = the 90th-percentile distance from the centroid, plus `length/2`, at least 10 m;
-   - `kind: "footprint"`. This is the observed area, not a claimed anchor.
-4. **Lag:** for drag detection in Phase 3, the estimate uses only samples **older than 10 min**, so recent movement shows up as departure from the estimate instead of dragging the estimate along.
+1. **Guess** (`kind: "guess"`, confidence 0), at once:
+   - radius = `R + length/2`;
+   - centre = the boat's position projected along its reported heading by `R` (an anchored bow points roughly at its anchor), or the boat's own position when it reports no heading.
+2. **Fit** from the observed samples in the window:
+   - with headings on at least half of them: the **component-wise median** of each sample's position projected along its heading by `R`; radius `R + length/2`. As the wind swings the boat, the projections converge on the real anchor;
+   - without headings: the **centroid** of the samples; radius = the 90th-percentile distance from the centroid plus `length/2`, at least 10 m.
+3. **Blend:** confidence `w = min(1, span / 15 min) × min(1, samples / 5)`. Centre and radius move linearly from the guess to the fit as `w` grows, so the circle never jumps. At `w = 1` the circle is refined (`kind: "swing"`).
 
-**WS:** each target may carry `circle: {lat, lon, r, kind}`.
+The old dotted "observed area" footprint is gone from the map; the refined circle replaces it.
 
-**Card:** a dashed circle; a filled tint when it overlaps our zone outline (display only). Footprints are dotted. The popup says "estimated".
+**Drag estimate (Phase 3 only):** separate from the display circle and unchanged. It uses only samples **older than 10 min**, needs ≥ 15 min of history and ≥ 5 samples, and only its heading-based `swing` form can raise a drag warning (the no-heading form, `footprint`, never does). Recent movement therefore shows up as departure from the estimate instead of dragging it along, and the guess can never cause a warning.
+
+**WS:** each target may carry `circle: {lat, lon, r, kind, conf}` with `kind` `guess` or `swing` and `conf` the blend weight 0–1.
+
+**Card:** a guess is dotted and light, getting stronger as `conf` grows; a refined circle is dashed. A filled tint marks a circle that overlaps our zone (display only). The popup says "guessed from your rode" or "fitted from its track".
 
 **Alarm fit:** none. Display only.
 
@@ -207,7 +208,7 @@ These are setup-time choices, so they live in the options flow rather than as nu
 | Warning | Raise | Clear |
 |---|---|---|
 | `ais_proximity` | A target within `ais_proximity_distance` of the bow, continuously for 60 s | Above distance + 10 m for 60 s, or the target is hidden (≥ 10 min old, unavailable or gone). A warned boat that leaves range or the tracked set is still evaluated at its current position, so the hold applies |
-| `ais_neighbour_drag` | The target has a `swing` estimate (not `footprint`), is outside it by ≥ `ais_drag_margin`, **and** its range to us fell by ≥ 10 m over the last 5 min, on 2 consecutive reports | Back inside the estimate + margin/2, or its range has not decreased for 10 min, or the target is hidden |
+| `ais_neighbour_drag` | The target has a heading-based lagged `swing` estimate (not the display guess or the no-heading `footprint`), is outside it by ≥ `ais_drag_margin`, **and** its range to us fell by ≥ 10 m over the last 5 min, on 2 consecutive reports | Back inside the estimate + margin/2, or its range has not decreased for 10 min, or the target is hidden |
 
 A target that goes **stale** (6–10 min) keeps any active warning latched, but cannot raise a new one. Losing the signal is not proof the danger has passed.
 
@@ -244,7 +245,7 @@ Targets are created when a scenario needs them and removed from the entity regis
 
 | Scenario | What it shows |
 |---|---|
-| `ais_anchorage` | 8 anchored targets swinging with the simulated wind for 30 min (swing circles appear after 15 min), plus the own-ship echo at our position (exclusion check) |
+| `ais_anchorage` | 8 anchored targets swinging with the simulated wind for 30 min (guessed swing circles appear at once and are fully fitted after 15 min), plus the own-ship echo at our position (exclusion check) |
 | `ais_neighbour_drag` | One neighbour lies to its anchor upwind of us for 27 min, then drags toward us at 0.5 kn; raises `ais_neighbour_drag`, then `ais_proximity` |
 | `ais_passing` | A vessel at 1 kn passes 15 m from us over 400 m; raises and clears `ais_proximity` |
 | `ais_stale` | Two targets report, then go silent: faded at 6 min, hidden at 10 min, then unavailable and removed |
@@ -269,7 +270,7 @@ Each scenario uses the anchored prelude, so it needs a bound watch like the exis
   - adapter parsing and edge cases (511 heading, int MMSI, missing `last_seen`, own-ship exclusion);
   - range filter, cap and age classes;
   - AIS history: sampling interval, eviction, the 12 h and per-boat bounds, empty after a reload, and clearing at session end;
-  - swing and footprint estimates;
+  - guessed, blended and fitted swing circles, and the lagged drag estimate;
   - the evaluator's raise, clear, stale-latch and cool-down rules;
   - the WS payload, including `ais_rev` and permission filtering;
   - entities only existing when AIS is enabled;

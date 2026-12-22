@@ -747,6 +747,7 @@ export class AnchorZoneMap {
           y: cy,
           rPx: this.metersToPx(t.circle.lat, t.circle.lon, t.circle.r),
           kind: t.circle.kind,
+          conf: t.circle.conf,
           overlap: AIS.circleOverlapsZone(t.circle, zone),
           opacity,
         });
@@ -803,7 +804,7 @@ export class AnchorZoneMap {
     const nav = this.navText(target.nav);
     if (nav) line(nav);
     if (target.circle) {
-      const key = target.circle.kind === "swing" ? "aisSwing" : "aisFootprint";
+      const key = target.circle.kind === "guess" ? "aisGuess" : "aisSwing";
       line(this.t(key, { radius: this.formatLength(target.circle.r) }));
     }
     line(this.t("aisAge", { minutes: Math.round(this.aisAge(target) / 60) }));

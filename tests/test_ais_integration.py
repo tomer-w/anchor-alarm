@@ -195,11 +195,16 @@ async def test_swing_circle_on_map(hass: HomeAssistant, clock: FakeClock, hass_w
         ais_target(hass, 1, 30, bearing=(heading + 180) % 360, age=0, origin=anchor, heading=heading)
         await hass.async_block_till_done()
         runtime.ais.tick()
+        if step == 0:
+            # Shown at once as a guess from our rode, before any history builds up.
+            first = runtime.ais.circles["999000001"]
+            assert first.kind == "guess" and first.radius == pytest.approx(c.AIS_DEFAULT_RODE_M + 6)
+            assert not runtime.ais.lagged
         clock.tick(61)
     client = await hass_ws_client(hass)
     result = await _map(hass, client, entry)
     circle = result["ais"][0]["circle"]
-    assert circle["kind"] == "swing"
+    assert circle["kind"] == "swing" and circle["conf"] == 1
     assert circle["r"] == pytest.approx(c.AIS_DEFAULT_RODE_M + 6)
     assert haversine(circle["lat"], circle["lon"], *anchor) < 2
     assert runtime.ais.diagnostics()["circles"] == 1

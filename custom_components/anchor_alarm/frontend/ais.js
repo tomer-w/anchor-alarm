@@ -256,7 +256,14 @@ export function circleOverlapsZone(circle, zone) {
   return haversine(circle.lat, circle.lon, zone.latitude, zone.longitude) < circle.r + zone.radius;
 }
 
-/** Draw estimated swing circles (dashed) and footprints (dotted). Items: {x, y, rPx, kind, overlap, opacity}. */
+/** Stroke style of a swing circle: a rode-based guess is dotted and light; a fitted one is dashed. */
+export function circleStyle(kind, conf) {
+  const c = Number.isFinite(conf) ? Math.min(1, Math.max(0, conf)) : 1;
+  if (kind === "guess") return { dash: [2, 4], alpha: 0.35 + 0.35 * c };
+  return { dash: [6, 4], alpha: 0.8 };
+}
+
+/** Draw swing circles: guesses dotted and light, fitted estimates dashed. Items: {x, y, rPx, kind, conf, overlap, opacity}. */
 export function drawAisCircles(ctx, items) {
   ctx.save();
   ctx.lineWidth = 1.5;
@@ -264,14 +271,15 @@ export function drawAisCircles(ctx, items) {
   ctx.fillStyle = AIS_COLORS.circle;
   for (const it of items) {
     if (it.opacity <= 0 || !(it.rPx > 0.5)) continue;
+    const style = circleStyle(it.kind, it.conf);
     ctx.beginPath();
     ctx.arc(it.x, it.y, it.rPx, 0, 2 * Math.PI);
     if (it.overlap) {
-      ctx.globalAlpha = 0.12 * it.opacity;
+      ctx.globalAlpha = 0.15 * style.alpha * it.opacity;
       ctx.fill();
     }
-    ctx.globalAlpha = 0.8 * it.opacity;
-    ctx.setLineDash(it.kind === "swing" ? [6, 4] : [2, 4]);
+    ctx.globalAlpha = style.alpha * it.opacity;
+    ctx.setLineDash(style.dash);
     ctx.stroke();
   }
   ctx.restore();

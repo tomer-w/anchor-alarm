@@ -271,7 +271,8 @@ class AisHistory:
 # ---------------------------------------------------------------------------- phase 2: swing circles
 
 KIND_SWING = "swing"
-KIND_FOOTPRINT = "footprint"
+KIND_FOOTPRINT = "footprint"  # lagged drag estimate without headings; never gates a warning
+KIND_GUESS = "guess"
 
 Sample = tuple[float, float, float, float, float]  # t, lat, lon, heading, sog (NaN = unknown)
 
@@ -330,10 +331,84 @@ def estimate_swing(
         return SwingEstimate(
             _median([p[0] for p in points]), _median([p[1] for p in points]), rode + half, KIND_SWING
         )
+    lat, lon, radius = _spread_fit(used, half)
+    return SwingEstimate(lat, lon, radius, KIND_FOOTPRINT)
+
+
+def _spread_fit(used: list[Sample], half: float) -> tuple[float, float, float]:
+    """Centroid of the observed positions and their 90th-percentile spread."""
     lat = sum(s[1] for s in used) / len(used)
     lon = sum(s[2] for s in used) / len(used)
     spread = _percentile([haversine(lat, lon, s[1], s[2]) for s in used], 0.9)
-    return SwingEstimate(lat, lon, max(c.AIS_FOOTPRINT_MIN_M, spread + half), KIND_FOOTPRINT)
+    return lat, lon, max(c.AIS_FOOTPRINT_MIN_M, spread + half)
+
+
+def _is_candidate(samples: list[Sample], nav_status: int | None, sog: float | None, now: float) -> bool:
+    """Reported at anchor or moored, or slow now and over every recent known SOG."""
+    if nav_status in (c.AIS_NAV_AT_ANCHOR, c.AIS_NAV_MOORED):
+        return True
+    recent = [s[4] for s in samples if now - c.AIS_ANCHORED_WINDOW_S <= s[0] <= now and not math.isnan(s[4])]
+    if sog is not None and not math.isnan(sog):
+        recent.append(sog)
+    return bool(recent) and max(recent) <= c.AIS_ANCHORED_SOG_KN
+
+
+@dataclass(frozen=True, slots=True)
+class DisplayCircle:
+    """Swing circle shown on the map: a rode-based ``guess`` blending into a fitted ``swing``."""
+
+    lat: float
+    lon: float
+    radius: float
+    kind: str
+    confidence: float
+
+
+def display_swing(
+    samples: list[Sample],
+    nav_status: int | None,
+    sog: float | None,
+    heading: float | None,
+    lat: float,
+    lon: float,
+    length: float | None,
+    rode: float,
+    now: float,
+) -> DisplayCircle | None:
+    """Circle to draw for an anchored or slow neighbour, from its first report on.
+
+    It starts as a guess of radius ``rode`` from the boat's current position and heading,
+    and blends toward a fit of its observed track as history builds up. Display only: the
+    drag warning uses ``estimate_swing`` with a lag instead.
+    """
+    if not _is_candidate(samples, nav_status, sog, now):
+        return None
+    half = (length or 0.0) / 2
+    if heading is not None and not math.isnan(heading):
+        g_lat, g_lon = destination(lat, lon, heading, rode)
+    else:
+        g_lat, g_lon = lat, lon
+    g_r = rode + half
+    used = [s for s in samples if now - c.AIS_ESTIMATE_WINDOW_S <= s[0] <= now]
+    weight = 0.0
+    if len(used) >= 2:
+        span = used[-1][0] - used[0][0]
+        weight = min(1.0, span / c.AIS_ESTIMATE_MIN_SPAN_S) * min(1.0, len(used) / c.AIS_ESTIMATE_MIN_SAMPLES)
+    if weight <= 0:
+        return DisplayCircle(g_lat, g_lon, g_r, KIND_GUESS, 0.0)
+    headed = [s for s in used if not math.isnan(s[3])]
+    if len(headed) >= 2 and 2 * len(headed) >= len(used):
+        points = [destination(s[1], s[2], s[3], rode) for s in headed]
+        f_lat, f_lon, f_r = _median([p[0] for p in points]), _median([p[1] for p in points]), g_r
+    else:
+        f_lat, f_lon, f_r = _spread_fit(used, half)
+    return DisplayCircle(
+        g_lat + weight * (f_lat - g_lat),
+        g_lon + weight * (f_lon - g_lon),
+        g_r + weight * (f_r - g_r),
+        KIND_SWING if weight >= 1 else KIND_GUESS,
+        round(weight, 2),
+    )
 
 
 # ---------------------------------------------------------------------------- phase 3: warnings

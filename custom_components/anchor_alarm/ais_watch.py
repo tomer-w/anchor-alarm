@@ -24,9 +24,11 @@ from .ais import (
     AisHistory,
     AisIndex,
     AisWarningEvaluator,
+    DisplayCircle,
     Nearby,
     SwingEstimate,
     age_class,
+    display_swing,
     estimate_swing,
 )
 from .ais_adapter import is_ais_tracker, parse_mmsi, parse_target
@@ -64,7 +66,7 @@ class AisWatch:
         self.now_ts = 0.0
         self._view_key: tuple = ()
         # mmsi -> estimate for display (all samples) and lagged for drag detection, with cache keys.
-        self.circles: dict[str, SwingEstimate] = {}
+        self.circles: dict[str, DisplayCircle] = {}
         self.lagged: dict[str, SwingEstimate] = {}
         self._circle_keys: dict[str, tuple] = {}
         self.warnings = AisWarningEvaluator()
@@ -303,16 +305,18 @@ class AisWatch:
         self.history.trim(self.now_ts)
 
     def reference_rode(self) -> float:
-        """Rode assumed for neighbours: ours while Anchored (similar depth), else a default."""
+        """Rode assumed for neighbours: our suggested rode (as the sensor shows), else ours, else a default."""
         snap = self.runtime.snapshot
+        if snap.suggested_rode:
+            return float(snap.suggested_rode)
         if snap.mode == c.MODE_ANCHORED and snap.rode:
             return float(snap.rode)
         return c.AIS_DEFAULT_RODE_M
 
     def _estimate(self, view: list[Nearby]) -> None:
-        """Swing estimates of the shown boats, recomputed only when their inputs changed."""
+        """Swing circles of the tracked boats, recomputed only when their inputs changed."""
         rode = round(self.reference_rode(), 1)
-        circles: dict[str, SwingEstimate] = {}
+        circles: dict[str, DisplayCircle] = {}
         lagged: dict[str, SwingEstimate] = {}
         keys: dict[str, tuple] = {}
         # The lag window slides with time, so cached estimates also expire every sample interval.
@@ -320,19 +324,26 @@ class AisWatch:
         for item in view:
             t = item.target
             track = self.history.tracks.get(t.mmsi)
-            if track is None or not len(track):
-                continue
-            key = (track.rows[-STRIDE], len(track), rode, t.nav_status, t.length, bucket)
+            size = len(track) if track is not None else 0
+            last = track.rows[-STRIDE] if size else None
+            key = (last, size, rode, t.nav_status, t.length, t.sog, t.heading, t.lat, t.lon, bucket)
             if self._circle_keys.get(t.mmsi) == key:
                 if t.mmsi in self.circles:
                     circles[t.mmsi] = self.circles[t.mmsi]
                 if t.mmsi in self.lagged:
                     lagged[t.mmsi] = self.lagged[t.mmsi]
             else:
-                samples = self.history.samples(
-                    t.mmsi, self.now_ts - c.AIS_ESTIMATE_WINDOW_S - c.AIS_ESTIMATE_LAG_S, self.now_ts
+                samples = (
+                    self.history.samples(
+                        t.mmsi, self.now_ts - c.AIS_ESTIMATE_WINDOW_S - c.AIS_ESTIMATE_LAG_S, self.now_ts
+                    )
+                    if size
+                    else []
                 )
-                if (est := estimate_swing(samples, t.nav_status, t.length, rode, self.now_ts)) is not None:
+                est = display_swing(
+                    samples, t.nav_status, t.sog, t.heading, t.lat, t.lon, t.length, rode, self.now_ts
+                )
+                if est is not None:
                     circles[t.mmsi] = est
                 lag = estimate_swing(samples, t.nav_status, t.length, rode, self.now_ts, c.AIS_ESTIMATE_LAG_S)
                 if lag is not None:
@@ -384,6 +395,7 @@ class AisWatch:
             "lon": round(est.lon, 6),
             "r": round(est.radius, 1),
             "kind": est.kind,
+            "conf": est.confidence,
         }
 
     def map_payload(

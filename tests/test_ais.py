@@ -14,6 +14,7 @@ from custom_components.anchor_alarm.ais import (
     AGE_LIVE,
     AGE_STALE,
     KIND_FOOTPRINT,
+    KIND_GUESS,
     KIND_SWING,
     AisHistory,
     AisIndex,
@@ -21,6 +22,7 @@ from custom_components.anchor_alarm.ais import (
     Nearby,
     SwingEstimate,
     age_class,
+    display_swing,
     estimate_swing,
 )
 from custom_components.anchor_alarm.ais_adapter import AisTarget, parse_mmsi, parse_target
@@ -244,6 +246,42 @@ def test_footprint_without_heading() -> None:
     assert est is not None and est.kind == KIND_FOOTPRINT
     assert est.radius >= c.AIS_FOOTPRINT_MIN_M
     assert haversine(est.lat, est.lon, LAT, LON) < 30
+
+
+def test_display_circle_guesses_at_once_then_fits_the_track() -> None:
+    # First report: no history yet, a guess from our rode along the reported heading.
+    lat, lon = destination(LAT, LON, 270, 30)
+    guess = display_swing([], c.AIS_NAV_AT_ANCHOR, 0.1, 90.0, lat, lon, 12.0, 40.0, 10_000.0)
+    assert guess is not None and guess.kind == KIND_GUESS and guess.confidence == 0
+    assert guess.radius == pytest.approx(46.0)
+    assert haversine(guess.lat, guess.lon, *destination(lat, lon, 90, 40)) < 0.5
+    # Without a heading the guess is centred on the boat.
+    blind = display_swing([], None, 0.2, None, lat, lon, None, 40.0, 10_000.0)
+    assert blind is not None and haversine(blind.lat, blind.lon, lat, lon) < 0.01 and blind.radius == 40.0
+    # A moving boat, or one with no SOG or status, gets nothing.
+    assert display_swing([], None, 4.0, 90.0, lat, lon, 12.0, 40.0, 10_000.0) is None
+    assert display_swing([], None, None, 90.0, lat, lon, 12.0, 40.0, 10_000.0) is None
+
+
+def test_display_circle_blends_toward_the_fit() -> None:
+    rows, now = _swing_samples(count=16)  # real rode 30 m around (LAT, LON)
+    _t, lat, lon, _heading, sog = rows[-1]
+    weights, dists = [], []
+    for n in (2, 4, 8, 16):
+        part = rows[:n]
+        end, p_lat, p_lon, p_heading, _sog = part[-1]
+        est = display_swing(part, None, sog, p_heading, p_lat, p_lon, 12.0, 40.0, end)
+        weights.append(est.confidence)
+        dists.append(haversine(est.lat, est.lon, LAT, LON))
+    assert weights == sorted(weights) and 0 < weights[0] < 1 and weights[-1] == 1
+    assert est.kind == KIND_SWING
+    # Fully fitted: the median projection along the headings (40 m rode on a 30 m swing) lands near the anchor.
+    assert dists[-1] < 12
+    # Without headings the refined circle is the observed spread around the centroid.
+    flat = [(t, la, lo, math.nan, s) for t, la, lo, _, s in rows]
+    fit = display_swing(flat, None, sog, None, lat, lon, 12.0, 40.0, now)
+    assert fit.kind == KIND_SWING and haversine(fit.lat, fit.lon, LAT, LON) < 30
+    assert fit.radius < 40
 
 
 def test_lagged_estimate_ignores_recent_drag() -> None:
