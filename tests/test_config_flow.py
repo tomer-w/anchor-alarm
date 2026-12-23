@@ -62,6 +62,24 @@ async def test_user_flow_tracker_picker_skips_ais_and_preselects_own_ship(hass: 
     field = next(k for k in result["data_schema"].schema if k == c.CONF_TRACKER)
     assert field.default is vol.UNDEFINED
 
+    # ha-nmea2000's full-fix tracker (PGN 129029) reports last_fix_at; it wins over the rapid one.
+    fix = "device_tracker.sim_own_fix"
+    hass.states.async_set(
+        fix,
+        "not_home",
+        {
+            "latitude": 36,
+            "longitude": -5,
+            "vessel_role": "own_ship",
+            "last_fix_at": "2026-12-23T09:00:00+00:00",
+        },
+    )
+    result = await hass.config_entries.flow.async_init(
+        c.DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    field = next(k for k in result["data_schema"].schema if k == c.CONF_TRACKER)
+    assert field.default() == fix
+
 
 async def test_user_flow_rejects_presence_tracker(hass: HomeAssistant) -> None:
     hass.states.async_set("device_tracker.router", "home", {"source_type": "router"})

@@ -1,5 +1,6 @@
 // AIS nearby vessels for the map card: pure helpers and canvas drawing (testable in node).
-import { destination, haversine } from "./geo.js";
+// Imported with this module's own ?v= so an upgrade never pairs it with a cached old geo.js.
+const { destination, haversine } = await import(`./geo.js${new URL(import.meta.url).search}`);
 
 export const AIS_FADE_S = 360;
 export const AIS_HIDE_S = 600;

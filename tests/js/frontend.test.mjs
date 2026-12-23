@@ -1,6 +1,6 @@
 // Renderer geometry and strategy tests: node --test tests/js
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -517,4 +517,28 @@ test("AIS labels are drawn last, over a halo", () => {
   const firstText = order.indexOf("strokeText");
   assert.ok(firstText > order.lastIndexOf("stroke"), "every hull is stroked before any label");
   assert.deepEqual(order.slice(firstText), ["strokeText", "fillText", "strokeText", "fillText"]);
+});
+
+test("every relative frontend import carries the module's ?v= version", () => {
+  // An unversioned import is served from HA's 31-day cache, so after an upgrade a new module could
+  // run against an old dependency (the Neighbours card showed the raw key "neighbours").
+  const dirs = [
+    new URL("../../custom_components/anchor_alarm/frontend/", import.meta.url),
+    new URL("../../simulator/custom_components/anchor_alarm_sim/frontend/", import.meta.url),
+  ];
+  const bad = [];
+  let checked = 0;
+  for (const dir of dirs) {
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".js")) continue;
+      const src = readFileSync(new URL(name, dir), "utf8");
+      for (const m of src.matchAll(/\bfrom\s+["'](\.\.?\/[^"']+)["']/g)) bad.push(`${name}: static import ${m[1]}`);
+      for (const m of src.matchAll(/\bimport\s*\(\s*(["'`])(\.\.?\/[^"'`]*)\1/g)) {
+        checked += 1;
+        if (!/\$\{(VERSION_QUERY|new URL\(import\.meta\.url\)\.search)\}$/.test(m[2])) bad.push(`${name}: import(${m[2]})`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(checked >= 8, `found ${checked} relative imports`);
 });

@@ -148,13 +148,17 @@ def _tracker_selector(hass: HomeAssistant, keep: str | None = None) -> selector.
 
 
 def _own_ship_default(hass: HomeAssistant) -> str | None:
-    """The tracker to pre-select: the only one that declares itself our own ship, if any."""
+    """The tracker to pre-select: the only one that declares itself our own ship, if any.
+
+    With several (ha-nmea2000 creates one per position PGN), prefer the only one that reports
+    ``last_fix_at``: the full GNSS fix (PGN 129029) rather than the rapid position update.
+    """
     own = [
-        s.entity_id
-        for s in hass.states.async_all("device_tracker")
-        if s.attributes.get("vessel_role") == "own_ship"
+        s for s in hass.states.async_all("device_tracker") if s.attributes.get("vessel_role") == "own_ship"
     ]
-    return own[0] if len(own) == 1 else None
+    if len(own) > 1:
+        own = [s for s in own if s.attributes.get("last_fix_at")]
+    return own[0].entity_id if len(own) == 1 else None
 
 
 def _clean(data: dict[str, Any]) -> dict[str, Any]:

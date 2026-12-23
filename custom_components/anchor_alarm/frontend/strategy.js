@@ -1,5 +1,6 @@
 // Dashboard generation for the "Anchor Watch" Community dashboard strategy.
-import { language, translate } from "./i18n.js";
+// Imported with this module's own ?v= so an upgrade never pairs it with a cached old i18n.js.
+const { language, translate } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
 export const DOMAIN = "anchor_alarm";
 

@@ -40,7 +40,7 @@ const STYLE = `
   .chip.alert { background: var(--warning-color, #f08c00); border-color: transparent; color: #fff; }
   /* flex-basis auto keeps the configured height; flex-grow still fills a fixed-height grid cell. */
   .map { position: relative; flex: 1 0 auto; min-height: 320px; height: 400px; background: #dfe7ee; }
-  .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 450; }
+  .overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
   .bar { display: flex; gap: 4px; padding: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 12px; }
   .bar button { font: inherit; border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff);
     color: var(--primary-text-color); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
@@ -191,6 +191,12 @@ export class AnchorZoneMap {
       zoomControl: true, attributionControl: true, zoomSnap: 0.25, maxZoom: MAX_ZOOM, minZoom: 2,
     });
     this.map.setView(center || [0, 0], center ? 17 : 2);
+    // The overlay lives in its own pane inside the map pane, under the popup pane (700), so popups
+    // always draw above it; as a sibling of the map pane it covered them whatever its z-index.
+    const pane = this.map.createPane("anchorOverlay");
+    pane.style.zIndex = "640";
+    pane.style.pointerEvents = "none";
+    pane.appendChild(this.canvas);
     this.map.on("move zoom resize viewreset", () => this.draw());
     this.map.on("dragstart zoomstart", (ev) => {
       if (ev && ev.originalEvent) this.userMoved = true;
@@ -509,6 +515,8 @@ export class AnchorZoneMap {
     const size = this.map.getSize();
     const dpr = window.devicePixelRatio || 1;
     const canvas = this.canvas;
+    // Panes move with the map while panning; pin the canvas to the container's top-left corner.
+    L.DomUtil.setPosition(canvas, this.map.containerPointToLayerPoint([0, 0]));
     if (canvas.width !== size.x * dpr || canvas.height !== size.y * dpr) {
       canvas.width = size.x * dpr;
       canvas.height = size.y * dpr;
