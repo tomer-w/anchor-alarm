@@ -12,6 +12,6 @@ Examples include ways for a Home Assistant user without access to a boat's entit
 
 ## Reporting a safety problem
 
-A missed, late, or false alarm is a safety problem. Open a [bug report](https://github.com/tomer-w/anchor-alarm/issues/new?template=bug_report.yml), put "Safety" in the title, and attach the boat's diagnostics file. Diagnostics redact coordinates, names, entity IDs, and notification targets.
+A missed, late, or false alarm is a safety problem. Open a [bug report](https://github.com/tomer-w/ha-anchor-alarm/issues/new?template=bug_report.yml), put "Safety" in the title, and attach the boat's diagnostics file. Diagnostics redact coordinates, names, entity IDs, and notification targets.
 
 Smart Anchor Alarm is a safety aid, not a replacement for a proper anchor watch. See [Limitations](README.md#limitations).

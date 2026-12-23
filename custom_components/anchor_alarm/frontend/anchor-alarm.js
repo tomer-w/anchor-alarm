@@ -32,7 +32,7 @@ if (!window.customStrategies.some((s) => s.type === STRATEGY_TYPE && s.strategyT
     strategyType: "dashboard",
     name: t("dashboardTitle"),
     description: t("dashboardDescription"),
-    documentationURL: "https://github.com/tomer-w/anchor-alarm",
+    documentationURL: "https://github.com/tomer-w/ha-anchor-alarm",
   });
 }
 

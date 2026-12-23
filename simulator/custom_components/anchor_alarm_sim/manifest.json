@@ -14,10 +14,10 @@
   "dependencies": [
     "http"
   ],
-  "documentation": "https://github.com/tomer-w/anchor-alarm#simulator",
+  "documentation": "https://github.com/tomer-w/ha-anchor-alarm#simulator",
   "integration_type": "device",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/tomer-w/anchor-alarm/issues",
+  "issue_tracker": "https://github.com/tomer-w/ha-anchor-alarm/issues",
   "requirements": [],
   "version": "2026.12.3"
 }

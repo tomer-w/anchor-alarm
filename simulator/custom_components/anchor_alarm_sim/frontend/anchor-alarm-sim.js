@@ -160,7 +160,7 @@ if (typeof window !== "undefined") {
       strategyType: "dashboard",
       name: translate(pageLanguage(), "title"),
       description: translate(pageLanguage(), "description"),
-      documentationURL: "https://github.com/tomer-w/anchor-alarm#simulator",
+      documentationURL: "https://github.com/tomer-w/ha-anchor-alarm#simulator",
     });
   }
 }

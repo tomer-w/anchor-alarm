@@ -22,7 +22,7 @@ Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anch
 
 ### Install through Home Assistant Marketplace
 
-1. [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tomer-w&repository=anchor-alarm&category=integration)
+1. [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tomer-w&repository=ha-anchor-alarm&category=integration)
 2. If prompted, add it as a custom repository. Select **Install** to start the integration setup.
 
 ### Manual installation (alternative)
@@ -124,7 +124,7 @@ AIS integrations write many position updates. To keep your database small, exclu
 
 Use a dedicated **Test Boat** to practice the drop/set workflow, check alerts, or see what a GPS outage looks like.
 
-1. Download [`anchor_alarm_sim.zip`](https://github.com/tomer-w/anchor-alarm/releases/latest/download/anchor_alarm_sim.zip) from the [latest release](https://github.com/tomer-w/anchor-alarm/releases/latest) and extract it into your Home Assistant configuration directory. From a checkout, you can instead copy [`simulator/custom_components/anchor_alarm_sim`](simulator/custom_components/anchor_alarm_sim) into `config/custom_components`. Either way, the result is `config/custom_components/anchor_alarm_sim/manifest.json`.
+1. Download [`anchor_alarm_sim.zip`](https://github.com/tomer-w/ha-anchor-alarm/releases/latest/download/anchor_alarm_sim.zip) from the [latest release](https://github.com/tomer-w/ha-anchor-alarm/releases/latest) and extract it into your Home Assistant configuration directory. From a checkout, you can instead copy [`simulator/custom_components/anchor_alarm_sim`](simulator/custom_components/anchor_alarm_sim) into `config/custom_components`. Either way, the result is `config/custom_components/anchor_alarm_sim/manifest.json`.
 2. Restart Home Assistant. Add **Smart Anchor Alarm Simulator** and choose a starting position. Add a separate Smart Anchor Alarm entry using the simulator's tracker and any desired simulated instruments.
 3. Scenarios drive that boat automatically when it is the only one using the simulator's tracker. If several boats use it, choose one as the **Test watch** in the simulator's **Configure** options. Every scenario refuses to start without such a watch.
 4. Hard-reload the browser (**Ctrl+Shift+R**, or **Cmd+Shift+R** on Mac), then open [**Settings → Dashboards**](https://my.home-assistant.io/redirect/lovelace_dashboards/) and add **Anchor Alarm Simulator** from the **Community dashboards** picker; its name and icon are filled in. Choose a scenario and speed (1×, 10×, or 60×), then press **Start scenario**.
@@ -153,7 +153,7 @@ Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps,
    ```
 
 2. Choose **Download diagnostics** from the affected boat's entry menu. For a map issue, open the browser's developer console, enable **Debug** or **Verbose** messages, then reproduce the issue. Copy only the `[anchor_alarm]` lines; don't attach a network capture.
-3. Attach the log and diagnostics to a [GitHub issue](https://github.com/tomer-w/anchor-alarm/issues), along with your Home Assistant and integration versions, reproduction steps, the approximate time and time zone, and what you expected to happen.
+3. Attach the log and diagnostics to a [GitHub issue](https://github.com/tomer-w/ha-anchor-alarm/issues), along with your Home Assistant and integration versions, reproduction steps, the approximate time and time zone, and what you expected to happen.
 
 The integration's traces include GPS age and accuracy, relative distances and angles, zone and alarm decisions, notification service outcomes, and persistence status. They omit exact positions, absolute bearings, notification target names, and tokens. A notify service accepting a call does not prove delivery to a device. Diagnostics include a short, redacted decision history from the current run; it resets on reload or restart. Review any files before sharing: logs from other integrations and browser/network captures can contain sensitive data.
 
