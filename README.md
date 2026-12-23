@@ -12,7 +12,9 @@ Smart Anchor Alarm turns a GPS tracker into an anchor watch. See your boat, anch
 - **Two zone shapes.** Use a circle, or a downwind sector with an inner safe circle. Let the sector follow the wind or lock it to a bearing.
 - **More than a distance alarm.** Get position warnings, confirmed boundary alarms, GPS-loss alerts, and warnings for sustained drag or wind changes.
 - **A dashboard without YAML.** See the live zone, boat heading when available, and the session track or heatmap. Try it ashore with the companion simulator.
-- **Nearby AIS vessels (optional).** Show the boats around you, their 12-hour tracks, estimated swing circles, and get a warning when a boat comes too close or a neighbour drags toward you.
+- **Nearby AIS vessels.** Show the boats around you, their 12-hour tracks, estimated swing circles, and get a warning when a boat comes too close or a neighbour drags toward you.
+
+[![Anchor Watch dashboard: the anchor zone map with your boat's green safe circle, four nearby AIS vessels with their dashed swing circles and track heatmaps off the Bequia waterfront, the Neighbours (AIS) card and the watch buttons](docs/images/ais-dashboard.png)](#ais-nearby-vessels)
 
 ## Quick start
 
@@ -62,9 +64,9 @@ After installing or updating, hard-reload the browser first (**Ctrl+Shift+R**, o
 | --- | --- |
 | [![Anchor Watch showing a wind-shaped sector downwind of the anchor in a small cove](docs/images/anchor-watch-sector.png)](docs/images/anchor-watch-sector.png) | [![Anchor Watch showing a circular safe zone and the boat's swing track in the same cove](docs/images/anchor-watch-circle.png)](docs/images/anchor-watch-circle.png) |
 
-On a phone, the map and watch status stack vertically:
+On a phone, the map, the **Neighbours (AIS)** card and the watch status stack vertically:
 
-<img src="docs/images/anchor-watch-mobile.png" alt="Mobile Anchor Watch dashboard with the wind-shaped sector above the watch status" width="360">
+<img src="docs/images/ais-mobile.png" alt="Mobile Anchor Watch dashboard: the anchor zone map with four nearby AIS vessels and their swing circles, above the Neighbours (AIS) card with the nearest vessel distance, the two AIS warnings and the notifications switch" width="360">
 
 ## Configuration reference
 
@@ -97,7 +99,13 @@ Each alarm level change fires an `anchor_alarm_level_changed` event with these f
 
 ## AIS nearby vessels
 
-On by default, including for boats set up before; upgrading turns it on once for every existing boat. Turn it off in the boat's **Configure** options, on the **AIS nearby vessels** page. Until some integration publishes AIS targets, nothing about AIS appears on the map or the generated dashboard, and no AIS warning can fire. Targets come from any integration that publishes one `device_tracker` per vessel with `vessel_role: ais_target`, an `mmsi`, and the time of the last position report in `last_seen`; [ha-nmea2000](https://github.com/tomer-w/ha-nmea2000) does this from the release that adds its **AIS trackers** option. Nothing outside Home Assistant is used.
+On by default, including for boats set up before; upgrading turns it on once for every existing boat. Turn it off in the boat's **Configure** options, on the **AIS nearby vessels** page. Until some integration publishes AIS targets, nothing about AIS appears on the map or the generated dashboard, and no AIS warning can fire. Targets come from any integration that publishes one `device_tracker` per vessel with `vessel_role: ais_target`, an `mmsi`, and the time of the last position report in `last_seen`; [ha-nmea2000](https://github.com/tomer-w/ha-nmea2000) v2026.12.4 or later does this when its **AIS trackers** option is on. Nothing outside Home Assistant is used.
+
+![Anchor Watch dashboard with AIS: your boat's green safe circle and track in the middle, four anchored neighbours (SIM ALPHA to SIM DELTA) with dashed swing circles and 12-hour track heatmaps, the Neighbours (AIS) card and the watch controls](docs/images/ais-dashboard.png)
+
+[![Close-up of the anchor zone map: four AIS neighbours, each with its estimated swing circle and the arc it has swung along, around your boat's safe circle off the Bequia shoreline](docs/images/ais-map.png)](docs/images/ais-map.png)
+
+These screenshots come from the [simulator](#simulator)'s **AIS: showcase** scenario (`ais_showcase`), so you can reproduce them with simulated boats.
 
 - **Map.** The **Anchor zone map** shows the nearest vessels within the display range (default 500 m; the nearest 20 by default, 5 to 50), with heading, a three-minute course line for moving boats, and names at close zoom. Vessels that are reporting come before ones that have gone quiet, so silent boats never push live ones off the map. Tap a vessel for its details. A vessel fades after 6 minutes without a report and disappears after 10. The default view also takes in up to three live vessels within 200 m; **All boats** fits every vessel on the map, and the **AIS** button hides or shows them. The bar under the map says how many are shown and, when the cap hides some, how many are in range; a chip in the map header shows how many vessels are in range, or **too close** and **dragging** while those warnings are on.
 - **Dashboard.** With AIS on, the **Anchor Watch** view puts a taller, full-width map on top, with a **Neighbours (AIS)** card under it (nearest vessel, the two warnings and the notifications switch). On a phone it stacks under the map.
