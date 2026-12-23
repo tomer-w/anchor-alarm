@@ -10,8 +10,8 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import (
     config_validation as cv,
@@ -20,6 +20,8 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.start import async_at_started
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
@@ -53,6 +55,8 @@ KNOT_MS = 1852.0 / 3600.0
 AIS_MOVING_KN = 0.5
 AIS_MOVING_INTERVAL_S = 10.0  # ha-nmea2000 writes at most every 10 s
 AIS_ANCHORED_INTERVAL_S = 60.0
+STATE_VERSION = 1
+SAVE_EVERY_FRAMES = 30  # while a scenario runs; a clean shutdown saves the exact frame
 
 
 @dataclass
@@ -139,6 +143,72 @@ class SimRuntime:
         self.ais: dict[int, AisPublished] = {}
         # Set by the device_tracker platform: adds AIS trackers as scenarios create them.
         self.add_ais_trackers: Callable[[list[int]], None] | None = None
+        # Last applied frame of the running scenario (None when idle), so a restart resumes it.
+        self.resume_frame: int | None = None
+        self._store: Store[dict[str, Any]] = Store(hass, STATE_VERSION, f"{DOMAIN}.state.{entry.entry_id}")
+
+    # ------------------------------------------------------------------ persistence
+    def _state_data(self) -> dict[str, Any]:
+        return {
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "accuracy": self.accuracy,
+            "values": dict(self.values),
+            "nudge_distance": self.nudge_distance,
+            "scenario": self.scenario,
+            "speed": self.speed,
+            "scenario_origin": list(self.scenario_origin),
+            "resume_frame": self.resume_frame,
+        }
+
+    @callback
+    def save(self, delay: float = 1.0) -> None:
+        """Persist the simulator state soon (flushed at shutdown if still pending)."""
+        self._store.async_delay_save(self._state_data, delay)
+
+    @callback
+    def _forget_scenario(self) -> None:
+        # HA cancels background tasks while stopping: keep the frame so the restart resumes.
+        if not self.hass.is_stopping:
+            self.resume_frame = None
+            self.save()
+
+    async def async_restore(self) -> dict[str, Any] | None:
+        """Load the last simulated position and instruments; return what was saved."""
+        try:
+            data = await self._store.async_load()
+        except Exception as err:
+            _LOGGER.warning("Ignoring unreadable simulator state: %s", err)
+            return None
+        if not isinstance(data, dict):
+            return None
+        try:
+            self.latitude, self.longitude = float(data["latitude"]), float(data["longitude"])
+            self.accuracy = float(data.get("accuracy", self.accuracy))
+            self.nudge_distance = float(data.get("nudge_distance", self.nudge_distance))
+            for key, value in (data.get("values") or {}).items():
+                if key in self.values:
+                    self.values[key] = float(value)
+            if data.get("scenario") in SCENARIOS:
+                self.scenario = data["scenario"]
+            if data.get("speed") in SPEEDS:
+                self.speed = int(data["speed"])
+            if origin := data.get("scenario_origin"):
+                self.scenario_origin = (float(origin[0]), float(origin[1]))
+        except (KeyError, TypeError, ValueError) as err:
+            _LOGGER.warning("Ignoring invalid simulator state: %s", err)
+            self.latitude, self.longitude = self.origin
+            return None
+        return data
+
+    async def async_resume(self, frame: int) -> None:
+        """Continue the saved scenario after ``frame`` (its setup actions are not replayed)."""
+        try:
+            await self.async_start(self.scenario, self.speed, resume_after=frame)
+        except ServiceValidationError as err:
+            _LOGGER.warning("Could not resume scenario %s: %s", self.scenario, err)
+            self.resume_frame = None
+            self.save()
 
     @property
     def running(self) -> bool:
@@ -169,8 +239,11 @@ class SimRuntime:
         async_dispatcher_send(self.hass, self.signal)
 
     async def async_unload(self) -> None:
-        """Stop everything."""
+        """Stop everything, keeping a running scenario to resume when set up again."""
+        frame = self.resume_frame
         await self.async_stop()
+        self.resume_frame = frame
+        await self._store.async_save(self._state_data())
         self.clear_ais()
         for unsub in self._unsubs:
             unsub()
@@ -234,6 +307,8 @@ class SimRuntime:
             self.status = "stopped"
             self.phase = None
             self.clear_ais()
+        self.resume_frame = None
+        self.save()
 
     @callback
     def set_position(self, latitude: float, longitude: float) -> None:
@@ -407,13 +482,16 @@ class SimRuntime:
         _LOGGER.debug("Showcase history warm-up: %d rows", added)
         return added
 
-    async def async_start(self, scenario: str | None = None, speed: int | None = None) -> None:
-        """Start a scenario in the background."""
+    async def async_start(
+        self, scenario: str | None = None, speed: int | None = None, *, resume_after: int = -1
+    ) -> None:
+        """Start a scenario in the background (or resume one after its frame ``resume_after``)."""
         scenario = scenario or self.scenario
         speed = int(speed or self.speed)
         if scenario not in SCENARIOS or speed not in SPEEDS:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="bad_scenario")
-        self.check_can_run(scenario)
+        if resume_after < 0:
+            self.check_can_run(scenario)
         await self.async_stop()
         self.scenario, self.speed = scenario, speed
         self.generation += 1
@@ -421,21 +499,39 @@ class SimRuntime:
         self.scenario_origin = engine.origin
         self.status = "starting"
         self.error = None
+        self.resume_frame = resume_after
+        self.save()
         self._task = self.entry.async_create_background_task(
-            self.hass, self._async_run(engine, self.generation), f"{DOMAIN} scenario {scenario}"
+            self.hass,
+            self._async_run(engine, self.generation, resume_after),
+            f"{DOMAIN} scenario {scenario}",
         )
         self.publish()
 
-    async def _async_run(self, engine: ScenarioEngine, generation: int) -> None:
+    async def _async_run(self, engine: ScenarioEngine, generation: int, resume_after: int = -1) -> None:
+        warm_up = False
         try:
             for frame in engine.frames():
                 if generation != self.generation:
                     return
+                index = int(frame.wall)
+                if index <= resume_after:
+                    # Fast-forward: the watch restored itself, so skipped drop/set actions stay
+                    # skipped; a showcase warm-up is redone once (AIS history is in memory only).
+                    warm_up = warm_up or "warm_up" in frame.actions
+                    if index % 2000 == 0:
+                        await asyncio.sleep(0)
+                    continue
                 self.apply_frame(frame)
+                self.resume_frame = index
+                if index % SAVE_EVERY_FRAMES == 0:
+                    self.save()
                 self.publish()
                 await asyncio.sleep(0)
+                actions = [*frame.actions, "warm_up"] if warm_up else frame.actions
+                warm_up = False
                 try:
-                    await self.async_run_actions(frame.actions)
+                    await self.async_run_actions(actions)
                 except Exception as err:
                     _LOGGER.warning("Scenario action failed: %s", err)
                     self.status = "action_failed"
@@ -449,6 +545,7 @@ class SimRuntime:
                 self.gps_off = False
                 self.heading_off = False
                 self.clear_ais()
+                self._forget_scenario()
                 self.publish()
 
     async def async_stop(self) -> None:
@@ -468,6 +565,7 @@ class SimRuntime:
         self.gps_off = False
         self.heading_off = False
         self.clear_ais()
+        self._forget_scenario()
         self.publish()
 
 
@@ -489,10 +587,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: SimConfigEntry) -> bool:
     )
     runtime = SimRuntime(hass, entry)
     entry.runtime_data = runtime
+    saved = await runtime.async_restore()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     runtime.start_publishing()
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+
+    @callback
+    def _on_stop(_event: Event) -> None:
+        runtime.save(0)  # pending, so the final write stores the exact frame
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _on_stop))
+    if saved is not None and isinstance(frame := saved.get("resume_frame"), int):
+        # Resume once Home Assistant has started, so the bound watch is loaded (and restored).
+        @callback
+        def _resume(_hass: HomeAssistant) -> None:
+            entry.async_create_background_task(
+                hass, runtime.async_resume(frame), f"{DOMAIN} resume {runtime.scenario}"
+            )
+
+        entry.async_on_unload(async_at_started(hass, _resume))
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SimConfigEntry) -> None:
+    """Forget the saved simulator state."""
+    await Store(hass, STATE_VERSION, f"{DOMAIN}.state.{entry.entry_id}").async_remove()
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: SimConfigEntry) -> None:

@@ -139,6 +139,8 @@ Use a dedicated **Test Boat** to practice the drop/set workflow, check alerts, o
 
 Try calm swing, wind shift, slow or fast drag, GPS dropout, GPS noise and jumps, drop and set, or marina drift. With AIS turned on for the test boat, the AIS scenarios add synthetic vessels (MMSIs from 999000001, named **SIM ALPHA**, **SIM BRAVO** and so on): a quiet anchorage, a neighbour that drags toward you after 27 minutes, a boat passing 15 m away, targets that go silent, and a crowded anchorage with 200 targets. They run in real time, because AIS freshness follows the clock. Faster playback speeds up simulated motion, not the watch's confirmation or staleness timers. For manual testing, use the sliders, nudge buttons, GPS-off and heading-off switches, or the `anchor_alarm_sim.sim_set_position`, `anchor_alarm_sim.sim_move`, `anchor_alarm_sim.sim_set_sensor`, `anchor_alarm_sim.sim_run_scenario`, and `anchor_alarm_sim.sim_stop` actions.
 
+The simulator remembers where it was. After a Home Assistant restart, a running scenario continues from where it stopped. It doesn't replay its drop and set, because the watch restores itself, and the AIS neighbours come back. The showcase scenario also refills its 12 hours of AIS history. When no scenario is running, the boat stays at its last simulated position and instrument values. Use **Back to origin** to return to the configured starting position.
+
 ![Simulator dashboard with the simulated boat's track, scenario controls, nudge buttons, and instrument sliders](docs/images/simulator-dashboard.png)
 
 ## Troubleshooting / reporting a bug

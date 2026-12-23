@@ -373,3 +373,64 @@ async def test_sim_ais_tracker_lifecycle(hass: HomeAssistant, clock: FakeClock) 
     await hass.async_block_till_done()
     assert hass.states.get(entity_id) is None
     assert sim.ais_entity_id(1) is None
+
+
+async def _until(predicate, timeout: float = 15.0) -> None:
+    import asyncio
+
+    for _ in range(int(timeout / 0.05)):
+        if predicate():
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("timed out")
+
+
+async def _restart_sim(hass: HomeAssistant, sim, *, shutdown: bool):
+    """Restart the simulator entry; with ``shutdown`` HA first cancels its tasks as when stopping."""
+    from homeassistant.core import CoreState
+
+    if shutdown:
+        hass.set_state(CoreState.stopping)
+        task = sim._task
+        task.cancel()
+        with pytest.raises(BaseException):  # noqa: B017 - CancelledError
+            await task
+        hass.set_state(CoreState.running)
+    assert await hass.config_entries.async_reload(sim.entry.entry_id)
+    await hass.async_block_till_done()
+    return sim.entry.runtime_data
+
+
+async def test_restart_mid_scenario_resumes_it(hass: HomeAssistant) -> None:
+    sim, boat = await _setup(hass, {c.CONF_AIS_ENABLED: True})
+    await hass.services.async_call(SIM, "sim_run_scenario", {"scenario": "ais_showcase"}, blocking=True)
+    await _until(lambda: (sim.resume_frame or 0) >= 4)
+    frame = sim.resume_frame
+    assert boat.snapshot.mode == c.MODE_ANCHORED
+    new = await _restart_sim(hass, sim, shutdown=True)
+    assert new is not sim
+    await _until(lambda: new.running and new.phase == "showcase" and (new.resume_frame or 0) > frame)
+    assert new.scenario == "ais_showcase" and new.status == "running"
+    # No teleport: the boat stays in the showcase anchorage, and the neighbours are back.
+    state = hass.states.get(new.tracker_entity_id)
+    assert haversine(*AIS_SHOWCASE_ORIGIN, state.attributes["latitude"], state.attributes["longitude"]) < 100
+    assert hass.states.get(new.ais_entity_id(1)).attributes["vessel_role"] == "ais_target"
+    # The skipped drop/set were not replayed; the warm-up was redone for the in-memory history.
+    assert boat.snapshot.mode == c.MODE_ANCHORED and boat.snapshot.level == c.LEVEL_OK
+    await _until(lambda: len(boat.ais.history.tracks) == 4)
+    assert all(len(t) >= 700 for t in boat.ais.history.tracks.values())
+    await new.async_stop()
+    assert new.resume_frame is None
+
+
+async def test_idle_restart_keeps_the_last_position(hass: HomeAssistant) -> None:
+    sim, _boat = await _setup(hass)
+    await hass.services.async_call(SIM, "sim_move", {"bearing": 0, "meters": 100}, blocking=True)
+    await hass.services.async_call(SIM, "sim_set_sensor", {"key": "depth", "value": 7.5}, blocking=True)
+    new = await _restart_sim(hass, sim, shutdown=False)
+    assert not new.running and new.resume_frame is None
+    state = hass.states.get(new.tracker_entity_id)
+    assert haversine(
+        ORIGIN[0], ORIGIN[1], state.attributes["latitude"], state.attributes["longitude"]
+    ) == pytest.approx(100, abs=0.5)
+    assert new.values["depth"] == 7.5
