@@ -17,6 +17,7 @@ from homeassistant.loader import async_get_integration
 
 from . import dashboard, services, websocket
 from .const import (
+    CONF_AIS_ENABLED,
     CONF_CRITICAL_MARGIN,
     CONF_TRACKER,
     CONF_WARNING_MARGIN,
@@ -87,6 +88,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: AnchorConfigEntry) -> 
             data=_migrate_margins(entry.data),
             options=_migrate_margins(entry.options),
             minor_version=3,
+        )
+    if entry.minor_version < 4:
+        # 1.4: AIS became on by default. Setup in 2026.12.4/.5 saved ais_enabled: False from the
+        # old defaults, so turn it on once; a later explicit off is kept (no re-migration).
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_AIS_ENABLED: True}, minor_version=4
         )
     return True
 

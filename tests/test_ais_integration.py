@@ -88,6 +88,7 @@ async def test_on_by_default_and_quiet_without_ais_trackers(
     entry = MockConfigEntry(
         domain=c.DOMAIN,
         title="Legacy boat",
+        minor_version=4,
         data={c.CONF_BOAT_NAME: "Legacy boat", c.CONF_TRACKER: TRACKER},
         options={k: v for k, v in c.DEFAULTS.items() if k != c.CONF_AIS_ENABLED},
     )

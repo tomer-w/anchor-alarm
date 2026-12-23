@@ -6,6 +6,7 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
 
@@ -247,10 +248,49 @@ async def test_migrate_margins(hass: HomeAssistant) -> None:
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.minor_version == 3
-    assert entry.options == {c.CONF_CRITICAL_MARGIN: 25.0, c.CONF_WARNING_MARGIN: 5.0}
+    assert entry.minor_version == 4
+    assert entry.options == {
+        c.CONF_CRITICAL_MARGIN: 25.0,
+        c.CONF_WARNING_MARGIN: 5.0,
+        c.CONF_AIS_ENABLED: True,
+    }
     assert ent_reg.async_get(warn.entity_id) is None
     assert ent_reg.async_get(margin.entity_id) is None
     assert ent_reg.async_get_entity_id("number", c.DOMAIN, f"{entry.entry_id}:critical_margin")
     assert entry.runtime_data.engine.settings.critical_margin == 25.0
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {**c.DEFAULTS, c.CONF_AIS_ENABLED: False},
+        {k: v for k, v in c.DEFAULTS.items() if k != c.CONF_AIS_ENABLED},
+    ],
+    ids=["saved_off_by_12_4", "missing"],
+)
+async def test_migrate_turns_ais_on_once(hass: HomeAssistant, options: dict) -> None:
+    set_fix(hass, 36, -5)
+    entry = MockConfigEntry(
+        domain=c.DOMAIN,
+        title="Old",
+        version=1,
+        minor_version=3,
+        data={c.CONF_BOAT_NAME: "Old", c.CONF_TRACKER: TRACKER},
+        options=options,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 4
+    assert entry.options[c.CONF_AIS_ENABLED] is True
+    assert entry.runtime_data.ais is not None
+    # Turning it off afterwards sticks across a restart: no re-migration.
+    hass.config_entries.async_update_entry(entry, options={**entry.options, c.CONF_AIS_ENABLED: False})
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 4
+    assert entry.options[c.CONF_AIS_ENABLED] is False
+    assert entry.runtime_data.ais is None
     assert await hass.config_entries.async_unload(entry.entry_id)

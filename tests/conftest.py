@@ -83,11 +83,15 @@ async def setup_boat(hass: HomeAssistant, options: dict | None = None, data: dic
     """Create and set up a boat entry."""
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+    from custom_components.anchor_alarm.config_flow import AnchorAlarmConfigFlow
+
     await async_setup_component(hass, "http", {})
     set_fix(hass, LAT, LON)
     entry = MockConfigEntry(
         domain=c.DOMAIN,
         title="Test boat",
+        version=AnchorAlarmConfigFlow.VERSION,
+        minor_version=AnchorAlarmConfigFlow.MINOR_VERSION,
         data={c.CONF_BOAT_NAME: "Test boat", c.CONF_TRACKER: TRACKER, **(data or {})},
         options={**c.DEFAULTS, **(options or {})},
     )
