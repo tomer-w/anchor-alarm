@@ -4,7 +4,7 @@
 const VERSION_QUERY = new URL(import.meta.url).search;
 const [
   L,
-  { LEVEL_COLORS, destination, gridSpacing, innerDisk, metersPerPixel, zoneOutline },
+  { LEVEL_COLORS, destination, gridSpacing, innerDisk, metersPerPixel, overlayPlacement, zoneOutline },
   { language, translate },
   AIS,
 ] = await Promise.all([
@@ -190,16 +190,27 @@ export class AnchorZoneMap {
     this.map = L.map(this.mapEl, {
       zoomControl: true, attributionControl: true, zoomSnap: 0.25, maxZoom: MAX_ZOOM, minZoom: 2,
     });
-    this.map.setView(center || [0, 0], center ? 17 : 2);
+    this.programmatic(() => this.map.setView(center || [0, 0], center ? 17 : 2));
     // The overlay lives in its own pane inside the map pane, under the popup pane (700), so popups
     // always draw above it; as a sibling of the map pane it covered them whatever its z-index.
     const pane = this.map.createPane("anchorOverlay");
     pane.style.zIndex = "640";
     pane.style.pointerEvents = "none";
+    // Scaled with Leaflet's CSS zoom transition, like its own canvas renderer.
+    this.canvas.classList.add("leaflet-zoom-animated");
     pane.appendChild(this.canvas);
-    this.map.on("move zoom resize viewreset", () => this.draw());
-    this.map.on("dragstart zoomstart", (ev) => {
-      if (ev && ev.originalEvent) this.userMoved = true;
+    // Keep the last drawing on the map at once (a cheap transform), then redraw on the next frame.
+    this.map.on("zoomanim", (ev) => this.placeOverlay(ev.zoom, ev.center));
+    this.map.on("zoom move", () => {
+      if (!this.map._animatingZoom) this.placeOverlay(this.map.getZoom());
+      this.draw();
+    });
+    this.map.on("zoomend resize viewreset", () => this.draw());
+    // Any move we did not start ourselves is the user's (drag, pinch, wheel, buttons, keys, a
+    // popup panning into view): later automatic fits must not undo it. Leaflet's gesture events
+    // carry no originalEvent, so that can't tell them apart.
+    this.map.on("movestart", () => {
+      if (!this.fitting) this.userMoved = true;
     });
     this.map.on("click", (ev) => this.selectAisAt(ev.containerPoint));
     new ResizeObserver((entries) => {
@@ -208,7 +219,7 @@ export class AnchorZoneMap {
       // Only a real size change matters: refitting on every callback can loop during layout.
       if (size === this.observedSize) return;
       this.observedSize = size;
-      this.map.invalidateSize();
+      this.programmatic(() => this.map.invalidateSize());
       // The card may get its real size after the first fit (fitBounds on a 0×0 map
       // lands on zoom 0), so refit unless the user has panned/zoomed.
       if (!this.userMoved && box.width > 0 && box.height > 0) this.fitView(true);
@@ -382,14 +393,33 @@ export class AnchorZoneMap {
     if (!bounds) return false;
     const size = this.map.getSize();
     const pad = targets.length ? AIS.fitPadding(targets, size.x, size.y) : { topLeft: [0, 0], bottomRight: [0, 0] };
-    this.map.fitBounds(bounds, {
-      animate: false,
-      maxZoom: MAX_ZOOM,
-      paddingTopLeft: pad.topLeft,
-      paddingBottomRight: pad.bottomRight,
-    });
+    this.programmatic(() =>
+      this.map.fitBounds(bounds, {
+        animate: false,
+        maxZoom: MAX_ZOOM,
+        paddingTopLeft: pad.topLeft,
+        paddingBottomRight: pad.bottomRight,
+      }),
+    );
     this.userMoved = false;
     return true;
+  }
+
+  // Run a map move the card makes itself, so it is not taken for the user's.
+  programmatic(fn) {
+    this.fitting = true;
+    try {
+      return fn();
+    } finally {
+      this.fitting = false;
+    }
+  }
+
+  // Move/scale the last drawing to match the map, until the next redraw replaces it.
+  placeOverlay(zoom, center) {
+    if (!this.map || !this.drawnAt) return;
+    const { pos, scale } = overlayPlacement(this.map, this.drawnAt, zoom, center);
+    L.DomUtil.setTransform(this.canvas, pos, scale);
   }
 
   // Zone plus every AIS boat on the map (the "All boats" button).
@@ -512,11 +542,15 @@ export class AnchorZoneMap {
 
   drawNow() {
     if (!this.map) return;
+    // Mid zoom animation the map's state is still the old zoom; the CSS transform carries the
+    // last drawing, and zoomend redraws.
+    if (this.map._animatingZoom) return;
     const size = this.map.getSize();
     const dpr = window.devicePixelRatio || 1;
     const canvas = this.canvas;
     // Panes move with the map while panning; pin the canvas to the container's top-left corner.
     L.DomUtil.setPosition(canvas, this.map.containerPointToLayerPoint([0, 0]));
+    this.drawnAt = { latlng: this.map.containerPointToLatLng([0, 0]), zoom: this.map.getZoom() };
     if (canvas.width !== size.x * dpr || canvas.height !== size.y * dpr) {
       canvas.width = size.x * dpr;
       canvas.height = size.y * dpr;
@@ -858,7 +892,14 @@ export class AnchorZoneMap {
     line(this.t("aisAge", { minutes: Math.round(this.aisAge(target) / 60) }));
     this.closeAisPopup(false);
     this.selectedAis = target.id;
-    this.aisPopup = L.popup({ autoPan: false })
+    const width = this.map.getSize().x;
+    // Pan the popup fully into view, clear of the zoom control (top-left) and attribution (bottom).
+    this.aisPopup = L.popup({
+      autoPan: true,
+      autoPanPaddingTopLeft: [48, 12],
+      autoPanPaddingBottomRight: [12, 24],
+      maxWidth: Math.max(160, Math.min(280, width - 72)),
+    })
       .setLatLng([target.lat, target.lon])
       .setContent(box)
       .openOn(this.map);

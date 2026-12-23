@@ -11,6 +11,7 @@ import {
   innerDisk,
   isSector,
   metersPerPixel,
+  overlayPlacement,
   zoneOutline,
 } from "../../custom_components/anchor_alarm/frontend/geo.js";
 import { boatCards, findBoats, generateDashboard } from "../../custom_components/anchor_alarm/frontend/strategy.js";
@@ -588,3 +589,55 @@ function relativeImports(src) {
   }
   return { bad: bad.sort((x, y) => x.at - y.at).map((b) => b.text), versioned };
 }
+
+test("overlay placement keeps the last drawing on the map through a zoom", () => {
+  // A minimal Web Mercator map: layer points relative to a pixel origin at the view's top-left.
+  const W = 800;
+  const H = 600;
+  const project = (ll, z) => {
+    const [mx, my] = mercator(ll[0], ll[1]);
+    return { x: mx * 256 * 2 ** z, y: my * 256 * 2 ** z };
+  };
+  const origin = (center, z) => {
+    const c = project(center, z);
+    return { x: c.x - W / 2, y: c.y - H / 2 };
+  };
+  const view = { center: [13.0072, -61.2396], zoom: 17 };
+  const fakeMap = {
+    latLngToLayerPoint: (ll) => {
+      const p = project(ll, view.zoom);
+      const o = origin(view.center, view.zoom);
+      return { x: p.x - o.x, y: p.y - o.y };
+    },
+    _latLngToNewLayerPoint: (ll, z, center) => {
+      const p = project(ll, z);
+      const o = origin(center, z);
+      return { x: p.x - o.x, y: p.y - o.y };
+    },
+    getZoomScale: (to, from) => 2 ** (to - from),
+  };
+  // Drawn at zoom 17 with the canvas top-left at the view's top-left (layer point 0, 0).
+  const unproject = (x, y, z) => {
+    const s = 256 * 2 ** z;
+    const lon = (x / s) * 360 - 180;
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / s))) * 180) / Math.PI;
+    return [lat, lon];
+  };
+  const o17 = origin(view.center, 17);
+  const drawnAt = { latlng: unproject(o17.x, o17.y, 17), zoom: 17 };
+  const boat = unproject(o17.x + 300, o17.y + 200, 17); // drawn at canvas pixel (300, 200)
+  const check = (placement, layerPoint) => {
+    assert.ok(Math.abs(placement.pos.x + placement.scale * 300 - layerPoint.x) < 0.01);
+    assert.ok(Math.abs(placement.pos.y + placement.scale * 200 - layerPoint.y) < 0.01);
+  };
+  // +/- button or double tap: zoomanim to 18 around another centre, before the map changes.
+  const target = [13.0075, -61.2391];
+  const anim = overlayPlacement(fakeMap, drawnAt, 18, target);
+  assert.equal(anim.scale, 2);
+  check(anim, fakeMap._latLngToNewLayerPoint(boat, 18, target));
+  // Pinch: the map is already at the in-between zoom.
+  view.zoom = 17.6;
+  view.center = [13.0071, -61.2394];
+  const pinch = overlayPlacement(fakeMap, drawnAt, 17.6);
+  check(pinch, fakeMap.latLngToLayerPoint(boat));
+});

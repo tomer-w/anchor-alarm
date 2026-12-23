@@ -101,6 +101,18 @@ export function metersPerPixel(lat, zoom) {
   return (40075016.686 * Math.max(0.01, Math.cos(lat * RAD))) / (256 * 2 ** zoom);
 }
 
+/**
+ * Where an overlay drawn at `drawnAt` ({latlng of its top-left corner, zoom}) must sit now, as a
+ * layer-point offset and scale, so it stays on the map until it is redrawn: like Leaflet's own
+ * canvas renderer. With `center`, for a zoom animation that is about to run (Leaflet's `zoomanim`).
+ */
+export function overlayPlacement(map, drawnAt, zoom, center) {
+  const pos = center
+    ? map._latLngToNewLayerPoint(drawnAt.latlng, zoom, center)
+    : map.latLngToLayerPoint(drawnAt.latlng);
+  return { pos, scale: map.getZoomScale(zoom, drawnAt.zoom) };
+}
+
 const GRID_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const MIN_GRID_PX = 24;
 export const FOOT_M = 0.3048;
