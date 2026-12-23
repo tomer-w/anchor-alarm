@@ -127,6 +127,8 @@ These are setup-time choices, so they live in the options flow rather than as nu
   - an **All boats** button that fits the zone and every AIS boat on the map;
   - info text: "AIS: n shown", or "AIS: n shown / m in range" when the display cap hides some, or "No AIS targets".
 - **Header chip** next to the level badge: "AIS: dragging" or "AIS: n close" (warning colour) while a warning is on, else "AIS: n in range".
+- **Fit extent:** fits (default and **All boats**) take in each boat's hull (at least 8 m around it) and its whole swing circle, with pixel padding for the labels drawn up and to the right of each boat. The label room is capped at 30% of the width and 20% of the height, so a phone keeps most of its map.
+- **Labels** are drawn after every hull, vector and circle, with a white halo, so no stroke crosses the text.
 - **Default fit:** the zone plus up to 3 live boats within 200 m, so close neighbours are on screen without zooming out. The fit is redone once when AIS data first arrives, unless the user has moved the map.
 - **Card config:** `show_ais` (default true) and `map_height` (px, 200–1200).
 - **Dashboard strategy** (only when the boat's AIS entities exist): the view becomes a **sections** view with `max_columns: 2`. The map sits alone in a section spanning both columns (`grid_options: {columns: full, rows: auto}`, `map_height: 520`); below it, one section holds the live watch cards, starting with a **Neighbours (AIS)** entities card (nearest vessel, both warnings, the notifications switch), and another the controls. A masonry view picks its column count from the screen width, which left the map about 435 px wide on a 1600 px screen. On a phone the sections stack: map, Neighbours, the rest.
@@ -161,7 +163,8 @@ These are setup-time choices, so they live in the options flow rather than as nu
 - The Heatmap / Track / Both mode applies to AIS boats too.
 - **Heatmap** is a density map: AIS samples (8 m sprites, at least 6 px) are summed into an offscreen alpha image, then recoloured with a palette from blue (a little time) through yellow to red (a lot of time), so a boat's favourite spots stand out.
 - **Track** is a 2.5 px line per boat on a white casing, fading with age from opaque (now) to faint (12 h ago). Segments are batched into 6 age bands, so the cost is a dozen strokes, not one per row.
-- Boats with history but no live target draw their history at reduced opacity, with no icon.
+- Boats with history but no live target (they left range or went silent) draw their history at reduced opacity, with no icon.
+- Boats in range but hidden by the display cap draw **no** history: `map_positions` lists them in `ais_capped`, so the map never shows heat or tracks without a marker. Their history is still kept for the warnings and appears as soon as they are shown.
 - The AIS toggle hides AIS history as well.
 - **Draw cost:** points outside the view are skipped. Per frame, AIS heatmap points are de-duplicated on a 2 px screen grid, so drawing cost is bounded by visible area rather than row count.
 
@@ -245,7 +248,9 @@ Targets are created when a scenario needs them and removed from the entity regis
 
 **Synthetic identities only:** MMSIs `999000001` and up (no valid MID, so never a real vessel), names `SIM ALPHA`, `SIM BRAVO`, and so on. Positions are offsets from the scenario origin.
 
-**Fixed anchorage:** AIS scenarios ignore the configured simulator origin (Home Assistant's home location by default, often on land) and play out in Admiralty Bay, Bequia (13.0060 N, 61.2460 W): open water off Port Elizabeth, about 500 m from shore to the north and east, with room for the crowded grid. Its easterly trade wind matches the simulated wind, so every boat lies west of its anchor with its bow to the east. Other scenarios keep the configured origin.
+**Fixed anchorage:** AIS scenarios ignore the configured simulator origin (Home Assistant's home location by default, often on land) and play out in Admiralty Bay, Bequia (13.0060 N, 61.2460 W): open water off Port Elizabeth, about 500 m from shore to the north and east, with room for the crowded grid. Its easterly trade wind matches the simulated wind, so every boat lies west of its anchor with its bow to the east. `ais_showcase` uses its own spot closer to shore. Other scenarios keep the configured origin.
+
+**Showcase warm-up.** Live AIS history grows at one sample per boat per minute, so a fresh demo would need hours before Track and Heatmap mean anything. On its first frame (after the prelude has set the anchor), `ais_showcase` therefore replays the previous 12 h of its own deterministic model into the bound watch: one sample per minute per boat and for our boat, with past timestamps, through the watch's own `AisHistory.record` and sample buffer. It is the same data the live scenario would have produced overnight, the history the card draws and the swing estimator fits is the real watch history, and live reports simply carry on from it (the oldest rows roll off at 12 h). This is simulator-only test tooling (`warm_up_history`): Anchor Alarm gains no API for it, nothing outside the watch's normal buffers is written, and no other scenario uses it. Because the history is complete at once, swing circles are fitted immediately and the drag check has its lagged estimate from the start; the neighbours stay on their anchors, so no warning fires.
 
 | Scenario | What it shows |
 |---|---|
@@ -254,6 +259,7 @@ Targets are created when a scenario needs them and removed from the entity regis
 | `ais_passing` | A vessel at 1 kn passes 15 m from us over 400 m; raises and clears `ais_proximity` |
 | `ais_stale` | Two targets report, then go silent: faded at 6 min, hidden at 10 min, then unavailable and removed |
 | `ais_crowded` | 200 static targets on a 40 m grid, none within 45 m of us, for the performance check; only the nearest 20 are tracked |
+| `ais_showcase` | A capture-friendly demo for 12 h: four neighbours anchored 70–110 m around us in the inner bay off the Belmont waterfront (13.0072 N, 61.2396 W), so the default view includes the shoreline. The wind oscillates ±35° every 10 min with a slower wander, and every boat, ours included, swings to it, so each boat traces an arc (Track) that is hottest at its ends (Heatmap). The warm-up replays the previous 12 h on the first frame, so both modes are meaningful within seconds of starting |
 
 Each scenario uses the anchored prelude, so it needs a bound watch like the existing scenarios. The AIS phases always run in real time, because AIS freshness, history sampling and the confirm windows follow the clock.
 

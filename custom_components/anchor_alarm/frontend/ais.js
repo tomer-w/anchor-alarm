@@ -49,6 +49,41 @@ export function labelText(target) {
 // Default map fit: the closest live neighbours.
 export const FIT_MAX_M = 200;
 export const FIT_COUNT = 3;
+const LABEL_CHAR_PX = 6.5;
+const LABEL_OFFSET_PX = 9;
+const FIT_MARGIN_PX = 28;
+
+/**
+ * Points that must be on screen to show boats whole: each position, its hull reach and the
+ * north/east/south/west extremes of its swing circle. Returns [[lat, lon], ...].
+ */
+export function fitExtent(targets) {
+  const points = [];
+  for (const t of targets) {
+    points.push([t.lat, t.lon]);
+    const reach = Math.max(8, (t.len || 0) / 2);
+    for (const brg of [0, 90, 180, 270]) points.push(destination(t.lat, t.lon, brg, reach));
+    const c = t.circle;
+    if (c && c.r > 0) for (const brg of [0, 90, 180, 270]) points.push(destination(c.lat, c.lon, brg, c.r));
+  }
+  return points;
+}
+
+/**
+ * Pixel padding around fitted boats: room for labels (drawn up and to the right of each boat)
+ * plus a comfortable margin, capped to a share of the map so a phone keeps most of its width.
+ * Returns {topLeft: [x, y], bottomRight: [x, y]}.
+ */
+export function fitPadding(targets, width, height) {
+  const longest = targets.reduce((m, t) => Math.max(m, Math.min(24, labelText(t).length)), 0);
+  const labelW = longest ? LABEL_OFFSET_PX + longest * LABEL_CHAR_PX : 0;
+  const capX = Math.max(FIT_MARGIN_PX, width * 0.3);
+  const capY = Math.max(FIT_MARGIN_PX, height * 0.2);
+  return {
+    topLeft: [FIT_MARGIN_PX, Math.min(capY, FIT_MARGIN_PX + (longest ? 20 : 0))],
+    bottomRight: [Math.min(capX, FIT_MARGIN_PX + labelW), FIT_MARGIN_PX],
+  };
+}
 
 /** Live targets the default map view should include: the nearest few within FIT_MAX_M. */
 export function fitTargets(targets, ageOf, maxM = FIT_MAX_M, count = FIT_COUNT) {
@@ -165,6 +200,23 @@ export class AisHistoryBuffer {
     }
     return this._tracks;
   }
+}
+
+/**
+ * Which boats' history to skip in each pass. Shown boats draw at full strength; boats that left
+ * range or went silent draw dimmed; boats in range but hidden by the display cap are not drawn,
+ * so the map never has history blobs without a marker.
+ * Returns {hideForLive, hideForDimmed}: the `hidden` sets for the full and the dimmed pass.
+ */
+export function historyLayers(historyMmsis, shownMmsis, capped = new Set()) {
+  const shown = new Set(shownMmsis);
+  const hideForLive = new Set();
+  const hideForDimmed = new Set(shown);
+  for (const m of historyMmsis) {
+    if (!shown.has(m)) hideForLive.add(m);
+    if (capped.has(m)) hideForDimmed.add(m);
+  }
+  return { hideForLive, hideForDimmed };
 }
 
 /** Heat sprite radius in pixels: at least 3, at most `maxPx`, whatever the zoom. */
@@ -365,6 +417,7 @@ export function drawAisCircles(ctx, items) {
  */
 export function drawAisTargets(ctx, items) {
   const points = [];
+  const labels = [];
   ctx.save();
   ctx.lineWidth = 1.5;
   ctx.font = "11px sans-serif";
@@ -395,11 +448,19 @@ export function drawAisTargets(ctx, items) {
       ctx.strokeStyle = it.selected ? "#000" : "#fff";
       ctx.stroke();
     }
-    if (it.label) {
-      ctx.fillStyle = "rgba(0,0,0,0.75)";
-      ctx.fillText(it.label, it.x + 9, it.y - 9);
-    }
+    if (it.label) labels.push(it);
     points.push({ id: t.id, x: it.x, y: it.y });
+  }
+  // Labels last, over a white halo, so no circle, vector or other hull crosses the text.
+  ctx.setLineDash([]);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.fillStyle = "rgba(0,0,0,0.85)";
+  for (const it of labels) {
+    ctx.globalAlpha = it.opacity;
+    ctx.strokeText(it.label, it.x + 9, it.y - 9);
+    ctx.fillText(it.label, it.x + 9, it.y - 9);
   }
   ctx.restore();
   return points;

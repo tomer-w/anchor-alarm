@@ -89,6 +89,7 @@ sim_run_scenario:
             - ais_passing
             - ais_stale
             - ais_crowded
+            - ais_showcase
     speed:
       default: 1
       selector:

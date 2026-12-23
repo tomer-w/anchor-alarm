@@ -43,6 +43,7 @@ from .scenarios import (
     Frame,
     ScenarioEngine,
     scenario_origin,
+    showcase_history,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,6 +65,27 @@ class AisPublished:
     last_seen: datetime | None = None
     available: bool = True
     version: int = 0
+
+
+@dataclass(frozen=True)
+class _HistoryReport:
+    """One past AIS report for the showcase warm-up (the fields the watch's history reads)."""
+
+    entity_id: str | None
+    mmsi: str
+    name: str
+    length: float
+    lat: float
+    lon: float
+    last_seen: float
+    heading: float | None
+    sog: float
+
+
+def _offset(lat: float, lon: float, north: float, east: float) -> tuple[float, float]:
+    """A point ``north`` / ``east`` metres from (lat, lon); negative values go south / west."""
+    lat, lon = destination(lat, lon, 0.0 if north >= 0 else 180.0, abs(north))
+    return destination(lat, lon, 90.0 if east >= 0 else 270.0, abs(east))
 
 
 PLATFORMS = [
@@ -279,6 +301,15 @@ class SimRuntime:
         The bound watch from the options, or, with nothing bound, the only loaded boat that
         uses this simulator's tracker.
         """
+        main = self.bound_entry()
+        if main is None:
+            return None
+        return er.async_get(self.hass).async_get_entity_id(
+            "sensor", MAIN_DOMAIN, f"{main.entry_id}:anchor_watch_state"
+        )
+
+    def bound_entry(self) -> ConfigEntry | None:
+        """Loaded Anchor Alarm entry of the test watch, if any (see ``bound_target``)."""
         tracker = self.tracker_entity_id
         bound = self.entry.options.get(CONF_BOUND_ENTRY)
         if bound:
@@ -296,9 +327,7 @@ class SimRuntime:
             return None
         if main.data.get("tracker") != tracker:
             return None
-        return er.async_get(self.hass).async_get_entity_id(
-            "sensor", MAIN_DOMAIN, f"{main.entry_id}:anchor_watch_state"
-        )
+        return main
 
     async def async_run_actions(self, actions: list[str]) -> None:
         """Execute scenario directives against the bound test watch only."""
@@ -308,6 +337,9 @@ class SimRuntime:
         if target is None:
             return
         for action in actions:
+            if action == "warm_up":
+                self.warm_up_history()
+                continue
             state = self.hass.states.get(target)
             if action in ("drop", "marina") and state is not None and state.state not in ("idle",):
                 await self.hass.services.async_call(
@@ -325,6 +357,55 @@ class SimRuntime:
         """Validate scenario preconditions."""
         if scenario in REQUIRES_BINDING and self.bound_target() is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="binding_required")
+
+    @callback
+    def warm_up_history(self) -> int:
+        """Give the bound watch the previous hours of the showcase as history; returns rows added.
+
+        Test tooling only: AIS history is in memory and fills at one report per boat per minute,
+        so a fresh demo would need hours to show a meaningful track or heatmap. This replays the
+        same deterministic showcase model, at the same one-minute cadence, through the watch's own
+        history buffers with past timestamps, as if the anchorage had been watched overnight.
+        Nothing is persisted beyond what the watch itself saves, and live reports carry on after.
+        """
+        main = self.bound_entry()
+        runtime = getattr(main, "runtime_data", None) if main is not None else None
+        ais = getattr(runtime, "ais", None)
+        if runtime is None or ais is None or not runtime.engine.armed:
+            return 0
+        from .device_tracker import ais_name
+
+        session_id = runtime.snapshot.session_id
+        now = dt_util.utcnow().timestamp()
+        lat0, lon0 = self.scenario_origin
+        history = showcase_history()
+        samples = runtime.samples
+        samples.reset(session_id)
+        ais.history.reset(session_id)
+        added = 0
+        for t, own, boats in history:
+            ts = now + t
+            lat, lon = destination(lat0, lon0, own["bearing"] % 360, own["distance"])
+            lat, lon = _offset(lat, lon, *own.get("noise", (0.0, 0.0)))
+            added += samples.add(ts, lat, lon, 5.0)
+            nearest = {str(AIS_MMSI_BASE + b.index) for b in boats}
+            for boat in boats:
+                blat, blon = _offset(lat0, lon0, boat.north, boat.east)
+                report = _HistoryReport(
+                    entity_id=self.ais_entity_id(boat.index),
+                    mmsi=str(AIS_MMSI_BASE + boat.index),
+                    name=ais_name(boat.index),
+                    length=boat.length,
+                    lat=blat,
+                    lon=blon,
+                    last_seen=ts,
+                    heading=boat.heading,
+                    sog=boat.sog,
+                )
+                added += ais.history.record(report, nearest, len(boats))
+        ais.tick()
+        _LOGGER.debug("Showcase history warm-up: %d rows", added)
+        return added
 
     async def async_start(self, scenario: str | None = None, speed: int | None = None) -> None:
         """Start a scenario in the background."""

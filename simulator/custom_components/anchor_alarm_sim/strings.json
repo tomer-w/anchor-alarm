@@ -81,7 +81,8 @@
               "ais_neighbour_drag": "AIS: neighbour dragging",
               "ais_passing": "AIS: passing boat",
               "ais_stale": "AIS: targets go silent",
-              "ais_crowded": "AIS: crowded (200 targets)"
+              "ais_crowded": "AIS: crowded (200 targets)",
+              "ais_showcase": "AIS: showcase (4 boats, 12 h)"
             }
           },
           "speed": {
@@ -124,7 +125,8 @@
               "silent": "Targets silent",
               "unavailable": "Targets unavailable",
               "removed": "Targets removed",
-              "crowded": "Crowded anchorage"
+              "crowded": "Crowded anchorage",
+              "showcase": "Showcase"
             }
           },
           "error": {
@@ -181,7 +183,8 @@
           "ais_neighbour_drag": "AIS: neighbour dragging",
           "ais_passing": "AIS: passing boat",
           "ais_stale": "AIS: targets go silent",
-          "ais_crowded": "AIS: crowded (200 targets)"
+          "ais_crowded": "AIS: crowded (200 targets)",
+          "ais_showcase": "AIS: showcase (4 boats, 12 h)"
         }
       },
       "speed": {

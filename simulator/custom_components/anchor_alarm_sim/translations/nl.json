@@ -81,7 +81,8 @@
               "ais_neighbour_drag": "AIS: buur krabt",
               "ais_passing": "AIS: passerende boot",
               "ais_stale": "AIS: doelen vallen stil",
-              "ais_crowded": "AIS: druk (200 doelen)"
+              "ais_crowded": "AIS: druk (200 doelen)",
+              "ais_showcase": "AIS: demo (4 boten, 12 u)"
             }
           },
           "speed": {
@@ -124,7 +125,8 @@
               "silent": "Doelen stil",
               "unavailable": "Doelen niet beschikbaar",
               "removed": "Doelen verwijderd",
-              "crowded": "Drukke ankerplaats"
+              "crowded": "Drukke ankerplaats",
+              "showcase": "Demo"
             }
           },
           "error": {
@@ -181,7 +183,8 @@
           "ais_neighbour_drag": "AIS: buur krabt",
           "ais_passing": "AIS: passerende boot",
           "ais_stale": "AIS: doelen vallen stil",
-          "ais_crowded": "AIS: druk (200 doelen)"
+          "ais_crowded": "AIS: druk (200 doelen)",
+          "ais_showcase": "AIS: demo (4 boten, 12 u)"
         }
       },
       "speed": {
