@@ -10,7 +10,7 @@ Status: **draft for approval**. It covers Phases 1–3 of the approved AIS requi
   - not a collision-avoidance aid, because boats without AIS are invisible to it;
   - it never changes the anchor alarm's level, reasons, critical episodes or repeats.
 - **Sources:** it depends only on Home Assistant entities. Any integration can provide targets by following the contract below; there is no SignalK or cloud.
-- **Opt-in:** AIS is off by default, so existing watches behave exactly as today.
+- **On by default:** `ais_enabled` defaults to on, and an entry without the option (from before AIS) counts as on; an explicitly saved value, on or off, is kept. With no AIS trackers in Home Assistant nothing changes for the user: the map payload reports `ais_sources: 0` and the card shows no AIS chip, buttons or text; the dashboard strategy keeps the normal layout (it needs a `vessel_role: ais_target` tracker in the states); the AIS sensor stays unknown and the warnings off, with no repair issues. The four AIS entities do exist on every boat.
 
 ## Resolved decisions
 
@@ -89,7 +89,7 @@ flowchart LR
 
 | Key | Default | Notes |
 |---|---|---|
-| `ais_enabled` | off | The step shows how many `ais_target` trackers are currently found |
+| `ais_enabled` | on (missing = on) | The step shows how many `ais_target` trackers are currently found |
 | `ais_range` | 500 m | 100–5,000 |
 | `ais_max_targets` | 20 | 5–50; nearest boats shown, tracked and kept in history |
 | `ais_proximity_distance` | 30 m | 10–200; Phase 3 |

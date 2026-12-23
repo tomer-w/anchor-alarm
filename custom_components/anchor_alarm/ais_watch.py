@@ -417,6 +417,8 @@ class AisWatch:
                 names[mmsi] = track.name
         result: dict[str, Any] = {
             "ais_enabled": True,
+            # AIS trackers currently known; with none, the card shows no AIS controls at all.
+            "ais_sources": len(self.index.targets),
             "ais_status": self.status,
             "ais_rev": self.view_revision,
             "ais_now": round(self.now_ts, 1),

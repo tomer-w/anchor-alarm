@@ -8,6 +8,7 @@ export const DOMAIN = "anchor_alarm";
 export function findBoats(hass, platform = DOMAIN) {
   const lang = language(hass);
   const boats = new Map();
+  const aisSources = hasAisSources(hass);
   for (const entry of Object.values(hass.entities || {})) {
     if (entry.platform !== platform || !entry.device_id || !entry.translation_key) continue;
     if (entry.hidden || !hass.states[entry.entity_id]) continue;
@@ -17,6 +18,7 @@ export function findBoats(hass, platform = DOMAIN) {
         deviceId: entry.device_id,
         name: (device && (device.name_by_user || device.name)) || translate(lang, "boat"),
         entities: {},
+        aisSources,
       });
     }
     const domain = entry.entity_id.split(".")[0];
@@ -25,12 +27,20 @@ export function findBoats(hass, platform = DOMAIN) {
   return [...boats.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// Any device_tracker that publishes an AIS target (from any integration).
+export function hasAisSources(hass) {
+  return Object.entries(hass.states || {}).some(
+    ([id, s]) => id.startsWith("device_tracker.") && s && s.attributes && s.attributes.vessel_role === "ais_target",
+  );
+}
+
 // Rows show only the entity's own name; the view title already names the boat.
 const ENTITY_NAME = { type: "entity" };
 export const AIS_MAP_HEIGHT = 520;
 
-// AIS entities exist only while AIS is enabled for the boat.
-export const hasAis = (boat) => Boolean(boat.entities["sensor.nearest_ais_vessel"]);
+// AIS is on by default, so its entities exist on every boat; the AIS layout appears only once
+// some integration publishes AIS targets.
+export const hasAis = (boat) => Boolean(boat.entities["sensor.nearest_ais_vessel"] && boat.aisSources);
 
 const pick = (boat, keys) =>
   keys

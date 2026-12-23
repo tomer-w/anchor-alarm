@@ -21,7 +21,7 @@ Smart Anchor Alarm is a local Home Assistant safety aid that monitors a boat at 
 
 ## AIS nearby vessels
 
-- Optional and off by default. Read AIS targets from any Home Assistant `device_tracker` with `vessel_role: ais_target`, without depending on a particular integration or on anything outside Home Assistant. Base freshness on the target's last position report, not on state writes. Never show our own transponder as a target.
+- Optional and on by default (a missing setting means on; an explicit off stays off). Until AIS targets exist, it must change nothing visible and raise no warnings. Read AIS targets from any Home Assistant `device_tracker` with `vessel_role: ais_target`, without depending on a particular integration or on anything outside Home Assistant. Base freshness on the target's last position report, not on state writes. Never show our own transponder as a target.
 - Show the nearest vessels within a configurable range (capped, 20 by default) on the map with heading, course and a fade for old reports, and keep 12 hours of their positions in memory while the watch is armed for the track and heatmap.
 - Estimate swing circles for anchored neighbours from their history and show them as estimates.
 - While anchored, warn (never critical, never part of the anchor alarm level) when a vessel stays too close or an anchored neighbour drags toward us. Confirm before raising and clearing, notify once per episode with a per-boat cool-down, let the crew mute AIS notifications, and expose warning transitions for automations. State clearly that boats without AIS are not shown.

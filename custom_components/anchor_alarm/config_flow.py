@@ -416,7 +416,7 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
                 opts[key] = _stored(self.hass, key, user_input[key], opts.get(key, c.DEFAULTS[key]))
             return self.async_create_entry(data=opts)
         schema: dict[Any, Any] = {
-            vol.Required(c.CONF_AIS_ENABLED, default=bool(opts.get(c.CONF_AIS_ENABLED, False))): bool,
+            vol.Required(c.CONF_AIS_ENABLED, default=c.ais_enabled(opts)): bool,
             vol.Required(c.CONF_AIS_MAX_TARGETS, default=int(opts.get(c.CONF_AIS_MAX_TARGETS, 20))): _num(
                 5, 50, 1
             ),

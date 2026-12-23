@@ -734,6 +734,14 @@ export class AnchorZoneMap {
       this.aisHistory.reset();
       return;
     }
+    this.aisHistory.apply(res);
+    // AIS is on by default: without any AIS source (and no history left) the card looks exactly as
+    // it does with AIS off, with no chip, buttons or "No AIS targets" text.
+    if (!res.ais_sources && !this.aisHistory.rows.length && !(res.ais && res.ais.length)) {
+      if (this.ais) this.closeAisPopup();
+      this.ais = null;
+      return;
+    }
     const prev = this.ais;
     this.ais = {
       targets: "ais" in res ? res.ais : prev ? prev.targets : [],
@@ -746,7 +754,6 @@ export class AnchorZoneMap {
       inRange: res.ais_in_range ?? null,
       capped: new Set(res.ais_capped || []),
     };
-    this.aisHistory.apply(res);
     if (this.selectedAis && !this.ais.targets.some((t) => t.id === this.selectedAis)) this.closeAisPopup();
   }
 

@@ -17,13 +17,13 @@ from homeassistant.loader import async_get_integration
 
 from . import dashboard, services, websocket
 from .const import (
-    CONF_AIS_ENABLED,
     CONF_CRITICAL_MARGIN,
     CONF_TRACKER,
     CONF_WARNING_MARGIN,
     DEFAULTS,
     DOMAIN,
     NAME,
+    ais_enabled,
 )
 from .runtime import AnchorConfigEntry, BoatRuntime, input_entities
 from .storage import samples_store, session_store
@@ -51,7 +51,7 @@ def _signature(entry: AnchorConfigEntry) -> tuple:
     return (
         entry.data.get(CONF_TRACKER),
         tuple(sorted(input_entities(entry).items())),
-        bool(entry.options.get(CONF_AIS_ENABLED)),
+        ais_enabled(entry.options),
     )
 
 

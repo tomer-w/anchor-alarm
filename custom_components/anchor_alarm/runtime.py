@@ -179,7 +179,7 @@ class BoatRuntime:
     @property
     def ais_enabled(self) -> bool:
         """True when the AIS nearby-vessels layer is switched on."""
-        return bool(self.entry.options.get(c.CONF_AIS_ENABLED))
+        return c.ais_enabled(self.entry.options)
 
     # ------------------------------------------------------------------ props
     @property

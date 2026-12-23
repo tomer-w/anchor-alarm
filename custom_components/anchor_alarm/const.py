@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 DOMAIN = "anchor_alarm"
 NAME = "Smart Anchor Alarm"
 
@@ -79,12 +82,18 @@ DEFAULTS: dict[str, object] = {
     CONF_SMOOTHING: 120.0,
     CONF_INNER_RADIUS: 0.0,
     CONF_NOTIFY_TARGETS: [],
-    CONF_AIS_ENABLED: False,
+    CONF_AIS_ENABLED: True,
     CONF_AIS_RANGE: 500.0,
     CONF_AIS_MAX_TARGETS: 20,
     CONF_AIS_PROXIMITY: 30.0,
     CONF_AIS_DRAG_MARGIN: 15.0,
 }
+
+
+def ais_enabled(options: Mapping[str, Any]) -> bool:
+    """AIS is on unless the options explicitly turn it off (a missing value means on)."""
+    return bool(options.get(CONF_AIS_ENABLED, True))
+
 
 MODE_IDLE = "idle"
 MODE_DROPPED = "dropped"

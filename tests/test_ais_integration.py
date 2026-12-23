@@ -61,14 +61,89 @@ async def _map(hass: HomeAssistant, client, entry, **extra) -> dict:
     return msg["result"]
 
 
-async def test_disabled_by_default(hass: HomeAssistant, hass_ws_client) -> None:
-    entry = await setup_boat(hass)
+async def test_explicit_off_stays_off(hass: HomeAssistant, hass_ws_client) -> None:
+    entry = await setup_boat(hass, options={c.CONF_AIS_ENABLED: False})
     ais_target(hass, 1, 50)
     assert entry.runtime_data.ais is None
     assert _entity(hass, "sensor", entry, "nearest_ais_vessel") is None
     result = await _map(hass, await hass_ws_client(hass), entry)
     assert result["ais_enabled"] is False
     assert "ais" not in result
+
+
+async def test_on_by_default_and_quiet_without_ais_trackers(
+    hass: HomeAssistant, clock: FakeClock, hass_ws_client
+) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.anchor_alarm.diagnostics import async_get_config_entry_diagnostics
+
+    events = async_capture_events(hass, c.EVENT_AIS_WARNING)
+    # An entry from before AIS existed has no ais_enabled at all: that means on.
+    from homeassistant.setup import async_setup_component
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    await async_setup_component(hass, "http", {})
+    set_fix(hass, LAT, LON)
+    entry = MockConfigEntry(
+        domain=c.DOMAIN,
+        title="Legacy boat",
+        data={c.CONF_BOAT_NAME: "Legacy boat", c.CONF_TRACKER: TRACKER},
+        options={k: v for k, v in c.DEFAULTS.items() if k != c.CONF_AIS_ENABLED},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert c.CONF_AIS_ENABLED not in entry.options
+    assert c.DEFAULTS[c.CONF_AIS_ENABLED] is True
+    runtime = entry.runtime_data
+    assert runtime.ais is not None
+    # No AIS trackers anywhere (only our own GPS and an unrelated tracker): nothing to show or warn.
+    hass.states.async_set("device_tracker.phone", "home", {"latitude": LAT, "longitude": LON})
+    await anchor(hass, clock, entry)
+    level = runtime.snapshot.level
+    for _ in range(5):
+        clock.tick(5)
+        await hass.async_block_till_done()
+        runtime.ais.tick()
+    await hass.async_block_till_done()
+    result = await _map(hass, await hass_ws_client(hass), entry)
+    assert result["ais_enabled"] is True
+    assert result["ais_sources"] == 0
+    assert result["ais"] == [] and result["ais_samples"] == []
+    assert result["ais_warnings"] == {c.AIS_PROXIMITY: 0, c.AIS_NEIGHBOUR_DRAG: 0}
+    assert hass.states.get(_entity(hass, "sensor", entry, "nearest_ais_vessel")).state == "unknown"
+    for key in ("ais_proximity", "ais_neighbour_drag"):
+        assert hass.states.get(_entity(hass, "binary_sensor", entry, key)).state == "off"
+    assert events == []
+    # (A boat without notify targets has its usual notify_targets_none repair; nothing about AIS.)
+    assert not [
+        i
+        for i in ir.async_get(hass).issues.values()
+        if i.domain == c.DOMAIN and "ais" in (i.translation_key or "")
+    ]
+    assert runtime.snapshot.mode == c.MODE_ANCHORED
+    assert runtime.snapshot.level == level  # AIS never touches the anchor alarm
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["ais_enabled"] is True
+    # The options form shows it on too.
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    for _step in range(3):
+        if flow["step_id"] == "ais":
+            break
+        flow = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {k: v for k, v in _form_defaults(flow).items()}
+        )
+    assert _form_defaults(flow)[c.CONF_AIS_ENABLED] is True
+
+
+def _form_defaults(flow) -> dict:
+    out = {}
+    for key in flow["data_schema"].schema:
+        default = key.default() if callable(key.default) else None
+        if default is not None:
+            out[str(key)] = default
+    return out
 
 
 async def test_nearby_targets_sensor_and_map(hass: HomeAssistant, clock: FakeClock, hass_ws_client) -> None:

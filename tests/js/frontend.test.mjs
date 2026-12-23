@@ -417,6 +417,15 @@ test("strategy gives AIS boats a full-width map and a Neighbours (AIS) card", ()
   addEntity(hass, "binary_sensor", "ais_proximity");
   addEntity(hass, "binary_sensor", "ais_neighbour_drag");
   addEntity(hass, "switch", "ais_notifications");
+  // AIS is on by default, so its entities exist on every boat: with no AIS tracker anywhere the
+  // dashboard stays exactly as without AIS.
+  const idle = generateDashboard(hass).views[0];
+  assert.equal(idle.type, undefined);
+  assert.equal(idle.cards[0].map_height, undefined);
+  assert.ok(!idle.cards.some((c) => c.title === "Neighbours (AIS)"));
+  hass.states["device_tracker.phone"] = { state: "home", attributes: { latitude: 1, longitude: 2 } };
+  assert.equal(generateDashboard(hass).views[0].type, undefined);
+  hass.states["device_tracker.sim_ais_1"] = { state: "not_home", attributes: { vessel_role: "ais_target" } };
   const view = generateDashboard(hass).views[0];
   assert.equal(view.type, "sections");
   assert.equal(view.max_columns, 2);

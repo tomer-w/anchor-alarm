@@ -55,8 +55,9 @@ async def test_setup_creates_entities(hass: HomeAssistant, clock: FakeClock) -> 
     loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
     assert "latitude" not in loc.attributes
     ent_count = len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
-    # no depth/wind/AWA sensors: no suggested rode, target scope, wind shift, AWA or re-baseline
-    assert ent_count == 11 + 6 + 6 + 2 + 6
+    # no depth/wind/AWA sensors: no suggested rode, target scope, wind shift, AWA or re-baseline;
+    # plus the 4 AIS entities, since AIS is on by default
+    assert ent_count == 11 + 6 + 6 + 2 + 6 + 4
     reg = er.async_get(hass)
     for platform, key in (
         ("sensor", "suggested_rode"),
