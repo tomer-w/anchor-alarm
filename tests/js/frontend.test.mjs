@@ -528,17 +528,63 @@ test("every relative frontend import carries the module's ?v= version", () => {
   ];
   const bad = [];
   let checked = 0;
+  let files = 0;
   for (const dir of dirs) {
-    for (const name of readdirSync(dir)) {
-      if (!name.endsWith(".js")) continue;
-      const src = readFileSync(new URL(name, dir), "utf8");
-      for (const m of src.matchAll(/\bfrom\s+["'](\.\.?\/[^"']+)["']/g)) bad.push(`${name}: static import ${m[1]}`);
-      for (const m of src.matchAll(/\bimport\s*\(\s*(["'`])(\.\.?\/[^"'`]*)\1/g)) {
-        checked += 1;
-        if (!/\$\{(VERSION_QUERY|new URL\(import\.meta\.url\)\.search)\}$/.test(m[2])) bad.push(`${name}: import(${m[2]})`);
-      }
+    // Recursive, so a module added in a subfolder is checked too.
+    for (const name of readdirSync(dir, { recursive: true })) {
+      if (!/\.m?js$/.test(name)) continue;
+      files += 1;
+      const found = relativeImports(readFileSync(new URL(name.replaceAll("\\", "/"), dir), "utf8"));
+      checked += found.versioned;
+      bad.push(...found.bad.map((b) => `${name}: ${b}`));
     }
   }
   assert.deepEqual(bad, []);
+  assert.ok(files >= 8, `scanned ${files} files`);
   assert.ok(checked >= 8, `found ${checked} relative imports`);
 });
+
+test("the import-version check catches every unversioned relative import form", () => {
+  const src = [
+    'import { a } from "./a.js";',
+    "import b from '../b.js';",
+    'import "./side-effect.js";',
+    "import './side-effect2.js'",
+    'export { c } from "./c.js";',
+    'export * from "./d.js";',
+    "await import('./e.js');",
+    "await import(`./f.js`);",
+    'import { g } from "https://example.invalid/g.js";', // not relative: ignored
+    "await import(`./ok.js${VERSION_QUERY}`);",
+    "await import(`./ok2.js${new URL(import.meta.url).search}`);",
+  ].join("\n");
+  const found = relativeImports(src);
+  assert.deepEqual(found.bad, [
+    "static import ./a.js",
+    "static import ../b.js",
+    "static import ./side-effect.js",
+    "static import ./side-effect2.js",
+    "static import ./c.js",
+    "static import ./d.js",
+    "import(./e.js)",
+    "import(./f.js)",
+  ]);
+  assert.equal(found.versioned, 2);
+});
+
+// Relative imports in a module: static ones can't carry a runtime ?v=, so all of them are bad;
+// dynamic ones must end with the module's own version query.
+function relativeImports(src) {
+  const bad = [];
+  let versioned = 0;
+  const statics = [
+    /\b(?:import|export)\b[^"'`;()]*?\bfrom\s*["'](\.\.?\/[^"']+)["']/g, // import x from / export x from
+    /\bimport\s*["'](\.\.?\/[^"']+)["']/g, // side-effect import "./x.js"
+  ];
+  for (const re of statics) for (const m of src.matchAll(re)) bad.push({ at: m.index, text: `static import ${m[1]}` });
+  for (const m of src.matchAll(/\bimport\s*\(\s*(["'`])(\.\.?\/[^"'`]*)\1/g)) {
+    if (/\$\{(VERSION_QUERY|new URL\(import\.meta\.url\)\.search)\}$/.test(m[2])) versioned += 1;
+    else bad.push({ at: m.index, text: `import(${m[2]})` });
+  }
+  return { bad: bad.sort((x, y) => x.at - y.at).map((b) => b.text), versioned };
+}
