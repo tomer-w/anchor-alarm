@@ -19,28 +19,25 @@ class Settings:
     warning_margin: float = 5.0
     critical_margin: float = 15.0
     target_scope: float = 5.0
-    sog_threshold: float = 1.2
-    awa_limit: float = 60.0
-    wind_shift_limit: float = 45.0
-    min_wind: float = 5.0
-    sustain: float = 30.0
-    accuracy_limit: float = 50.0
-    stale_warn: float = 30.0
-    stale_crit: float = 60.0
-    marina_radius: float = 15.0
+    sog_threshold: float = c.SOG_THRESHOLD_KN
+    awa_limit: float = c.AWA_LIMIT_DEG
+    wind_shift_limit: float = c.WIND_SHIFT_LIMIT_DEG
+    min_wind: float = c.MIN_WIND_KN
+    sustain: float = c.SUSTAIN_S
+    accuracy_limit: float = c.ACCURACY_LIMIT_M
+    stale_warn: float = c.STALE_WARN_S
+    stale_crit: float = c.STALE_CRIT_S
+    marina_radius: float = c.MARINA_RADIUS_M
     zone_shape: str = c.SHAPE_CIRCLE
     half_angle: float = 60.0
     direction_mode: str | None = None
-    smoothing_window: float = 120.0
-    inner_radius: float = 0.0
-    manual_declination: float | None = None
+    smoothing_window: float = c.WIND_SMOOTHING_S
     has_depth: bool = False
     has_wind_speed: bool = False
     has_awa: bool = False
     has_wind_dir: bool = False
     has_sog: bool = False
     has_heading: bool = False
-    has_variation: bool = False
 
     @property
     def requested_direction_mode(self) -> str:

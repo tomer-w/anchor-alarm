@@ -51,9 +51,6 @@
       "heading": {
         "name": "Cap magnétique"
       },
-      "variation": {
-        "name": "Variation magnétique"
-      },
       "status": {
         "name": "État du scénario",
         "state": {
@@ -155,10 +152,7 @@
         "name": "Vitesse sur le fond"
       },
       "set_heading": {
-        "name": "Cap magnétique"
-      },
-      "set_variation": {
-        "name": "Variation magnétique"
+        "name": "Cap vrai"
       },
       "set_accuracy": {
         "name": "Précision GPS"
@@ -284,7 +278,7 @@
         },
         "key": {
           "name": "Instrument",
-          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off ou heading_off."
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, accuracy, gps_off ou heading_off."
         },
         "value": {
           "name": "Valeur",

@@ -18,7 +18,7 @@
       },
       "tracker_slow": {
         "title": "Tracker aktualisiert zu langsam",
-        "description": "{tracker} hat sich zuletzt vor {age} s gemeldet. Die Ankerwache warnt, wenn die GPS-Position älter als {stale} s ist, und löst nach {lost} s einen kritischen Alarm aus. Sie braucht daher mindestens alle 10–20 s eine Position. Verwende ein Marine-GPS (NMEA 0183/2000, Signal K oder ESPHome) oder eine Handy-App mit hoher Genauigkeit und häufigen Standortaktualisierungen. Beide Grenzwerte kannst du später unter **Konfigurieren** anheben. Klicke auf „Senden“, um trotzdem fortzufahren."
+        "description": "{tracker} hat sich zuletzt vor {age} s gemeldet. Die Ankerwache warnt, wenn die GPS-Position älter als {stale} s ist, und löst nach {lost} s einen kritischen Alarm aus. Sie braucht daher mindestens alle 10–20 s eine Position. Verwende ein Marine-GPS (NMEA 0183/2000, Signal K oder ESPHome) oder eine Handy-App mit hoher Genauigkeit und häufigen Standortaktualisierungen. Klicke auf „Senden“, um trotzdem fortzufahren."
       },
       "inputs": {
         "title": "Optionale Instrumente und Benachrichtigungen",
@@ -30,17 +30,13 @@
           "wind_direction_entity": "Wahre Windrichtung",
           "sog_entity": "Fahrt über Grund",
           "heading_entity": "Magnetischer Steuerkurs",
-          "variation_entity": "Missweisungssensor",
           "roller_height": "Höhe der Bugrolle über Wasser",
           "bow_offset": "Abstand GPS zum Bug",
-          "manual_declination": "Missweisung (°, Ost +, West −)",
           "notify_targets": "Benachrichtigungsziele"
         },
         "data_description": {
-          "heading_entity": "Wohin der Bug zeigt, in Grad missweisend (nicht der Kurs über Grund). Wird mit der Missweisung in rechtweisend umgerechnet. Die Ankerwache nutzt ihn nur bei einem Abstand GPS zum Bug über 0, um die Positionen beim Ankerwerfen und Eingraben an den Bug zu verlegen. Die Karte zeichnet damit außerdem das Boot.",
-          "variation_entity": "Sensor, der die örtliche Missweisung in Grad liefert, Ost positiv. Hat er keinen aktuellen Wert, wird die manuelle Missweisung verwendet.",
-          "bow_offset": "Abstand von der GPS-Antenne zur Bugrolle. Bei einem Wert über 0 werden die Positionen beim Ankerwerfen und Eingraben entlang des rechtweisenden Steuerkurses nach vorn verschoben. Ohne verwertbaren Steuerkurs (magnetischer Steuerkurs plus bekannte Missweisung) gilt die GPS-Position als Bug.",
-          "manual_declination": "Dient zur Umrechnung des magnetischen Steuerkurses in rechtweisend, wenn kein Missweisungssensor ausgewählt ist oder er keinen aktuellen Wert hat. Du findest sie auf deiner Seekarte oder mit einem Online-Rechner für die magnetische Deklination. Wenn du sie nicht kennst, gib 0 ein: Ein paar Grad Abweichung verschieben die Bugposition um weniger als einen Meter. Bleibt das Feld ohne Missweisungssensor leer, kann der Steuerkurs nicht verwendet werden und die GPS-Position gilt als Bug."
+          "heading_entity": "Wohin der Bug zeigt, in Grad missweisend (nicht der Kurs über Grund). Wird nur genutzt, um die GPS-Position an den Bug zu verlegen, wenn der Abstand GPS zum Bug über 0 liegt; die Karte zeichnet damit außerdem das Boot. Die Missweisung wird automatisch aus deiner Position berechnet (World Magnetic Model).",
+          "bow_offset": "Abstand von der GPS-Antenne zur Bugrolle. Bei einem Wert über 0 werden die Positionen beim Ankerwerfen und Eingraben entlang des rechtweisenden Steuerkurses nach vorn verschoben. Ohne verwertbaren Steuerkurs gilt die GPS-Position als Bug."
         }
       },
       "reconfigure": {
@@ -74,17 +70,13 @@
           "wind_direction_entity": "Wahre Windrichtung",
           "sog_entity": "Fahrt über Grund",
           "heading_entity": "Magnetischer Steuerkurs",
-          "variation_entity": "Missweisungssensor",
           "roller_height": "Höhe der Bugrolle über Wasser",
           "bow_offset": "Abstand GPS zum Bug",
-          "manual_declination": "Missweisung (°, Ost +, West −)",
           "notify_targets": "Benachrichtigungsziele"
         },
         "data_description": {
-          "heading_entity": "Wohin der Bug zeigt, in Grad missweisend (nicht der Kurs über Grund). Wird mit der Missweisung in rechtweisend umgerechnet. Die Ankerwache nutzt ihn nur bei einem Abstand GPS zum Bug über 0, um die Positionen beim Ankerwerfen und Eingraben an den Bug zu verlegen. Die Karte zeichnet damit außerdem das Boot.",
-          "variation_entity": "Sensor, der die örtliche Missweisung in Grad liefert, Ost positiv. Hat er keinen aktuellen Wert, wird die manuelle Missweisung verwendet.",
-          "bow_offset": "Abstand von der GPS-Antenne zur Bugrolle. Bei einem Wert über 0 werden die Positionen beim Ankerwerfen und Eingraben entlang des rechtweisenden Steuerkurses nach vorn verschoben. Ohne verwertbaren Steuerkurs (magnetischer Steuerkurs plus bekannte Missweisung) gilt die GPS-Position als Bug.",
-          "manual_declination": "Dient zur Umrechnung des magnetischen Steuerkurses in rechtweisend, wenn kein Missweisungssensor ausgewählt ist oder er keinen aktuellen Wert hat. Du findest sie auf deiner Seekarte oder mit einem Online-Rechner für die magnetische Deklination. Wenn du sie nicht kennst, gib 0 ein: Ein paar Grad Abweichung verschieben die Bugposition um weniger als einen Meter. Bleibt das Feld ohne Missweisungssensor leer, kann der Steuerkurs nicht verwendet werden und die GPS-Position gilt als Bug."
+          "heading_entity": "Wohin der Bug zeigt, in Grad missweisend (nicht der Kurs über Grund). Wird nur genutzt, um die GPS-Position an den Bug zu verlegen, wenn der Abstand GPS zum Bug über 0 liegt; die Karte zeichnet damit außerdem das Boot. Die Missweisung wird automatisch aus deiner Position berechnet (World Magnetic Model).",
+          "bow_offset": "Abstand von der GPS-Antenne zur Bugrolle. Bei einem Wert über 0 werden die Positionen beim Ankerwerfen und Eingraben entlang des rechtweisenden Steuerkurses nach vorn verschoben. Ohne verwertbaren Steuerkurs gilt die GPS-Position als Bug."
         }
       },
       "thresholds": {
@@ -93,27 +85,8 @@
           "warning_margin": "Warnzuschlag (Warngrenze = Kettenlänge + Zuschlag)",
           "critical_margin": "Kritischer Zuschlag (Alarmradius = Kettenlänge + Zuschlag)",
           "target_scope": "Ziel-Kettenverhältnis für empfohlene Kettenlänge",
-          "marina_radius": "Hafenradius",
-          "sog_threshold": "Geschwindigkeitsschwelle für Slippen",
-          "awa_limit": "Fenster für scheinbaren Windwinkel (±)",
-          "wind_shift_limit": "Schwelle für Winddrehung",
-          "min_wind": "Mindestwindgeschwindigkeit für Windprüfungen",
-          "sustain": "Haltezeit für Frühwarnungen",
-          "accuracy_limit": "Geringe GPS-Genauigkeit ab",
-          "stale_warn": "Warnung bei veraltetem GPS nach",
-          "stale_crit": "Kritisch bei veraltetem GPS nach",
           "critical_repeat": "Wiederholintervall kritisch (0 = einmal)",
           "heartbeat_time": "Uhrzeit der täglichen Statusmeldung (sendet deine Position)"
-        }
-      },
-      "zone": {
-        "title": "Sicherheitszone",
-        "data": {
-          "zone_shape": "Zonenform",
-          "sector_direction_mode": "Sektorrichtung",
-          "sector_half_angle": "Sektor-Halbwinkel",
-          "wind_smoothing": "Glättungsfenster Wind",
-          "inner_safe_radius": "Innerer Sicherheitsradius (0 = automatisch)"
         }
       },
       "ais": {
@@ -122,35 +95,16 @@
         "data": {
           "ais_enabled": "AIS-Schiffe anzeigen",
           "ais_max_targets": "Verfolgte Schiffe",
-          "ais_range": "Anzeigebereich",
-          "ais_proximity_distance": "Annäherungs-Warnabstand",
-          "ais_drag_margin": "Spielraum für treibende Nachbarn"
+          "ais_proximity_distance": "Annäherungs-Warnabstand"
         },
         "data_description": {
           "ais_max_targets": "Wie viele der nächstgelegenen Schiffe die Karte zeigt. Jedes Schiff in Reichweite (bis zu 50) wird trotzdem für den 12-Stunden-Verlauf und die Warnungen verfolgt.",
-          "ais_range": "Schiffe, die weiter vom Bug entfernt sind, werden nicht angezeigt.",
-          "ais_proximity_distance": "Warnt, wenn ein AIS-Schiff vor Anker eine Minute lang so nah am Bug bleibt. Nur eine Warnung; der Ankeralarm wird nie ausgelöst.",
-          "ais_drag_margin": "Warnt, wenn ein ankernder Nachbar so weit außerhalb seines geschätzten Schwoikreises liegt und weiter näher kommt."
+          "ais_proximity_distance": "Warnt, wenn ein AIS-Schiff vor Anker eine Minute lang so nah am Bug bleibt. Nur eine Warnung; der Ankeralarm wird nie ausgelöst."
         }
       }
     },
     "error": {
-      "stale_order": "Die kritische Zeit muss länger als die Warnzeit sein.",
       "margin_order": "Der kritische Zuschlag muss größer als der Warnzuschlag sein."
-    }
-  },
-  "selector": {
-    "zone_shape": {
-      "options": {
-        "circle": "Kreis",
-        "wind_shaped": "Windsektor"
-      }
-    },
-    "sector_direction_mode": {
-      "options": {
-        "follow_wind": "Wind folgen",
-        "fixed_bearing": "Feste Peilung"
-      }
     }
   },
   "entity": {
@@ -260,8 +214,7 @@
           "variation_source": {
             "name": "Quelle der Missweisung",
             "state": {
-              "sensor": "Sensor",
-              "manual": "Manuelle Missweisung",
+              "wmm": "World Magnetic Model",
               "unknown": "Unbekannt"
             }
           },
@@ -682,28 +635,8 @@
           }
         }
       },
-      "warning_margin": {
-        "name": "Warnzuschlag"
-      },
-      "critical_margin": {
-        "name": "Kritischer Zuschlag"
-      },
-      "target_scope": {
-        "name": "Ziel-Kettenverhältnis"
-      },
       "sector_half_angle": {
         "name": "Sektor-Halbwinkel"
-      },
-      "inner_safe_radius": {
-        "name": "Innerer Sicherheitsradius",
-        "state_attributes": {
-          "automatic_radius": {
-            "name": "Automatischer Radius"
-          },
-          "applied_radius": {
-            "name": "Verwendeter Radius"
-          }
-        }
       },
       "fixed_sector_bearing": {
         "name": "Feste Sektorpeilung",
@@ -776,12 +709,6 @@
     },
     "notify_failed": {
       "message": "Benachrichtigung fehlgeschlagen für: {targets}."
-    },
-    "margin_order": {
-      "message": "Der kritische Zuschlag ({critical}) muss größer als der Warnzuschlag ({warning}) sein."
-    },
-    "inner_radius_too_large": {
-      "message": "Der Innenradius darf den Alarmradius ({radius}) nicht überschreiten."
     },
     "no_target": {
       "message": "Wähle ein Ankeralarm-Boot aus (Gerät oder Entität)."

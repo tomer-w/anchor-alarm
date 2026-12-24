@@ -111,7 +111,6 @@ export function simCards(sim, lang = "en") {
       "number.set_awa",
       "number.set_sog",
       "number.set_heading",
-      "number.set_variation",
       "number.set_accuracy",
       "switch.gps_off",
       "switch.heading_off",

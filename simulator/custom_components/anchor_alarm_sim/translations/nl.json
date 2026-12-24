@@ -51,9 +51,6 @@
       "heading": {
         "name": "Magnetische koers"
       },
-      "variation": {
-        "name": "Magnetische miswijzing"
-      },
       "status": {
         "name": "Scenariostatus",
         "state": {
@@ -155,10 +152,7 @@
         "name": "Snelheid over de grond"
       },
       "set_heading": {
-        "name": "Magnetische koers"
-      },
-      "set_variation": {
-        "name": "Magnetische miswijzing"
+        "name": "Ware koers"
       },
       "set_accuracy": {
         "name": "GPS-nauwkeurigheid"
@@ -284,7 +278,7 @@
         },
         "key": {
           "name": "Instrument",
-          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off of heading_off."
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, accuracy, gps_off of heading_off."
         },
         "value": {
           "name": "Waarde",

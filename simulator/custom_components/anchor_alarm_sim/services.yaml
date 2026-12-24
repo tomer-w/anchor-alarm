@@ -57,7 +57,6 @@ sim_set_sensor:
             - awa
             - sog
             - heading
-            - variation
             - accuracy
             - gps_off
             - heading_off

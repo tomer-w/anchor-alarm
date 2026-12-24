@@ -55,13 +55,12 @@ async def test_setup_creates_entities(hass: HomeAssistant, clock: FakeClock) -> 
     loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
     assert "latitude" not in loc.attributes
     ent_count = len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
-    # no depth/wind/AWA sensors: no suggested rode, target scope, wind shift, AWA or re-baseline;
+    # no depth/wind/AWA sensors: no suggested rode, wind shift, AWA or re-baseline;
     # plus the 4 AIS entities, since AIS is on by default
-    assert ent_count == 11 + 6 + 6 + 2 + 6 + 4
+    assert ent_count == 11 + 6 + 6 + 2 + 3 + 4
     reg = er.async_get(hass)
     for platform, key in (
         ("sensor", "suggested_rode"),
-        ("number", "target_scope"),
         ("sensor", "wind_shift_delta"),
         ("binary_sensor", "wind_shift"),
         ("binary_sensor", "awa_out_of_window"),
@@ -358,13 +357,6 @@ async def test_zone_controls_and_samples_ws(hass: HomeAssistant, clock: FakeCloc
     await hass.async_block_till_done()
     loc = hass.states.get(eid(hass, "sensor", "anchor_location", entry))
     assert loc.attributes["zone"]["axis"] == 200
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            "number",
-            "set_value",
-            {"entity_id": eid(hass, "number", "inner_safe_radius", entry), "value": 500},
-            blocking=True,
-        )
 
     for step in range(3):
         await move(hass, clock, 200, 10 + step, dt=11)
@@ -571,21 +563,12 @@ async def test_imperial_units_in_notifications_and_numbers(hass: HomeAssistant, 
     await hass.async_block_till_done()
     message = next(call.data["message"] for call in calls if "Anchor Watch Active" in call.data["message"])
     assert "radius 148 ft, rode 98 ft" in message  # 45 m and 30 m
-    margin = hass.states.get(eid(hass, "number", "warning_margin", entry))
-    assert margin.attributes["unit_of_measurement"] == "ft"
-    assert float(margin.state) == pytest.approx(16.4, abs=0.1)
+    override = hass.states.get(eid(hass, "number", "alarm_radius_override", entry))
+    assert override.attributes["unit_of_measurement"] == "ft"
     await hass.services.async_call(
-        "number", "set_value", {"entity_id": margin.entity_id, "value": 20}, blocking=True
+        "number", "set_value", {"entity_id": override.entity_id, "value": 200}, blocking=True
     )
-    assert entry.options[c.CONF_WARNING_MARGIN] == pytest.approx(6.096, abs=0.01)
-    with pytest.raises(ServiceValidationError) as err:
-        await hass.services.async_call(
-            "number",
-            "set_value",
-            {"entity_id": eid(hass, "number", "critical_margin", entry), "value": 10},
-            blocking=True,
-        )
-    assert err.value.translation_placeholders == {"warning": "20 ft", "critical": "10 ft"}
+    assert entry.runtime_data.engine.session.radius_override == pytest.approx(60.96, abs=0.01)
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -705,8 +688,7 @@ async def test_optional_inputs_and_units(hass: HomeAssistant, clock: FakeClock) 
     assert float(state.state) == pytest.approx((5.0 + 1) * 5, abs=0.2)
     assert state.attributes["depth_source"] == "live"
     assert state.attributes["target_scope"] == 5.0
-    scope = eid(hass, "number", "target_scope", entry)
-    await hass.services.async_call("number", "set_value", {"entity_id": scope, "value": 7}, blocking=True)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, c.CONF_TARGET_SCOPE: 7})
     await hass.async_block_till_done()
     assert float(hass.states.get(rode).state) == pytest.approx((5.0 + 1) * 7, abs=0.2)
     await anchor(hass, clock, entry)
@@ -725,8 +707,6 @@ async def test_depth_only_entities_removed_without_depth(hass: HomeAssistant, cl
     await hass.async_block_till_done()
     assert er.async_get(hass).async_get(rode) is None
     assert hass.states.get(rode) is None
-    reg = er.async_get(hass)
-    assert reg.async_get_entity_id("number", c.DOMAIN, f"{entry.entry_id}:target_scope") is None
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

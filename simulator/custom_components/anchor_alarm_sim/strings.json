@@ -51,9 +51,6 @@
       "heading": {
         "name": "Magnetic heading"
       },
-      "variation": {
-        "name": "Magnetic variation"
-      },
       "status": {
         "name": "Scenario status",
         "state": {
@@ -155,10 +152,7 @@
         "name": "Speed over ground"
       },
       "set_heading": {
-        "name": "Magnetic heading"
-      },
-      "set_variation": {
-        "name": "Magnetic variation"
+        "name": "True heading"
       },
       "set_accuracy": {
         "name": "GPS accuracy"
@@ -284,7 +278,7 @@
         },
         "key": {
           "name": "Instrument",
-          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off or heading_off."
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, accuracy, gps_off or heading_off."
         },
         "value": {
           "name": "Value",

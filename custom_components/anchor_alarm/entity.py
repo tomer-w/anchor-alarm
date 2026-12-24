@@ -16,7 +16,7 @@ from .const import DOMAIN
 from .runtime import BoatRuntime
 
 # Entities that only make sense with a given optional input configured.
-DEPTH_KEYS = frozenset({"suggested_rode", "target_scope"})
+DEPTH_KEYS = frozenset({"suggested_rode"})
 WIND_DIR_KEYS = frozenset({"wind_shift_delta", "wind_shift", "rebaseline_wind"})
 AWA_KEYS = frozenset({"awa_out_of_window"})
 AIS_KEYS = frozenset({"nearest_ais_vessel", "ais_proximity", "ais_neighbour_drag", "ais_notifications"})

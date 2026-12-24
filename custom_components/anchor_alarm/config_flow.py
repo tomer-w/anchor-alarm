@@ -22,7 +22,6 @@ INPUT_FIELDS = [
     c.CONF_WIND_DIR,
     c.CONF_SOG,
     c.CONF_HEADING,
-    c.CONF_VARIATION,
 ]
 SENSOR_SELECTOR = selector.EntitySelector(
     selector.EntitySelectorConfig(domain=["sensor", "number", "input_number"])
@@ -34,11 +33,7 @@ LENGTH_KEYS = {
     c.CONF_BOW_OFFSET,
     c.CONF_WARNING_MARGIN,
     c.CONF_CRITICAL_MARGIN,
-    c.CONF_MARINA_RADIUS,
-    c.CONF_INNER_RADIUS,
-    c.CONF_AIS_RANGE,
     c.CONF_AIS_PROXIMITY,
-    c.CONF_AIS_DRAG_MARGIN,
 }
 
 DASHBOARDS_URL = "https://my.home-assistant.io/redirect/lovelace_dashboards/"
@@ -100,12 +95,6 @@ def _inputs_schema(hass: HomeAssistant, values: dict[str, Any]) -> vol.Schema:
         schema[vol.Optional(key, default=_shown(hass, key, values.get(key, default)))] = _length_num(
             hass, key, 0, max_v, 0.1, "m"
         )
-    schema[
-        vol.Optional(
-            c.CONF_MANUAL_DECLINATION,
-            description={"suggested_value": values.get(c.CONF_MANUAL_DECLINATION)},
-        )
-    ] = _num(-180, 180, 0.1, "°")
     schema[vol.Optional(c.CONF_NOTIFY_TARGETS, default=values.get(c.CONF_NOTIFY_TARGETS, []))] = (
         _notify_selector(hass)
     )
@@ -216,7 +205,7 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
 
     async def _async_check_tracker_age(self) -> ConfigFlowResult:
         age = _tracker_age(self.hass, self._data[c.CONF_TRACKER])
-        if age is not None and age > float(c.DEFAULTS[c.CONF_STALE_WARN]):
+        if age is not None and age > c.STALE_WARN_S:
             return await self.async_step_tracker_slow()
         return await self.async_step_inputs()
 
@@ -231,8 +220,8 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
             description_placeholders={
                 "tracker": self._data[c.CONF_TRACKER],
                 "age": f"{age:.0f}",
-                "stale": f"{float(c.DEFAULTS[c.CONF_STALE_WARN]):.0f}",
-                "lost": f"{float(c.DEFAULTS[c.CONF_STALE_CRIT]):.0f}",
+                "stale": f"{c.STALE_WARN_S:.0f}",
+                "lost": f"{c.STALE_CRIT_S:.0f}",
             },
         )
 
@@ -248,7 +237,7 @@ class AnchorAlarmConfigFlow(ConfigFlow, domain=c.DOMAIN):
             for key in INPUT_FIELDS:
                 if key in user_input:
                     options[key] = user_input[key]
-            for key in (c.CONF_ROLLER_HEIGHT, c.CONF_BOW_OFFSET, c.CONF_MANUAL_DECLINATION):
+            for key in (c.CONF_ROLLER_HEIGHT, c.CONF_BOW_OFFSET):
                 if key in user_input:
                     options[key] = _stored(self.hass, key, user_input[key], options.get(key))
             options[c.CONF_NOTIFY_TARGETS] = list(user_input.get(c.CONF_NOTIFY_TARGETS, []))
@@ -294,31 +283,15 @@ THRESHOLDS = [
     (c.CONF_WARNING_MARGIN, 0, 200, 1, "m"),
     (c.CONF_CRITICAL_MARGIN, 1, 300, 1, "m"),
     (c.CONF_TARGET_SCOPE, 3, 10, 0.5, None),
-    (c.CONF_MARINA_RADIUS, 1, 500, 1, "m"),
-    (c.CONF_SOG_THRESHOLD, 0.1, 10, 0.1, "kn"),
-    (c.CONF_AWA_LIMIT, 5, 180, 1, "°"),
-    (c.CONF_WIND_SHIFT_LIMIT, 5, 180, 1, "°"),
-    (c.CONF_MIN_WIND, 0, 60, 0.5, "kn"),
-    (c.CONF_SUSTAIN, 1, 600, 1, "s"),
-    (c.CONF_ACCURACY_LIMIT, 1, 1000, 1, "m"),
-    (c.CONF_STALE_WARN, 5, 3600, 1, "s"),
-    (c.CONF_STALE_CRIT, 10, 7200, 1, "s"),
     (c.CONF_REPEAT_MINUTES, 0, 120, 0.5, "min"),
 ]
-ZONE = [
-    (c.CONF_HALF_ANGLE, 20, 180, 5, "°"),
-    (c.CONF_SMOOTHING, 10, 1800, 10, "s"),
-    (c.CONF_INNER_RADIUS, 0, 1000, 1, "m"),
-]
 AIS_LENGTHS = [
-    (c.CONF_AIS_RANGE, 100, 5000, 10, "m"),
     (c.CONF_AIS_PROXIMITY, 10, 200, 1, "m"),
-    (c.CONF_AIS_DRAG_MARGIN, 5, 100, 1, "m"),
 ]
 
 
 class AnchorAlarmOptionsFlow(OptionsFlow):
-    """Change inputs, thresholds and zone preferences."""
+    """Change inputs, alarm thresholds and AIS preferences."""
 
     def __init__(self) -> None:
         """Initialize."""
@@ -332,9 +305,7 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
             for key in (c.CONF_ROLLER_HEIGHT, c.CONF_BOW_OFFSET):
                 if key in user_input:
                     user_input[key] = _stored(self.hass, key, user_input[key], current.get(key))
-            options = {
-                k: v for k, v in current.items() if k not in INPUT_FIELDS and k != c.CONF_MANUAL_DECLINATION
-            }
+            options = {k: v for k, v in current.items() if k not in INPUT_FIELDS}
             options.update(user_input)
             if (
                 not options.get(c.CONF_WIND_DIR)
@@ -349,9 +320,7 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
         """Alarm thresholds."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            if float(user_input[c.CONF_STALE_CRIT]) <= float(user_input[c.CONF_STALE_WARN]):
-                errors[c.CONF_STALE_CRIT] = "stale_order"
-            elif float(user_input[c.CONF_CRITICAL_MARGIN]) <= float(user_input[c.CONF_WARNING_MARGIN]):
+            if float(user_input[c.CONF_CRITICAL_MARGIN]) <= float(user_input[c.CONF_WARNING_MARGIN]):
                 errors[c.CONF_CRITICAL_MARGIN] = "margin_order"
             else:
                 self._options.update(
@@ -362,7 +331,7 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
                     }
                 )
                 self._options[c.CONF_HEARTBEAT] = user_input.get(c.CONF_HEARTBEAT) or ""
-                return await self.async_step_zone()
+                return await self.async_step_ais()
         schema: dict[Any, Any] = {}
         for key, lo, hi, step, unit in THRESHOLDS:
             default = _shown(self.hass, key, self._options.get(key, c.DEFAULTS[key]))
@@ -374,42 +343,10 @@ class AnchorAlarmOptionsFlow(OptionsFlow):
         ] = selector.TimeSelector()
         return self.async_show_form(step_id="thresholds", data_schema=vol.Schema(schema), errors=errors)
 
-    async def async_step_zone(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Zone shape preferences."""
-        if user_input is not None:
-            self._options[c.CONF_ZONE_SHAPE] = user_input[c.CONF_ZONE_SHAPE]
-            self._options[c.CONF_DIRECTION_MODE] = user_input[c.CONF_DIRECTION_MODE]
-            for key, *_ in ZONE:
-                self._options[key] = _stored(
-                    self.hass, key, user_input[key], self._options.get(key, c.DEFAULTS[key])
-                )
-            return await self.async_step_ais()
-        opts = self._options
-        default_mode = opts.get(c.CONF_DIRECTION_MODE) or (
-            c.DIRECTION_FOLLOW_WIND if opts.get(c.CONF_WIND_DIR) else c.DIRECTION_FIXED
-        )
-        schema: dict[Any, Any] = {
-            vol.Required(
-                c.CONF_ZONE_SHAPE, default=opts.get(c.CONF_ZONE_SHAPE, c.SHAPE_CIRCLE)
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=c.SHAPES, translation_key="zone_shape")
-            ),
-            vol.Required(c.CONF_DIRECTION_MODE, default=default_mode): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=c.DIRECTION_MODES, translation_key="sector_direction_mode"
-                )
-            ),
-        }
-        for key, lo, hi, step, unit in ZONE:
-            default = _shown(self.hass, key, opts.get(key, c.DEFAULTS[key]))
-            schema[vol.Required(key, default=default)] = _length_num(self.hass, key, lo, hi, step, unit)
-        return self.async_show_form(step_id="zone", data_schema=vol.Schema(schema))
-
     async def async_step_ais(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """AIS nearby vessels."""
         opts = self._options
         if user_input is not None:
-            opts.pop("ais_own_mmsi", None)  # dropped pre-release option
             opts[c.CONF_AIS_ENABLED] = bool(user_input[c.CONF_AIS_ENABLED])
             opts[c.CONF_AIS_MAX_TARGETS] = int(user_input[c.CONF_AIS_MAX_TARGETS])
             for key, *_ in AIS_LENGTHS:

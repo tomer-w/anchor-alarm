@@ -12,9 +12,8 @@ from homeassistant.components.number import (
     NumberEntityDescription,
     NumberMode,
 )
-from homeassistant.const import CONF_UNIT_OF_MEASUREMENT, DEGREE, EntityCategory, Platform, UnitOfLength
+from homeassistant.const import CONF_UNIT_OF_MEASUREMENT, DEGREE, Platform, UnitOfLength
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -48,36 +47,6 @@ def _set_option(key: str) -> Callable[[BoatRuntime, float], None]:
     return setter
 
 
-def _set_margin(key: str) -> Callable[[BoatRuntime, float], None]:
-    def setter(rt: BoatRuntime, value: float) -> None:
-        settings = rt.engine.settings
-        warning = float(value) if key == c.CONF_WARNING_MARGIN else settings.warning_margin
-        critical = float(value) if key == c.CONF_CRITICAL_MARGIN else settings.critical_margin
-        if critical <= warning:
-            raise ServiceValidationError(
-                translation_domain=c.DOMAIN,
-                translation_key="margin_order",
-                translation_placeholders={
-                    "warning": rt.fmt_length(warning),
-                    "critical": rt.fmt_length(critical),
-                },
-            )
-        rt.async_set_option(key, float(value))
-
-    return setter
-
-
-def _set_inner(rt: BoatRuntime, value: float) -> None:
-    radius = rt.snapshot.radius if rt.engine.armed else None
-    if radius is not None and value > radius:
-        raise ServiceValidationError(
-            translation_domain=c.DOMAIN,
-            translation_key="inner_radius_too_large",
-            translation_placeholders={"radius": rt.fmt_length(radius)},
-        )
-    rt.async_set_option(c.CONF_INNER_RADIUS, float(value))
-
-
 NUMBERS: tuple[AnchorNumberDescription, ...] = (
     AnchorNumberDescription(
         key="alarm_radius_override",
@@ -91,39 +60,6 @@ NUMBERS: tuple[AnchorNumberDescription, ...] = (
         set_fn=lambda rt, v: rt.async_set_radius_override(v or None),
     ),
     AnchorNumberDescription(
-        key="warning_margin",
-        native_min_value=0,
-        native_max_value=200,
-        native_step=1,
-        native_unit_of_measurement=UnitOfLength.METERS,
-        device_class=NumberDeviceClass.DISTANCE,
-        entity_category=EntityCategory.CONFIG,
-        mode=NumberMode.BOX,
-        value_fn=_option(c.CONF_WARNING_MARGIN),
-        set_fn=_set_margin(c.CONF_WARNING_MARGIN),
-    ),
-    AnchorNumberDescription(
-        key="critical_margin",
-        native_min_value=1,
-        native_max_value=300,
-        native_step=1,
-        native_unit_of_measurement=UnitOfLength.METERS,
-        device_class=NumberDeviceClass.DISTANCE,
-        entity_category=EntityCategory.CONFIG,
-        mode=NumberMode.BOX,
-        value_fn=_option(c.CONF_CRITICAL_MARGIN),
-        set_fn=_set_margin(c.CONF_CRITICAL_MARGIN),
-    ),
-    AnchorNumberDescription(
-        key="target_scope",
-        native_min_value=3,
-        native_max_value=10,
-        native_step=0.5,
-        mode=NumberMode.SLIDER,
-        value_fn=_option(c.CONF_TARGET_SCOPE),
-        set_fn=_set_option(c.CONF_TARGET_SCOPE),
-    ),
-    AnchorNumberDescription(
         key="sector_half_angle",
         native_min_value=20,
         native_max_value=180,
@@ -132,17 +68,6 @@ NUMBERS: tuple[AnchorNumberDescription, ...] = (
         mode=NumberMode.SLIDER,
         value_fn=_option(c.CONF_HALF_ANGLE),
         set_fn=_set_option(c.CONF_HALF_ANGLE),
-    ),
-    AnchorNumberDescription(
-        key="inner_safe_radius",
-        native_min_value=0,
-        native_max_value=MAX_RADIUS,
-        native_step=1,
-        native_unit_of_measurement=UnitOfLength.METERS,
-        device_class=NumberDeviceClass.DISTANCE,
-        mode=NumberMode.SLIDER,
-        value_fn=_option(c.CONF_INNER_RADIUS),
-        set_fn=_set_inner,
     ),
     AnchorNumberDescription(
         key="fixed_sector_bearing",
@@ -192,21 +117,7 @@ class AnchorNumber(AnchorEntity, NumberEntity):
     def _update_from_runtime(self) -> None:
         self._attr_native_value = self.entity_description.value_fn(self.runtime)
         key = self.entity_description.key
-        if key == "inner_safe_radius":
-            snap = self.runtime.snapshot
-            if self.runtime.engine.armed and snap.radius:
-                self._attr_native_max_value = max(1.0, round(snap.radius))
-            else:
-                self._attr_native_max_value = MAX_RADIUS
-            self._attr_extra_state_attributes = {
-                "automatic_radius": None
-                if snap.inner_radius_auto is None
-                else round(snap.inner_radius_auto, 1),
-                "applied_radius": None
-                if snap.zone is None or snap.effective_shape != c.SHAPE_WIND_SHAPED
-                else round(snap.zone.inner_radius, 1),
-            }
-        elif key == "fixed_sector_bearing":
+        if key == "fixed_sector_bearing":
             session = self.runtime.engine.session
             self._attr_extra_state_attributes = {
                 "explicit": session.fixed_bearing is not None,

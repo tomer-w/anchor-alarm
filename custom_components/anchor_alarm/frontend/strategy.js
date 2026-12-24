@@ -100,7 +100,6 @@ export function boatGroups(boat, lang = "en") {
     "sensor.scope",
     "sensor.depth_at_drop",
     "sensor.suggested_rode",
-    "number.target_scope",
     "sensor.sog",
     "sensor.wind_shift_delta",
     "sensor.gps_age",
@@ -123,11 +122,7 @@ export function boatGroups(boat, lang = "en") {
   const zone = [
     ...pick(boat, ["select.zone_shape"]),
     ...when(
-      pick(boat, [
-        "select.sector_direction_mode",
-        "number.sector_half_angle",
-        "number.inner_safe_radius",
-      ]),
+      pick(boat, ["select.sector_direction_mode", "number.sector_half_angle"]),
       shape,
       ["wind_shaped"],
     ),
@@ -141,7 +136,7 @@ export function boatGroups(boat, lang = "en") {
           row,
         }))
       : when(fixedOnly, shape, ["wind_shaped"])),
-    ...pick(boat, ["number.alarm_radius_override", "number.warning_margin", "number.critical_margin"]),
+    ...pick(boat, ["number.alarm_radius_override"]),
   ];
   if (zone.length) cards.push({ type: "entities", title: t("safeZone"), entities: zone });
   const warnings = pick(boat, [

@@ -2,6 +2,7 @@
   "domain": "anchor_alarm_sim",
   "name": "Smart Anchor Alarm Simulator",
   "after_dependencies": [
+    "anchor_alarm",
     "frontend"
   ],
   "categories": [
@@ -18,6 +19,8 @@
   "integration_type": "device",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/tomer-w/ha-anchor-alarm/issues",
-  "requirements": [],
+  "requirements": [
+    "pygeomag==1.1.0"
+  ],
   "version": "2026.12.6"
 }

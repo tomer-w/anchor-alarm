@@ -17,7 +17,6 @@ NUMBERS = {
     "set_awa": ("awa", -180, 180, 1, DEGREE),
     "set_sog": ("sog", 0, 10, 0.1, UnitOfSpeed.KNOTS),
     "set_heading": ("heading", 0, 359, 1, DEGREE),
-    "set_variation": ("variation", -30, 30, 0.5, DEGREE),
     "set_accuracy": ("accuracy", 1, 300, 1, UnitOfLength.METERS),
     "nudge_distance": ("nudge_distance", 1, 200, 1, UnitOfLength.METERS),
 }

@@ -18,7 +18,7 @@
       },
       "tracker_slow": {
         "title": "Tracker updates too slowly",
-        "description": "{tracker} last reported {age} s ago. The watch warns when GPS is older than {stale} s and raises a critical alarm after {lost} s, so it needs a position at least every 10–20 s. Use a marine GPS (NMEA 0183/2000, Signal K or ESPHome) or a phone app set to high-accuracy, frequent location updates. You can raise both limits later under **Configure**. Submit to continue anyway."
+        "description": "{tracker} last reported {age} s ago. The watch warns when GPS is older than {stale} s and raises a critical alarm after {lost} s, so it needs a position at least every 10–20 s. Use a marine GPS (NMEA 0183/2000, Signal K or ESPHome) or a phone app set to high-accuracy, frequent location updates. Submit to continue anyway."
       },
       "inputs": {
         "title": "Optional instruments and notifications",
@@ -30,17 +30,13 @@
           "wind_direction_entity": "True wind direction",
           "sog_entity": "Speed over ground",
           "heading_entity": "Magnetic heading",
-          "variation_entity": "Magnetic variation sensor",
           "roller_height": "Bow roller height above water",
           "bow_offset": "GPS to bow distance",
-          "manual_declination": "Magnetic variation (°, east +, west −)",
           "notify_targets": "Notification targets"
         },
         "data_description": {
-          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Converted to true with the variation. The watch uses it to place the drop and set positions at the bow, only when the GPS to bow distance is above 0. The map also uses it to draw the boat.",
-          "variation_entity": "Sensor reporting local magnetic variation in degrees, east positive. When it has no fresh value, the manual variation is used.",
-          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading (magnetic heading plus a known variation), the GPS position is treated as the bow.",
-          "manual_declination": "Used to convert the magnetic heading to true when no variation sensor is selected or it has no fresh value. Find it on your chart or with an online magnetic declination calculator. If you don't know it, enter 0: a few degrees off moves the bow position by less than a metre. Left empty with no variation sensor, the heading can't be used and the GPS position is treated as the bow."
+          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Used only to move the GPS position to the bow when the GPS to bow distance is above 0; the map also uses it to draw the boat. Magnetic variation is calculated automatically from your position (World Magnetic Model).",
+          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading, the GPS position is treated as the bow."
         }
       },
       "reconfigure": {
@@ -74,17 +70,13 @@
           "wind_direction_entity": "True wind direction",
           "sog_entity": "Speed over ground",
           "heading_entity": "Magnetic heading",
-          "variation_entity": "Magnetic variation sensor",
           "roller_height": "Bow roller height above water",
           "bow_offset": "GPS to bow distance",
-          "manual_declination": "Magnetic variation (°, east +, west −)",
           "notify_targets": "Notification targets"
         },
         "data_description": {
-          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Converted to true with the variation. The watch uses it to place the drop and set positions at the bow, only when the GPS to bow distance is above 0. The map also uses it to draw the boat.",
-          "variation_entity": "Sensor reporting local magnetic variation in degrees, east positive. When it has no fresh value, the manual variation is used.",
-          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading (magnetic heading plus a known variation), the GPS position is treated as the bow.",
-          "manual_declination": "Used to convert the magnetic heading to true when no variation sensor is selected or it has no fresh value. Find it on your chart or with an online magnetic declination calculator. If you don't know it, enter 0: a few degrees off moves the bow position by less than a metre. Left empty with no variation sensor, the heading can't be used and the GPS position is treated as the bow."
+          "heading_entity": "Where the bow points, in degrees magnetic (not course over ground). Used only to move the GPS position to the bow when the GPS to bow distance is above 0; the map also uses it to draw the boat. Magnetic variation is calculated automatically from your position (World Magnetic Model).",
+          "bow_offset": "Distance from the GPS antenna to the bow roller. Above 0, drop and set positions are moved forward along the true heading. Without a usable heading, the GPS position is treated as the bow."
         }
       },
       "thresholds": {
@@ -93,27 +85,8 @@
           "warning_margin": "Warning margin (warning boundary = rode + margin)",
           "critical_margin": "Critical margin (alarm radius = rode + margin)",
           "target_scope": "Target scope for suggested rode",
-          "marina_radius": "Marina radius",
-          "sog_threshold": "Drag speed threshold",
-          "awa_limit": "Apparent wind angle window (±)",
-          "wind_shift_limit": "Wind shift threshold",
-          "min_wind": "Minimum wind speed for wind checks",
-          "sustain": "Sustain time for early warnings",
-          "accuracy_limit": "Low GPS accuracy above",
-          "stale_warn": "GPS stale warning after",
-          "stale_crit": "GPS stale critical after",
           "critical_repeat": "Critical repeat interval (0 = once)",
           "heartbeat_time": "Daily heartbeat time (sends your position)"
-        }
-      },
-      "zone": {
-        "title": "Safe zone",
-        "data": {
-          "zone_shape": "Zone shape",
-          "sector_direction_mode": "Sector direction",
-          "sector_half_angle": "Sector half-angle",
-          "wind_smoothing": "Wind smoothing window",
-          "inner_safe_radius": "Inner safe radius (0 = automatic)"
         }
       },
       "ais": {
@@ -122,35 +95,16 @@
         "data": {
           "ais_enabled": "Show AIS vessels",
           "ais_max_targets": "Vessels to track",
-          "ais_range": "Display range",
-          "ais_proximity_distance": "Proximity warning distance",
-          "ais_drag_margin": "Neighbour drag margin"
+          "ais_proximity_distance": "Proximity warning distance"
         },
         "data_description": {
           "ais_max_targets": "How many of the nearest vessels the map shows. Every vessel within range (up to 50) is still tracked for the 12-hour history and the warnings.",
-          "ais_range": "Vessels farther from the bow than this are not shown.",
-          "ais_proximity_distance": "Warn when an AIS vessel stays this close to the bow for a minute while anchored. Warning only; it never raises the anchor alarm.",
-          "ais_drag_margin": "Warn when an anchored neighbour moves this far outside its estimated swing circle and keeps closing on you."
+          "ais_proximity_distance": "Warn when an AIS vessel stays this close to the bow for a minute while anchored. Warning only; it never raises the anchor alarm."
         }
       }
     },
     "error": {
-      "stale_order": "The critical time must be longer than the warning time.",
       "margin_order": "The critical margin must be larger than the warning margin."
-    }
-  },
-  "selector": {
-    "zone_shape": {
-      "options": {
-        "circle": "Circle",
-        "wind_shaped": "Wind-shaped sector"
-      }
-    },
-    "sector_direction_mode": {
-      "options": {
-        "follow_wind": "Follow wind",
-        "fixed_bearing": "Fixed bearing"
-      }
     }
   },
   "entity": {
@@ -260,8 +214,7 @@
           "variation_source": {
             "name": "Variation source",
             "state": {
-              "sensor": "Sensor",
-              "manual": "Manual variation",
+              "wmm": "World Magnetic Model",
               "unknown": "Unknown"
             }
           },
@@ -682,28 +635,8 @@
           }
         }
       },
-      "warning_margin": {
-        "name": "Warning margin"
-      },
-      "critical_margin": {
-        "name": "Critical margin"
-      },
-      "target_scope": {
-        "name": "Target scope"
-      },
       "sector_half_angle": {
         "name": "Sector half-angle"
-      },
-      "inner_safe_radius": {
-        "name": "Inner safe radius",
-        "state_attributes": {
-          "automatic_radius": {
-            "name": "Automatic radius"
-          },
-          "applied_radius": {
-            "name": "Radius in use"
-          }
-        }
       },
       "fixed_sector_bearing": {
         "name": "Fixed sector bearing",
@@ -776,12 +709,6 @@
     },
     "notify_failed": {
       "message": "Notification failed for: {targets}."
-    },
-    "margin_order": {
-      "message": "The critical margin ({critical}) must be larger than the warning margin ({warning})."
-    },
-    "inner_radius_too_large": {
-      "message": "The inner radius must not exceed the alarm radius ({radius})."
     },
     "no_target": {
       "message": "Select one anchor alarm boat (device or entity)."

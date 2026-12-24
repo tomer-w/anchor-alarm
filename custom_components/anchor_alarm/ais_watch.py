@@ -83,7 +83,7 @@ class AisWatch:
     @property
     def range_m(self) -> float:
         """Display range in metres."""
-        return float(self._option(c.CONF_AIS_RANGE))
+        return c.AIS_RANGE_M
 
     @property
     def max_targets(self) -> int:
@@ -202,7 +202,7 @@ class AisWatch:
                 view,
                 self.lagged,
                 float(self._option(c.CONF_AIS_PROXIMITY)),
-                float(self._option(c.CONF_AIS_DRAG_MARGIN)),
+                c.AIS_DRAG_MARGIN_M,
             )
             self._handle_changes(changes, notify=True)
         else:

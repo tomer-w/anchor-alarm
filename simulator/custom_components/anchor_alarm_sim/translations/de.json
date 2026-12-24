@@ -51,9 +51,6 @@
       "heading": {
         "name": "Magnetischer Steuerkurs"
       },
-      "variation": {
-        "name": "Missweisung"
-      },
       "status": {
         "name": "Szenariostatus",
         "state": {
@@ -155,10 +152,7 @@
         "name": "Fahrt über Grund"
       },
       "set_heading": {
-        "name": "Magnetischer Steuerkurs"
-      },
-      "set_variation": {
-        "name": "Missweisung"
+        "name": "Rechtweisender Steuerkurs"
       },
       "set_accuracy": {
         "name": "GPS-Genauigkeit"
@@ -284,7 +278,7 @@
         },
         "key": {
           "name": "Instrument",
-          "description": "depth, wind_speed, wind_dir, awa, sog, heading, variation, accuracy, gps_off oder heading_off."
+          "description": "depth, wind_speed, wind_dir, awa, sog, heading, accuracy, gps_off oder heading_off."
         },
         "value": {
           "name": "Wert",

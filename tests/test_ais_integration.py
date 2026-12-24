@@ -246,9 +246,7 @@ async def test_disabling_removes_ais_entities(hass: HomeAssistant) -> None:
 async def test_diagnostics_hold_counts_only(hass: HomeAssistant) -> None:
     from custom_components.anchor_alarm.diagnostics import async_get_config_entry_diagnostics
 
-    # A pre-release build stored an own-MMSI option; it is dropped without errors.
-    entry = await setup_boat(hass, options={**AIS_ON, "ais_own_mmsi": "999000099"})
-    assert "ais_own_mmsi" not in entry.options
+    entry = await setup_boat(hass, options=AIS_ON)
     ais_target(hass, 1, 50)
     await hass.async_block_till_done()
     entry.runtime_data.ais.tick()

@@ -10,13 +10,13 @@ Status: **draft for approval**. It covers Phases 1–3 of the approved AIS requi
   - not a collision-avoidance aid, because boats without AIS are invisible to it;
   - it never changes the anchor alarm's level, reasons, critical episodes or repeats.
 - **Sources:** it depends only on Home Assistant entities. Any integration can provide targets by following the contract below; there is no SignalK or cloud.
-- **On by default:** `ais_enabled` defaults to on, and an entry without the option (from before AIS) counts as on; an explicitly saved value, on or off, is kept. Upgrade step (config entry 1.3 → 1.4): setup in 2026.12.4 and 2026.12.5 saved `ais_enabled: False` from the then defaults, so the migration sets it on once for every older entry; an off saved after that is kept, as the entry is no longer migrated. Downgrading to 2026.12.5 still loads the 1.4 entry (same major version) with AIS as saved. With no AIS trackers in Home Assistant nothing changes for the user: the map payload reports `ais_sources: 0` and the card shows no AIS chip, buttons or text; the dashboard strategy keeps the normal layout (it needs a `vessel_role: ais_target` tracker in the states); the AIS sensor stays unknown and the warnings off, with no repair issues. The four AIS entities do exist on every boat.
+- **On by default:** `ais_enabled` defaults to on, and an entry without the option counts as on; an explicitly saved value, on or off, is kept. With no AIS trackers in Home Assistant nothing changes for the user: the map payload reports `ais_sources: 0` and the card shows no AIS chip, buttons or text; the dashboard strategy keeps the normal layout (it needs a `vessel_role: ais_target` tracker in the states); the AIS sensor stays unknown and the warnings off, with no repair issues. The four AIS entities do exist on every boat.
 
 ## Resolved decisions
 
 | Question | Decision | Why |
 |---|---|---|
-| Display range | **500 m** by default; option range 100–5,000 m | Anchorage neighbours sit within 50–300 m. 500 m also shows boats arriving, without turning a harbour into clutter |
+| Display range | **500 m**, fixed | Anchorage neighbours sit within 50–300 m. 500 m also shows boats arriving, without turning a harbour into clutter |
 | Shown and tracked boats | Map and payload: the **20** nearest (option 5–50), **live boats ranked before stale ones**. History, swing estimates and warnings: every boat in range, up to a fixed **50** | Boats beyond the nearest 20 rarely matter on the map, but a dragging neighbour outside them still needs its history; silent boats must never push live ones out (end-to-end test S4) |
 | AIS history | **12 h** per tracked boat while a watch is armed, at most one sample per 60 s; **in memory only**, so it starts empty after a Home Assistant restart; cleared when the session ends | Overnight review: see how each neighbour swung, or whether it moved. Same 12 h window as our own track. Persisting it would be overkill for now |
 | AIS heatmap and track | Yes. The existing Heatmap / Track / Both buttons apply to AIS boats too, in a distinct colour | One consistent control; no new UI concepts |
@@ -85,17 +85,15 @@ flowchart LR
   - Evaluates the AIS warnings on a 5 s timer, never on the main 1 s anchor evaluation path, and never re-runs the anchor engine.
 - **Enabling AIS** joins the input signature, so switching it reloads the entry and creates or removes the AIS entities. The other AIS options apply live through `apply_settings()`.
 
-### Options (new `ais` step after `zone`)
+### Options (`ais` step after `thresholds`)
 
 | Key | Default | Notes |
 |---|---|---|
 | `ais_enabled` | on (missing = on) | The step shows how many `ais_target` trackers are currently found |
-| `ais_range` | 500 m | 100–5,000 |
 | `ais_max_targets` | 20 | 5–50; nearest boats shown, tracked and kept in history |
 | `ais_proximity_distance` | 30 m | 10–200; Phase 3 |
-| `ais_drag_margin` | 15 m | 5–100; Phase 3 |
 
-These are setup-time choices, so they live in the options flow rather than as number entities. The new number entities stay limited to live watch controls.
+These are setup-time choices, so they live in the options flow rather than as number entities. The display range (500 m) and the neighbour drag margin (15 m) are fixed constants. The new number entities stay limited to live watch controls.
 
 ## Phase 1: map display and nearest-distance sensor
 
@@ -213,7 +211,7 @@ The old dotted "observed area" footprint is gone from the map; the refined circl
 | Warning | Raise | Clear |
 |---|---|---|
 | `ais_proximity` | A target within `ais_proximity_distance` of the bow, continuously for 60 s | Above distance + 10 m for 60 s, or the target is hidden (≥ 10 min old, unavailable or gone). A warned boat that leaves range or the tracked set is still evaluated at its current position, so the hold applies |
-| `ais_neighbour_drag` | The target has a heading-based lagged `swing` estimate (not the display guess or the no-heading `footprint`), is outside it by ≥ `ais_drag_margin`, **and** its range to us fell by ≥ 10 m over the last 5 min, on 2 consecutive reports | Back inside the estimate + margin/2, or its range has not decreased for 10 min, or the target is hidden |
+| `ais_neighbour_drag` | The target has a heading-based lagged `swing` estimate (not the display guess or the no-heading `footprint`), is outside it by ≥ the 15 m drag margin, **and** its range to us fell by ≥ 10 m over the last 5 min, on 2 consecutive reports | Back inside the estimate + margin/2, or its range has not decreased for 10 min, or the target is hidden |
 
 A target that goes **stale** (6–10 min) keeps any active warning latched, but cannot raise a new one. Losing the signal is not proof the danger has passed.
 
@@ -298,4 +296,4 @@ Each scenario uses the anchored prelude, so it needs a bound watch like the exis
 
 - The ha-nmea2000 AIS trackers are not released yet; until then, AIS can be tried with the simulator.
 - Whether the user's transponder actually puts AIS targets on the N2K bus has to be confirmed on the boat.
-- Phase 3 defaults will be tuned after real-world use; they are options, so tuning needs no code change.
+- Phase 3 defaults will be tuned after real-world use.

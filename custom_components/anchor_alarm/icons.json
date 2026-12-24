@@ -102,23 +102,11 @@
       }
     },
     "number": {
-      "target_scope": {
-        "default": "mdi:ray-start-end"
-      },
       "sector_half_angle": {
         "default": "mdi:angle-obtuse"
       },
       "fixed_sector_bearing": {
         "default": "mdi:compass"
-      },
-      "warning_margin": {
-        "default": "mdi:arrow-expand-horizontal"
-      },
-      "critical_margin": {
-        "default": "mdi:arrow-expand-all"
-      },
-      "inner_safe_radius": {
-        "default": "mdi:circle-small"
       },
       "alarm_radius_override": {
         "default": "mdi:radius"

@@ -47,7 +47,6 @@ UNIT_KIND = {
     "awa": "angle",
     "wind_dir": "angle",
     "heading": "angle",
-    "variation": "angle",
 }
 
 

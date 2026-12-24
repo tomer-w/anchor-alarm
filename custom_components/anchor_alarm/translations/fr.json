@@ -18,7 +18,7 @@
       },
       "tracker_slow": {
         "title": "Le traceur se met à jour trop lentement",
-        "description": "{tracker} a envoyé sa dernière position il y a {age} s. La veille avertit lorsque le GPS date de plus de {stale} s et déclenche une alarme critique après {lost} s ; il lui faut donc une position au moins toutes les 10 à 20 s. Utilisez un GPS marin (NMEA 0183/2000, Signal K ou ESPHome) ou une application mobile réglée sur une localisation haute précision et fréquente. Vous pourrez augmenter ces deux limites plus tard dans **Configurer**. Validez pour continuer quand même."
+        "description": "{tracker} a envoyé sa dernière position il y a {age} s. La veille avertit lorsque le GPS date de plus de {stale} s et déclenche une alarme critique après {lost} s ; il lui faut donc une position au moins toutes les 10 à 20 s. Utilisez un GPS marin (NMEA 0183/2000, Signal K ou ESPHome) ou une application mobile réglée sur une localisation haute précision et fréquente. Validez pour continuer quand même."
       },
       "inputs": {
         "title": "Instruments et notifications facultatifs",
@@ -30,17 +30,13 @@
           "wind_direction_entity": "Direction du vent réel",
           "sog_entity": "Vitesse sur le fond",
           "heading_entity": "Cap magnétique",
-          "variation_entity": "Capteur de variation magnétique",
           "roller_height": "Hauteur du davier au-dessus de l'eau",
           "bow_offset": "Distance GPS – étrave",
-          "manual_declination": "Variation magnétique (°, est +, ouest −)",
           "notify_targets": "Destinataires des notifications"
         },
         "data_description": {
-          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Convertie en cap vrai avec la variation. La veille ne l'utilise pour placer les positions de mouillage et d'accroche à l'étrave que si la distance GPS – étrave est supérieure à 0. La carte l'utilise aussi pour dessiner le bateau.",
-          "variation_entity": "Capteur indiquant la variation magnétique locale en degrés, positive vers l'est. S'il n'a pas de valeur récente, la variation manuelle est utilisée.",
-          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable (cap magnétique et variation connue), la position GPS est considérée comme l'étrave.",
-          "manual_declination": "Sert à convertir le cap magnétique en cap vrai si aucun capteur de variation n'est sélectionné ou s'il n'a pas de valeur récente. Vous la trouverez sur votre carte marine ou avec un calculateur de déclinaison magnétique en ligne. Si vous ne la connaissez pas, saisissez 0 : quelques degrés d'écart déplacent la position de l'étrave de moins d'un mètre. Laissé vide sans capteur de variation, le cap ne peut pas être utilisé et la position GPS est considérée comme l'étrave."
+          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Utilisée uniquement pour déplacer la position GPS vers l'étrave lorsque la distance GPS – étrave est supérieure à 0 ; la carte l'utilise aussi pour dessiner le bateau. La variation magnétique est calculée automatiquement à partir de votre position (World Magnetic Model).",
+          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable, la position GPS est considérée comme l'étrave."
         }
       },
       "reconfigure": {
@@ -74,17 +70,13 @@
           "wind_direction_entity": "Direction du vent réel",
           "sog_entity": "Vitesse sur le fond",
           "heading_entity": "Cap magnétique",
-          "variation_entity": "Capteur de variation magnétique",
           "roller_height": "Hauteur du davier au-dessus de l'eau",
           "bow_offset": "Distance GPS – étrave",
-          "manual_declination": "Variation magnétique (°, est +, ouest −)",
           "notify_targets": "Destinataires des notifications"
         },
         "data_description": {
-          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Convertie en cap vrai avec la variation. La veille ne l'utilise pour placer les positions de mouillage et d'accroche à l'étrave que si la distance GPS – étrave est supérieure à 0. La carte l'utilise aussi pour dessiner le bateau.",
-          "variation_entity": "Capteur indiquant la variation magnétique locale en degrés, positive vers l'est. S'il n'a pas de valeur récente, la variation manuelle est utilisée.",
-          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable (cap magnétique et variation connue), la position GPS est considérée comme l'étrave.",
-          "manual_declination": "Sert à convertir le cap magnétique en cap vrai si aucun capteur de variation n'est sélectionné ou s'il n'a pas de valeur récente. Vous la trouverez sur votre carte marine ou avec un calculateur de déclinaison magnétique en ligne. Si vous ne la connaissez pas, saisissez 0 : quelques degrés d'écart déplacent la position de l'étrave de moins d'un mètre. Laissé vide sans capteur de variation, le cap ne peut pas être utilisé et la position GPS est considérée comme l'étrave."
+          "heading_entity": "Direction de l'étrave, en degrés magnétiques (et non la route sur le fond). Utilisée uniquement pour déplacer la position GPS vers l'étrave lorsque la distance GPS – étrave est supérieure à 0 ; la carte l'utilise aussi pour dessiner le bateau. La variation magnétique est calculée automatiquement à partir de votre position (World Magnetic Model).",
+          "bow_offset": "Distance entre l'antenne GPS et le davier. Au-dessus de 0, les positions de mouillage et d'accroche sont avancées le long du cap vrai. Sans cap exploitable, la position GPS est considérée comme l'étrave."
         }
       },
       "thresholds": {
@@ -93,27 +85,8 @@
           "warning_margin": "Marge d'avertissement (limite d'avertissement = mouillage + marge)",
           "critical_margin": "Marge critique (rayon d'alarme = mouillage + marge)",
           "target_scope": "Touée cible pour la longueur de mouillage conseillée",
-          "marina_radius": "Rayon au port",
-          "sog_threshold": "Seuil de vitesse de chasse",
-          "awa_limit": "Plage d'angle du vent apparent (±)",
-          "wind_shift_limit": "Seuil de bascule du vent",
-          "min_wind": "Vitesse de vent minimale pour les contrôles de vent",
-          "sustain": "Durée de persistance des alertes précoces",
-          "accuracy_limit": "Précision GPS faible au-delà de",
-          "stale_warn": "Avertissement GPS obsolète après",
-          "stale_crit": "GPS obsolète critique après",
           "critical_repeat": "Intervalle de répétition critique (0 = une fois)",
           "heartbeat_time": "Heure du message quotidien (envoie votre position)"
-        }
-      },
-      "zone": {
-        "title": "Zone de sécurité",
-        "data": {
-          "zone_shape": "Forme de la zone",
-          "sector_direction_mode": "Orientation du secteur",
-          "sector_half_angle": "Demi-angle du secteur",
-          "wind_smoothing": "Fenêtre de lissage du vent",
-          "inner_safe_radius": "Rayon de sécurité intérieur (0 = automatique)"
         }
       },
       "ais": {
@@ -122,35 +95,16 @@
         "data": {
           "ais_enabled": "Afficher les navires AIS",
           "ais_max_targets": "Navires suivis",
-          "ais_range": "Portée d'affichage",
-          "ais_proximity_distance": "Distance d'alerte de proximité",
-          "ais_drag_margin": "Marge de dérapage des voisins"
+          "ais_proximity_distance": "Distance d'alerte de proximité"
         },
         "data_description": {
           "ais_max_targets": "Nombre de navires les plus proches affichés sur la carte. Chaque navire dans la portée (jusqu'à 50) reste suivi pour l'historique de 12 heures et les avertissements.",
-          "ais_range": "Les navires plus éloignés de l'étrave ne sont pas affichés.",
-          "ais_proximity_distance": "Avertit lorsqu'un navire AIS reste aussi près de l'étrave pendant une minute au mouillage. Simple avertissement ; il ne déclenche jamais l'alarme de mouillage.",
-          "ais_drag_margin": "Avertit lorsqu'un voisin au mouillage sort de cette distance de son cercle d'évitage estimé et continue de se rapprocher."
+          "ais_proximity_distance": "Avertit lorsqu'un navire AIS reste aussi près de l'étrave pendant une minute au mouillage. Simple avertissement ; il ne déclenche jamais l'alarme de mouillage."
         }
       }
     },
     "error": {
-      "stale_order": "La durée critique doit être plus longue que la durée d'avertissement.",
       "margin_order": "La marge critique doit être supérieure à la marge d'avertissement."
-    }
-  },
-  "selector": {
-    "zone_shape": {
-      "options": {
-        "circle": "Cercle",
-        "wind_shaped": "Secteur orienté au vent"
-      }
-    },
-    "sector_direction_mode": {
-      "options": {
-        "follow_wind": "Suivre le vent",
-        "fixed_bearing": "Relèvement fixe"
-      }
     }
   },
   "entity": {
@@ -260,8 +214,7 @@
           "variation_source": {
             "name": "Source de la variation",
             "state": {
-              "sensor": "Capteur",
-              "manual": "Variation manuelle",
+              "wmm": "World Magnetic Model",
               "unknown": "Inconnue"
             }
           },
@@ -682,28 +635,8 @@
           }
         }
       },
-      "warning_margin": {
-        "name": "Marge d'avertissement"
-      },
-      "critical_margin": {
-        "name": "Marge critique"
-      },
-      "target_scope": {
-        "name": "Touée cible"
-      },
       "sector_half_angle": {
         "name": "Demi-angle du secteur"
-      },
-      "inner_safe_radius": {
-        "name": "Rayon de sécurité intérieur",
-        "state_attributes": {
-          "automatic_radius": {
-            "name": "Rayon automatique"
-          },
-          "applied_radius": {
-            "name": "Rayon utilisé"
-          }
-        }
       },
       "fixed_sector_bearing": {
         "name": "Relèvement fixe du secteur",
@@ -776,12 +709,6 @@
     },
     "notify_failed": {
       "message": "Échec de la notification pour : {targets}."
-    },
-    "margin_order": {
-      "message": "La marge critique ({critical}) doit être supérieure à la marge d'avertissement ({warning})."
-    },
-    "inner_radius_too_large": {
-      "message": "Le rayon intérieur ne doit pas dépasser le rayon d'alarme ({radius})."
     },
     "no_target": {
       "message": "Sélectionnez un bateau d'alarme de mouillage (appareil ou entité)."

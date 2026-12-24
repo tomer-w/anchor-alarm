@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 import math
@@ -60,6 +61,9 @@ class Sustain:
         self.since = None
 
 
+type VariationFn = Callable[[float, float, datetime], float | None]
+
+
 def _iso(value: datetime) -> str:
     return value.isoformat()
 
@@ -67,10 +71,17 @@ def _iso(value: datetime) -> str:
 class WatchEngine:
     """Deterministic reducer for one boat."""
 
-    def __init__(self, settings: Settings | None = None, session: Session | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        session: Session | None = None,
+        variation: VariationFn | None = None,
+    ) -> None:
         """Initialize."""
         self.settings = settings or Settings()
         self.session = session or Session()
+        # (latitude, longitude, utc) -> magnetic variation in degrees (east +), or None if unknown.
+        self.variation = variation
         self.readings: dict[str, Reading] = {}
         self.fix: Fix | None = None
         self.gps_unavailable = False
@@ -225,14 +236,10 @@ class WatchEngine:
         """Return (true heading, variation source, reason if unavailable)."""
         s = self.settings
         variation = None
-        source = "unknown"
-        if s.has_variation:
-            variation = self._fresh("variation", now)
-            if variation is not None:
-                source = "sensor"
-        if variation is None and s.manual_declination is not None:
-            variation = s.manual_declination
-            source = "manual"
+        fix = self.fix
+        if self.variation is not None and fix is not None:
+            variation = self.variation(fix.latitude, fix.longitude, fix.utc)
+        source = "unknown" if variation is None else "wmm"
         if not s.has_heading:
             return None, source, "no_heading_sensor"
         magnetic = self._fresh("heading", now)
@@ -548,8 +555,7 @@ class WatchEngine:
             lag = (self.readings["wind_dir"].value - smoothed + 540.0) % 360.0 - 180.0
             axis = normalize_bearing(smoothed + lag / 2.0 + 180.0)
             widen = abs(lag) / 2.0
-        inner = cfg.inner_radius if cfg.inner_radius > 0 else self.auto_inner_radius(radius)
-        inner = min(inner, radius)
+        inner = min(self.auto_inner_radius(radius), radius)
         zone = ZoneDescriptor(
             s.anchor_lat,
             s.anchor_lon,

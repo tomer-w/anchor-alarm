@@ -1,4 +1,5 @@
 pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.8
+pygeomag==1.1.0
 # habluetooth 10 removed recover_adapter, which the test plugin patches; unpin once it catches up.
 habluetooth==9.0.0

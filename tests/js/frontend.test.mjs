@@ -156,17 +156,14 @@ test("strategy builds one view per boat with map, actions and zone controls", ()
   assert.ok(view.cards.some((c) => c.title === "Safe zone" && c.entities.some((r) => r.entity === "select.boat_zone_shape" && r.name.type === "entity")));
 });
 
-test("strategy shows suggested rode and target scope only when present", () => {
+test("strategy shows suggested rode only when present", () => {
   const hass = fakeHass();
   const status = () => generateDashboard(hass).views[0].cards.find((c) => c.title === "Status").entities.map((r) => r.entity);
   assert.ok(!status().includes("sensor.boat_suggested_rode"));
-  for (const [domain, key] of [["sensor", "suggested_rode"], ["number", "target_scope"]]) {
-    const id = `${domain}.boat_${key}`;
-    hass.entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: "dev1", translation_key: key };
-    hass.states[id] = { state: "1", attributes: {} };
-  }
-  const rows = status();
-  assert.equal(rows.indexOf("number.boat_target_scope"), rows.indexOf("sensor.boat_suggested_rode") + 1);
+  const id = "sensor.boat_suggested_rode";
+  hass.entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: "dev1", translation_key: "suggested_rode" };
+  hass.states[id] = { state: "1", attributes: {} };
+  assert.ok(status().includes(id));
 });
 
 test("strategy shows guidance with no boats", () => {
@@ -176,7 +173,7 @@ test("strategy shows guidance with no boats", () => {
 
 test("strategy shows sector controls only for the wind-shaped zone and snooze only while critical", () => {
   const hass = fakeHass();
-  for (const [domain, key] of [["number", "sector_half_angle"], ["number", "warning_margin"], ["button", "snooze_alarm"], ["select", "sector_direction_mode"], ["number", "fixed_sector_bearing"]]) {
+  for (const [domain, key] of [["number", "sector_half_angle"], ["number", "alarm_radius_override"], ["button", "snooze_alarm"], ["select", "sector_direction_mode"], ["number", "fixed_sector_bearing"]]) {
     const id = `${domain}.boat_${key}`;
     hass.entities[id] = { entity_id: id, platform: "anchor_alarm", device_id: "dev1", translation_key: key };
     hass.states[id] = { state: "1", attributes: {} };
@@ -190,7 +187,7 @@ test("strategy shows sector controls only for the wind-shaped zone and snooze on
     { entity: "select.boat_zone_shape", state: ["wind_shaped"] },
     { entity: "select.boat_sector_direction_mode", state: ["fixed_bearing"] },
   ]);
-  assert.ok(zone.some((r) => r.entity === "number.boat_warning_margin"));
+  assert.ok(zone.some((r) => r.entity === "number.boat_alarm_radius_override"));
   const snooze = cards.find((c) => c.type === "conditional");
   assert.deepEqual(snooze.conditions, [{ entity: "sensor.boat_alarm_level", state: "critical" }]);
   assert.equal(snooze.card.entity, "button.boat_snooze_alarm");

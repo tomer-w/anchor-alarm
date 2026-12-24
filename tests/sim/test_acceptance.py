@@ -197,7 +197,6 @@ async def test_drop_and_set_with_bow_offset(hass: HomeAssistant, clock: FakeCloc
         options={
             **boat.entry.options,
             c.CONF_HEADING: _eid(hass, "sensor", SIM, f"{sid}:heading"),
-            c.CONF_VARIATION: _eid(hass, "sensor", SIM, f"{sid}:variation"),
         },
     )
     await hass.async_block_till_done()
@@ -214,6 +213,9 @@ async def test_drop_and_set_with_bow_offset(hass: HomeAssistant, clock: FakeCloc
     off = [s for p, _l, _r, s in history if p == "heading_off"]
     assert off[-1].offset_unapplied
     assert not history[-1][3].offset_unapplied
+    # The simulator publishes magnetic heading from the same model the watch converts it back with.
+    assert history[-1][3].true_heading == pytest.approx(90, abs=0.1)
+    assert history[-1][3].variation_source == "wmm"
     assert session.anchor_lat == boat.engine.session.anchor_lat
 
 

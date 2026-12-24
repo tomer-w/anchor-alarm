@@ -18,7 +18,6 @@ UNITS = {
     "awa": (DEGREE, None),
     "sog": (UnitOfSpeed.KNOTS, SensorDeviceClass.SPEED),
     "heading": (DEGREE, None),
-    "variation": (DEGREE, None),
 }
 
 
@@ -53,8 +52,11 @@ class SimSensor(SimEntity, SensorEntity):
         return not (self.key == "heading" and self.runtime.heading_off)
 
     @property
-    def native_value(self) -> float:
-        """Value."""
+    def native_value(self) -> float | None:
+        """Value; the heading is published in degrees magnetic."""
+        if self.key == "heading":
+            heading = self.runtime.magnetic_heading()
+            return None if heading is None else round(heading, 2)
         return round(self.runtime.values[self.key], 2)
 
 

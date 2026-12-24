@@ -18,7 +18,7 @@
       },
       "tracker_slow": {
         "title": "Tracker werkt te traag bij",
-        "description": "{tracker} meldde zich {age} s geleden voor het laatst. De ankerwacht waarschuwt wanneer de GPS ouder is dan {stale} s en geeft na {lost} s een kritiek alarm, dus er is minstens elke 10–20 s een positie nodig. Gebruik een scheeps-GPS (NMEA 0183/2000, Signal K of ESPHome) of een telefoon-app die is ingesteld op nauwkeurige, frequente locatie-updates. Je kunt beide limieten later verhogen onder **Configureren**. Verstuur om toch door te gaan."
+        "description": "{tracker} meldde zich {age} s geleden voor het laatst. De ankerwacht waarschuwt wanneer de GPS ouder is dan {stale} s en geeft na {lost} s een kritiek alarm, dus er is minstens elke 10–20 s een positie nodig. Gebruik een scheeps-GPS (NMEA 0183/2000, Signal K of ESPHome) of een telefoon-app die is ingesteld op nauwkeurige, frequente locatie-updates. Verstuur om toch door te gaan."
       },
       "inputs": {
         "title": "Optionele instrumenten en meldingen",
@@ -30,17 +30,13 @@
           "wind_direction_entity": "Ware windrichting",
           "sog_entity": "Snelheid over de grond",
           "heading_entity": "Magnetische koers",
-          "variation_entity": "Miswijzingssensor",
           "roller_height": "Hoogte boegrol boven water",
           "bow_offset": "Afstand GPS tot boeg",
-          "manual_declination": "Miswijzing (°, oost +, west −)",
           "notify_targets": "Meldingsdoelen"
         },
         "data_description": {
-          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt met de miswijzing omgerekend naar ware koers. De ankerwacht gebruikt hem alleen als de afstand GPS tot boeg groter is dan 0, om de positie bij ankeren en ingraven naar de boeg te verplaatsen. De kaart tekent er ook de boot mee.",
-          "variation_entity": "Sensor die de lokale miswijzing in graden meldt, oost positief. Heeft hij geen actuele waarde, dan wordt de handmatige miswijzing gebruikt.",
-          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers (magnetische koers plus bekende miswijzing) geldt de GPS-positie als boeg.",
-          "manual_declination": "Wordt gebruikt om de magnetische koers om te rekenen naar ware koers als er geen miswijzingssensor is gekozen of die geen actuele waarde heeft. Je vindt de waarde op je zeekaart of met een online calculator voor magnetische declinatie. Weet je het niet, vul dan 0 in: een paar graden verschil verschuift de boegpositie minder dan een meter. Blijft het veld leeg zonder miswijzingssensor, dan kan de koers niet worden gebruikt en geldt de GPS-positie als boeg."
+          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt alleen gebruikt om de GPS-positie naar de boeg te verplaatsen als de afstand GPS tot boeg groter is dan 0; de kaart tekent er ook de boot mee. De miswijzing wordt automatisch berekend uit je positie (World Magnetic Model).",
+          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers geldt de GPS-positie als boeg."
         }
       },
       "reconfigure": {
@@ -74,17 +70,13 @@
           "wind_direction_entity": "Ware windrichting",
           "sog_entity": "Snelheid over de grond",
           "heading_entity": "Magnetische koers",
-          "variation_entity": "Miswijzingssensor",
           "roller_height": "Hoogte boegrol boven water",
           "bow_offset": "Afstand GPS tot boeg",
-          "manual_declination": "Miswijzing (°, oost +, west −)",
           "notify_targets": "Meldingsdoelen"
         },
         "data_description": {
-          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt met de miswijzing omgerekend naar ware koers. De ankerwacht gebruikt hem alleen als de afstand GPS tot boeg groter is dan 0, om de positie bij ankeren en ingraven naar de boeg te verplaatsen. De kaart tekent er ook de boot mee.",
-          "variation_entity": "Sensor die de lokale miswijzing in graden meldt, oost positief. Heeft hij geen actuele waarde, dan wordt de handmatige miswijzing gebruikt.",
-          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers (magnetische koers plus bekende miswijzing) geldt de GPS-positie als boeg.",
-          "manual_declination": "Wordt gebruikt om de magnetische koers om te rekenen naar ware koers als er geen miswijzingssensor is gekozen of die geen actuele waarde heeft. Je vindt de waarde op je zeekaart of met een online calculator voor magnetische declinatie. Weet je het niet, vul dan 0 in: een paar graden verschil verschuift de boegpositie minder dan een meter. Blijft het veld leeg zonder miswijzingssensor, dan kan de koers niet worden gebruikt en geldt de GPS-positie als boeg."
+          "heading_entity": "Waar de boeg naar wijst, in graden magnetisch (niet de koers over de grond). Wordt alleen gebruikt om de GPS-positie naar de boeg te verplaatsen als de afstand GPS tot boeg groter is dan 0; de kaart tekent er ook de boot mee. De miswijzing wordt automatisch berekend uit je positie (World Magnetic Model).",
+          "bow_offset": "Afstand van de GPS-antenne tot de boegrol. Boven 0 worden de posities bij ankeren en ingraven langs de ware koers naar voren verschoven. Zonder bruikbare koers geldt de GPS-positie als boeg."
         }
       },
       "thresholds": {
@@ -93,27 +85,8 @@
           "warning_margin": "Waarschuwingsmarge (waarschuwingsgrens = ankerlijn + marge)",
           "critical_margin": "Kritieke marge (alarmradius = ankerlijn + marge)",
           "target_scope": "Gewenste scope voor aanbevolen ankerlijn",
-          "marina_radius": "Jachthavenradius",
-          "sog_threshold": "Snelheidsdrempel voor krabben",
-          "awa_limit": "Venster schijnbare windhoek (±)",
-          "wind_shift_limit": "Drempel voor windshift",
-          "min_wind": "Minimale windsnelheid voor windcontroles",
-          "sustain": "Aanhoudtijd voor vroege waarschuwingen",
-          "accuracy_limit": "Lage GPS-nauwkeurigheid boven",
-          "stale_warn": "Waarschuwing verouderde GPS na",
-          "stale_crit": "Kritiek verouderde GPS na",
           "critical_repeat": "Herhaalinterval kritiek (0 = eenmalig)",
           "heartbeat_time": "Tijd dagelijks statusbericht (stuurt je positie)"
-        }
-      },
-      "zone": {
-        "title": "Veilige zone",
-        "data": {
-          "zone_shape": "Vorm van de zone",
-          "sector_direction_mode": "Sectorrichting",
-          "sector_half_angle": "Halve sectorhoek",
-          "wind_smoothing": "Afvlakvenster wind",
-          "inner_safe_radius": "Binnenste veilige radius (0 = automatisch)"
         }
       },
       "ais": {
@@ -122,35 +95,16 @@
         "data": {
           "ais_enabled": "AIS-schepen tonen",
           "ais_max_targets": "Te volgen schepen",
-          "ais_range": "Weergavebereik",
-          "ais_proximity_distance": "Waarschuwingsafstand nabijheid",
-          "ais_drag_margin": "Marge voor krabbende buren"
+          "ais_proximity_distance": "Waarschuwingsafstand nabijheid"
         },
         "data_description": {
           "ais_max_targets": "Hoeveel van de dichtstbijzijnde schepen de kaart toont. Elk schip binnen bereik (tot 50) wordt toch gevolgd voor de geschiedenis van 12 uur en de waarschuwingen.",
-          "ais_range": "Schepen die verder van de boeg liggen, worden niet getoond.",
-          "ais_proximity_distance": "Waarschuwt als een AIS-schip voor anker een minuut zo dicht bij de boeg blijft. Alleen een waarschuwing; het ankeralarm gaat nooit af.",
-          "ais_drag_margin": "Waarschuwt als een ankerende buur zo ver buiten zijn geschatte zwaaicirkel komt en dichterbij blijft komen."
+          "ais_proximity_distance": "Waarschuwt als een AIS-schip voor anker een minuut zo dicht bij de boeg blijft. Alleen een waarschuwing; het ankeralarm gaat nooit af."
         }
       }
     },
     "error": {
-      "stale_order": "De kritieke tijd moet langer zijn dan de waarschuwingstijd.",
       "margin_order": "De kritieke marge moet groter zijn dan de waarschuwingsmarge."
-    }
-  },
-  "selector": {
-    "zone_shape": {
-      "options": {
-        "circle": "Cirkel",
-        "wind_shaped": "Windgevormde sector"
-      }
-    },
-    "sector_direction_mode": {
-      "options": {
-        "follow_wind": "Wind volgen",
-        "fixed_bearing": "Vaste peiling"
-      }
     }
   },
   "entity": {
@@ -260,8 +214,7 @@
           "variation_source": {
             "name": "Bron miswijzing",
             "state": {
-              "sensor": "Sensor",
-              "manual": "Handmatige miswijzing",
+              "wmm": "World Magnetic Model",
               "unknown": "Onbekend"
             }
           },
@@ -682,28 +635,8 @@
           }
         }
       },
-      "warning_margin": {
-        "name": "Waarschuwingsmarge"
-      },
-      "critical_margin": {
-        "name": "Kritieke marge"
-      },
-      "target_scope": {
-        "name": "Gewenste scope"
-      },
       "sector_half_angle": {
         "name": "Halve sectorhoek"
-      },
-      "inner_safe_radius": {
-        "name": "Binnenste veilige radius",
-        "state_attributes": {
-          "automatic_radius": {
-            "name": "Automatische radius"
-          },
-          "applied_radius": {
-            "name": "Gebruikte radius"
-          }
-        }
       },
       "fixed_sector_bearing": {
         "name": "Vaste sectorpeiling",
@@ -776,12 +709,6 @@
     },
     "notify_failed": {
       "message": "Melding mislukt voor: {targets}."
-    },
-    "margin_order": {
-      "message": "De kritieke marge ({critical}) moet groter zijn dan de waarschuwingsmarge ({warning})."
-    },
-    "inner_radius_too_large": {
-      "message": "De binnenradius mag niet groter zijn dan de alarmradius ({radius})."
     },
     "no_target": {
       "message": "Selecteer één ankeralarmboot (apparaat of entiteit)."

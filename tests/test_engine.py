@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from custom_components.anchor_alarm import const as c
-from custom_components.anchor_alarm.engine import CommandError, WatchEngine
+from custom_components.anchor_alarm.engine import CommandError, VariationFn, WatchEngine
 from custom_components.anchor_alarm.geometry import destination, haversine
 from custom_components.anchor_alarm.models import Session, Settings
 
@@ -18,8 +18,8 @@ T0 = datetime(2026, 12, 1, tzinfo=UTC)
 class Harness:
     """Engine plus clock."""
 
-    def __init__(self, **settings: object) -> None:
-        self.engine = WatchEngine(Settings(**settings))
+    def __init__(self, variation: VariationFn | None = None, **settings: object) -> None:
+        self.engine = WatchEngine(Settings(**settings), variation=variation)
         self.t = 0.0
 
     def utc(self) -> datetime:
@@ -544,9 +544,8 @@ def test_low_accuracy_outlier_does_not_latch_warning_but_still_counts() -> None:
 
 
 def test_bow_offset_with_magnetic_heading() -> None:
-    h = Harness(bow_offset=5, has_heading=True, has_variation=True, has_depth=True)
+    h = Harness(bow_offset=5, has_heading=True, has_depth=True, variation=lambda *_: 10.0)
     h.reading("heading", 80)
-    h.reading("variation", 10)
     h.reading("depth", 5)
     h.fix()
     h.engine.drop(h.t, h.utc())
@@ -555,7 +554,6 @@ def test_bow_offset_with_magnetic_heading() -> None:
     assert s.drop_lon > LON and s.drop_method == "bow"
     h.t += 1
     h.engine.on_reading("heading", 80, h.t)
-    h.engine.on_reading("variation", 10, h.t)
     plat, plon = destination(LAT, LON, 270, 30)
     h.engine.on_fix(h.t, h.utc(), plat, plon, 5)
     h.engine.anchor_set(h.t, h.utc())
@@ -568,12 +566,30 @@ def test_bow_offset_with_magnetic_heading() -> None:
     assert h.engine.session.anchor_lat == s.drop_lat
 
 
-def test_manual_declination_used_when_no_variation_sensor() -> None:
-    h = Harness(bow_offset=5, has_heading=True, manual_declination=-3)
+def test_variation_from_model_converts_heading_at_the_fix() -> None:
+    calls: list[tuple[float, float, datetime]] = []
+
+    def variation(lat: float, lon: float, utc: datetime) -> float:
+        calls.append((lat, lon, utc))
+        return -3.0
+
+    h = Harness(bow_offset=5, has_heading=True, variation=variation)
     h.reading("heading", 93)
     snap = h.fix()
     assert snap.true_heading == pytest.approx(90)
-    assert snap.variation_source == "manual"
+    assert snap.variation_source == "wmm"
+    assert calls[-1] == (LAT, LON, h.utc())
+
+
+def test_unknown_variation_uses_gps_as_bow() -> None:
+    h = Harness(bow_offset=5, has_heading=True, variation=lambda *_: None)
+    h.reading("heading", 93)
+    snap = h.fix()
+    assert snap.true_heading is None and snap.variation_source == "unknown"
+    assert snap.offset_unapplied and snap.offset_reason == "variation_unknown"
+    h.engine.drop(h.t, h.utc(), 5.0)
+    assert h.engine.session.drop_method == "gps"
+    assert (h.engine.session.drop_lat, h.engine.session.drop_lon) == (LAT, LON)
 
 
 def test_lift_two_press() -> None:

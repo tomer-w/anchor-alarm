@@ -26,6 +26,8 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
+from custom_components.anchor_alarm import magvar
+
 from .const import (
     CONF_BOUND_ENTRY,
     CONF_LATITUDE,
@@ -110,8 +112,7 @@ DEFAULT_VALUES = {
     "wind_dir": 90.0,
     "awa": 0.0,
     "sog": 0.0,
-    "heading": 80.0,
-    "variation": 10.0,
+    "heading": 90.0,
 }
 
 
@@ -131,6 +132,8 @@ class SimRuntime:
         self.gps_off = False
         self.heading_off = False
         self.values: dict[str, float] = dict(DEFAULT_VALUES)
+        # Set at setup; the heading sensor publishes true heading minus the WMM variation.
+        self.variation: magvar.VariationCache | None = None
         self.scenario = SCENARIOS[0]
         self.speed = 1
         self.nudge_distance = 10.0
@@ -324,6 +327,15 @@ class SimRuntime:
         self.latitude, self.longitude = destination(self.latitude, self.longitude, bearing, meters)
         self.publish()
 
+    def magnetic_heading(self) -> float | None:
+        """The simulated true heading converted to magnetic, or None without a variation."""
+        if self.variation is None:
+            return None
+        variation = self.variation(self.latitude, self.longitude, dt_util.utcnow())
+        if variation is None:
+            return None
+        return (self.values["heading"] - variation) % 360
+
     @callback
     def set_value(self, key: str, value: float | bool) -> None:
         """Set an instrument value."""
@@ -362,8 +374,7 @@ class SimRuntime:
             wind_dir=s.wind_dir % 360,
             awa=s.awa,
             sog=s.sog,
-            heading=s.heading_mag % 360,
-            variation=s.variation,
+            heading=s.heading % 360,
         )
         self.phase = frame.phase
         self.apply_ais(s.ais)
@@ -586,6 +597,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SimConfigEntry) -> bool:
         model="Simulator",
     )
     runtime = SimRuntime(hass, entry)
+    runtime.variation = magvar.VariationCache.for_model(await magvar.async_get_model(hass))
     entry.runtime_data = runtime
     saved = await runtime.async_restore()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

@@ -4,7 +4,7 @@ Smart Anchor Alarm is a local Home Assistant safety aid that monitors a boat at 
 
 ## Setup and operation
 
-- Run on Home Assistant 2026.12 or newer. Configure one watch per boat in the UI. Require a GPS `device_tracker` with coordinates; depth, wind, speed, heading, magnetic variation, and notification targets are optional. No Signal K or external monitoring service is required.
+- Run on Home Assistant 2026.12 or newer. Configure one watch per boat in the UI. Require a GPS `device_tracker` with coordinates; depth, wind, speed, heading, and notification targets are optional. Calculate magnetic variation from the boat's position with the World Magnetic Model; don't ask the crew for it. No Signal K or external monitoring service is required.
 - Start in **Idle**. **Drop anchor** records the drop point and available depth. **Anchor set** records the backed-down position, estimates rode and scope where possible, and arms the watch. Use the bow position when the offset and heading are known; otherwise use the tracker position.
 - From Idle, **Marina mode** arms a circle centered at the current GPS position without a drop/set sequence. **Lift anchor** requires a second press within 10 seconds; the corresponding automation action requires explicit confirmation. Lifting ends the session.
 - Offer a circle or a wind-shaped sector plus inner circle when anchored. A sector can follow suitable wind readings or use a fixed bearing. The sector is the crew's chosen safe area (wind, depth and shoreline), so a confirmed position outside it is critical even within rode reach. Fall back to a circle when the effective sector cannot be resolved, and do not announce a fallback caused only by inputs still loading at start-up. Expose the effective shape so the dashboard reflects what the watch actually evaluates.
@@ -22,7 +22,7 @@ Smart Anchor Alarm is a local Home Assistant safety aid that monitors a boat at 
 ## AIS nearby vessels
 
 - Optional and on by default (a missing setting means on; an explicit off stays off). Until AIS targets exist, it must change nothing visible and raise no warnings. Read AIS targets from any Home Assistant `device_tracker` with `vessel_role: ais_target`, without depending on a particular integration or on anything outside Home Assistant. Base freshness on the target's last position report, not on state writes. Never show our own transponder as a target.
-- Show the nearest vessels within a configurable range (capped, 20 by default) on the map with heading, course and a fade for old reports, and keep 12 hours of their positions in memory while the watch is armed for the track and heatmap.
+- Show the nearest vessels within 500 m (capped, 20 by default) on the map with heading, course and a fade for old reports, and keep 12 hours of their positions in memory while the watch is armed for the track and heatmap.
 - Estimate swing circles for anchored neighbours from their history and show them as estimates.
 - While anchored, warn (never critical, never part of the anchor alarm level) when a vessel stays too close or an anchored neighbour drags toward us. Confirm before raising and clearing, notify once per episode with a per-boat cool-down, let the crew mute AIS notifications, and expose warning transitions for automations. State clearly that boats without AIS are not shown.
 - Keep vessel identities out of the recorder and diagnostics.

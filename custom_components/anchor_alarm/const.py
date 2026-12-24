@@ -17,7 +17,6 @@ CONF_AWA = "awa_entity"
 CONF_WIND_DIR = "wind_direction_entity"
 CONF_SOG = "sog_entity"
 CONF_HEADING = "heading_entity"
-CONF_VARIATION = "variation_entity"
 INPUT_KEYS = {
     CONF_DEPTH: "depth",
     CONF_WIND_SPEED: "wind_speed",
@@ -25,40 +24,39 @@ INPUT_KEYS = {
     CONF_WIND_DIR: "wind_dir",
     CONF_SOG: "sog",
     CONF_HEADING: "heading",
-    CONF_VARIATION: "variation",
 }
 
 # Options
-CONF_MANUAL_DECLINATION = "manual_declination"
 CONF_ROLLER_HEIGHT = "roller_height"
 CONF_BOW_OFFSET = "bow_offset"
 CONF_WARNING_MARGIN = "warning_margin"
 CONF_CRITICAL_MARGIN = "critical_margin"
 CONF_TARGET_SCOPE = "target_scope"
-CONF_SOG_THRESHOLD = "sog_threshold"
-CONF_AWA_LIMIT = "awa_limit"
-CONF_WIND_SHIFT_LIMIT = "wind_shift_limit"
-CONF_MIN_WIND = "min_wind"
-CONF_SUSTAIN = "sustain"
-CONF_ACCURACY_LIMIT = "accuracy_limit"
-CONF_STALE_WARN = "stale_warn"
-CONF_STALE_CRIT = "stale_crit"
 CONF_REPEAT_MINUTES = "critical_repeat"
 CONF_HEARTBEAT = "heartbeat_time"
-CONF_MARINA_RADIUS = "marina_radius"
 CONF_ZONE_SHAPE = "zone_shape"
 CONF_HALF_ANGLE = "sector_half_angle"
 CONF_DIRECTION_MODE = "sector_direction_mode"
-CONF_SMOOTHING = "wind_smoothing"
-CONF_INNER_RADIUS = "inner_safe_radius"
 CONF_NOTIFY_TARGETS = "notify_targets"
 CONF_AIS_ENABLED = "ais_enabled"
-CONF_AIS_RANGE = "ais_range"
 CONF_AIS_MAX_TARGETS = "ais_max_targets"
 CONF_AIS_PROXIMITY = "ais_proximity_distance"
-CONF_AIS_DRAG_MARGIN = "ais_drag_margin"
 
 MIN_WARNING_FRACTION = 0.5
+
+# Fixed behaviour (not configurable).
+SUSTAIN_S = 30.0
+MIN_WIND_KN = 5.0
+WIND_SMOOTHING_S = 120.0
+ACCURACY_LIMIT_M = 50.0
+STALE_WARN_S = 30.0
+STALE_CRIT_S = 60.0
+AWA_LIMIT_DEG = 60.0
+WIND_SHIFT_LIMIT_DEG = 45.0
+SOG_THRESHOLD_KN = 1.2
+MARINA_RADIUS_M = 15.0
+AIS_RANGE_M = 500.0
+AIS_DRAG_MARGIN_M = 15.0
 
 DEFAULTS: dict[str, object] = {
     CONF_ROLLER_HEIGHT: 1.0,
@@ -66,27 +64,14 @@ DEFAULTS: dict[str, object] = {
     CONF_WARNING_MARGIN: 5.0,
     CONF_CRITICAL_MARGIN: 15.0,
     CONF_TARGET_SCOPE: 5.0,
-    CONF_SOG_THRESHOLD: 1.2,
-    CONF_AWA_LIMIT: 60.0,
-    CONF_WIND_SHIFT_LIMIT: 45.0,
-    CONF_MIN_WIND: 5.0,
-    CONF_SUSTAIN: 30.0,
-    CONF_ACCURACY_LIMIT: 50.0,
-    CONF_STALE_WARN: 30.0,
-    CONF_STALE_CRIT: 60.0,
     CONF_REPEAT_MINUTES: 2.0,
     CONF_HEARTBEAT: "",
-    CONF_MARINA_RADIUS: 15.0,
     CONF_ZONE_SHAPE: "circle",
     CONF_HALF_ANGLE: 60.0,
-    CONF_SMOOTHING: 120.0,
-    CONF_INNER_RADIUS: 0.0,
     CONF_NOTIFY_TARGETS: [],
     CONF_AIS_ENABLED: True,
-    CONF_AIS_RANGE: 500.0,
     CONF_AIS_MAX_TARGETS: 20,
     CONF_AIS_PROXIMITY: 30.0,
-    CONF_AIS_DRAG_MARGIN: 15.0,
 }
 
 

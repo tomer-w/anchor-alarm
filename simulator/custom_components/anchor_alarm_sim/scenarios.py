@@ -55,8 +55,7 @@ class SimState:
     wind_dir: float = WIND_FROM
     awa: float = 0.0
     sog: float = 0.0
-    heading_mag: float = 80.0
-    variation: float = 10.0
+    heading: float = 90.0
     heading_on: bool = True
     ais: tuple[AisSim, ...] = ()
 
@@ -247,7 +246,7 @@ def build(scenario: str, speed: int) -> list[Phase]:
             Phase(
                 "drop",
                 1,
-                _steady(distance=0.0, heading_mag=80.0, variation=10.0),
+                _steady(distance=0.0, heading=90.0),
                 actions=["drop"],
                 one_shot=True,
             ),
@@ -341,7 +340,7 @@ def showcase_state(t: float, rng: random.Random | None = None) -> dict[str, Any]
         "wind_dir": (WIND_FROM + shift) % 360,
         "awa": 8.0 * math.cos(2 * math.pi * t / 600.0),
         "sog": abs(0.25 * math.cos(2 * math.pi * t / 600.0)),
-        "heading_mag": (WIND_FROM + shift - 10.0) % 360,
+        "heading": (WIND_FROM + shift) % 360,
     }
     if rng is not None:
         state["noise"] = (rng.gauss(0, 0.8), rng.gauss(0, 0.8))

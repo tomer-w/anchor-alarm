@@ -29,6 +29,7 @@ from . import const as c
 from .ais_watch import AisWatch
 from .engine import CommandError, WatchEngine
 from .inputs import is_unitless, numeric_reading, tracker_position, tracker_sog
+from .magvar import VariationCache, async_get_model
 from .models import Session, Settings, Snapshot
 from .notifications import NotificationDispatcher
 from .receiver_clock import (
@@ -72,35 +73,21 @@ def _float(options: dict[str, Any], key: str) -> float:
 def settings_from_entry(entry: ConfigEntry) -> Settings:
     """Build engine settings from config entry data + options."""
     data = {**entry.data, **entry.options}
-    decl = data.get(c.CONF_MANUAL_DECLINATION)
     return Settings(
         roller_height=_float(data, c.CONF_ROLLER_HEIGHT),
         bow_offset=_float(data, c.CONF_BOW_OFFSET),
         warning_margin=_float(data, c.CONF_WARNING_MARGIN),
         critical_margin=_float(data, c.CONF_CRITICAL_MARGIN),
         target_scope=_float(data, c.CONF_TARGET_SCOPE),
-        sog_threshold=_float(data, c.CONF_SOG_THRESHOLD),
-        awa_limit=_float(data, c.CONF_AWA_LIMIT),
-        wind_shift_limit=_float(data, c.CONF_WIND_SHIFT_LIMIT),
-        min_wind=_float(data, c.CONF_MIN_WIND),
-        sustain=_float(data, c.CONF_SUSTAIN),
-        accuracy_limit=_float(data, c.CONF_ACCURACY_LIMIT),
-        stale_warn=_float(data, c.CONF_STALE_WARN),
-        stale_crit=_float(data, c.CONF_STALE_CRIT),
-        marina_radius=_float(data, c.CONF_MARINA_RADIUS),
         zone_shape=data.get(c.CONF_ZONE_SHAPE, c.SHAPE_CIRCLE),
         half_angle=_float(data, c.CONF_HALF_ANGLE),
         direction_mode=data.get(c.CONF_DIRECTION_MODE),
-        smoothing_window=_float(data, c.CONF_SMOOTHING),
-        inner_radius=_float(data, c.CONF_INNER_RADIUS),
-        manual_declination=None if decl in (None, "") else float(decl),
         has_depth=bool(data.get(c.CONF_DEPTH)),
         has_wind_speed=bool(data.get(c.CONF_WIND_SPEED)),
         has_awa=bool(data.get(c.CONF_AWA)),
         has_wind_dir=bool(data.get(c.CONF_WIND_DIR)),
         has_sog=bool(data.get(c.CONF_SOG)),
         has_heading=bool(data.get(c.CONF_HEADING)),
-        has_variation=bool(data.get(c.CONF_VARIATION)),
     )
 
 
@@ -232,6 +219,7 @@ class BoatRuntime:
     # ------------------------------------------------------------------ setup
     async def async_setup(self) -> None:
         """Load state and subscribe to inputs."""
+        self.engine.variation = VariationCache.for_model(await async_get_model(self.hass))
         try:
             data = await self._store.async_load()
             if data:

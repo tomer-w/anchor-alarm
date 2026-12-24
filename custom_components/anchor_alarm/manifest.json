@@ -25,6 +25,8 @@
   "loggers": [
     "custom_components.anchor_alarm"
   ],
-  "requirements": [],
+  "requirements": [
+    "pygeomag==1.1.0"
+  ],
   "version": "2026.12.6"
 }
