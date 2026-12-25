@@ -62,6 +62,14 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: AnchorC
                 "fallbacks_to_report_time": runtime.receiver_clock.fallbacks,
                 "returns_to_receiver_clock": runtime.receiver_clock.returns,
             },
+            "magnetic_variation": {
+                "source": runtime.snapshot.variation_source,
+                **(
+                    engine.variation.diagnostics()
+                    if hasattr(engine.variation, "diagnostics")
+                    else {"variation_deg": None, "computed_for_time": None, "computed_near": None}
+                ),
+            },
             "notifications": {
                 "targets": len(runtime.notifier.targets),
                 "failed": len(runtime.notifier.failed),

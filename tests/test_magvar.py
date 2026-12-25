@@ -68,3 +68,14 @@ def test_cache_model_error_is_unknown_and_logged_once(caplog: pytest.LogCaptureF
         assert cache(13.0, -61.2, t0) is None
         assert cache(13.0, -61.2, t0 + timedelta(days=2)) is None
     assert sum("World Magnetic Model" in r.getMessage() for r in caplog.records) == 1
+
+
+def test_cache_diagnostics_round_the_position() -> None:
+    cache = magvar.VariationCache(lambda lat, lon, utc: -14.234)
+    assert cache.diagnostics() == {"variation_deg": None, "computed_for_time": None, "computed_near": None}
+    cache(13.0123, -61.2456, datetime(2026, 6, 1, 12, 34, 56, tzinfo=UTC))
+    assert cache.diagnostics() == {
+        "variation_deg": -14.2,
+        "computed_for_time": "2026-06-01T12:34+00:00",
+        "computed_near": {"lat_deg": 13, "lon_deg": -61},
+    }

@@ -154,6 +154,7 @@ class BoatRuntime:
         self._fallback_notified = False
         self._startup_quiet = True
         self._heartbeat_date: str | None = None
+        self._heartbeat_unsub: Callable[[], None] | None = None
         self.store_fault: str | None = None
         self.samples_fault: str | None = None
         self.unavailable_inputs: dict[str, str] = {}
@@ -354,6 +355,7 @@ class BoatRuntime:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        self._cancel_heartbeat()
         if self.ais is not None:
             self.ais.async_unload()
         self.notifier.stop_repeat()
@@ -782,7 +784,16 @@ class BoatRuntime:
                 raise HomeAssistantError(self.store_fault) from None
 
     # ------------------------------------------------------------------ heartbeat
+    @callback
+    def _cancel_heartbeat(self) -> None:
+        if self._heartbeat_unsub is not None:
+            self._heartbeat_unsub()
+            self._heartbeat_unsub = None
+
+    @callback
     def _setup_heartbeat(self) -> None:
+        """(Re)schedule the daily heartbeat from the current options; no time set means none."""
+        self._cancel_heartbeat()
         value = self.entry.options.get(c.CONF_HEARTBEAT) or ""
         if not value:
             return
@@ -790,8 +801,8 @@ class BoatRuntime:
             hour, minute = (int(x) for x in str(value).split(":")[:2])
         except ValueError:
             return
-        self._unsubs.append(
-            async_track_time_change(self.hass, self._async_heartbeat, hour=hour, minute=minute, second=0)
+        self._heartbeat_unsub = async_track_time_change(
+            self.hass, self._async_heartbeat, hour=hour, minute=minute, second=0
         )
 
     async def _async_heartbeat(self, now: datetime) -> None:
@@ -973,5 +984,7 @@ class BoatRuntime:
     def apply_settings(self) -> None:
         """Apply changed options without reloading."""
         self.engine.update_settings(settings_from_entry(self.entry))
+        if self.listeners_ready:
+            self._setup_heartbeat()
         self.evaluate(trigger="settings")
         self.check_notify_targets()

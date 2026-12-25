@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta
 import logging
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
     async_capture_events,
@@ -617,12 +619,58 @@ async def test_diagnostics_redacts(hass: HomeAssistant, clock: FakeClock) -> Non
     assert diag["entry"]["options"][c.CONF_DEPTH] == "**REDACTED**"
     assert diag["unitless_inputs"] == ["depth"]
     assert diag["notifications"]["last_error"] == "service_missing"
+    variation = diag["magnetic_variation"]
+    assert variation["source"] == "wmm"
+    assert isinstance(variation["variation_deg"], float)
+    assert variation["computed_near"] == {"lat_deg": round(LAT), "lon_deg": round(LON)}
+    assert variation["computed_for_time"]
     assert any(item["mode"] == c.MODE_ANCHORED for item in diag["recent_decisions"])
     assert all(
         not {"bow_lat", "bow_lon", "anchor_lat", "anchor_lon", "session_id", "sector_axis"}.intersection(item)
         for item in diag["recent_decisions"]
     )
     assert "seabird" not in str(diag) and "alice" not in str(diag)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_heartbeat_time_changes_apply_without_reload(
+    hass: HomeAssistant, clock: FakeClock, freezer
+) -> None:
+    entry = await setup_boat(hass)
+    runtime = entry.runtime_data
+    fired: list[str] = []
+
+    async def record(now: datetime) -> None:
+        fired.append(dt_util.as_local(now).strftime("%H:%M"))
+
+    runtime._async_heartbeat = record
+
+    async def set_time(value: str) -> None:
+        hass.config_entries.async_update_entry(entry, options={**entry.options, c.CONF_HEARTBEAT: value})
+        await hass.async_block_till_done()
+        assert entry.runtime_data is runtime  # applied live, not by a reload
+
+    async def at(hour: int, minute: int) -> None:
+        """Move to the next hour:minute, firing every scheduled time on the way in order."""
+        now = dt_util.now()
+        target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if target <= now:
+            target += timedelta(days=1)
+        freezer.move_to(target)
+        async_fire_time_changed(hass, target)
+        await hass.async_block_till_done()
+
+    await set_time("08:00")
+    await at(8, 0)
+    assert fired == ["08:00"]
+    await set_time("09:30")
+    await at(9, 30)
+    assert fired == ["08:00", "09:30"]
+    await at(8, 0)  # the old 08:00 schedule is gone
+    assert fired == ["08:00", "09:30"]
+    await set_time("")
+    await at(9, 30)
+    assert fired == ["08:00", "09:30"]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pygeomag import GeoMag
 
@@ -90,3 +90,15 @@ class VariationCache:
                 self._warned = True
                 _LOGGER.warning("Magnetic variation unavailable from the World Magnetic Model: %s", err)
         return self._value
+
+    def diagnostics(self) -> dict[str, Any]:
+        """The last calculation, with the position rounded to whole degrees for privacy."""
+        if self._at is None:
+            return {"variation_deg": None, "computed_for_time": None, "computed_near": None}
+        lat, lon, when = self._at
+        return {
+            "variation_deg": None if self._value is None else round(self._value, 1),
+            "computed_for_time": when.isoformat(timespec="minutes"),
+            # Whole degrees (about 100 km) are enough to check the model value.
+            "computed_near": {"lat_deg": round(lat), "lon_deg": round(lon)},
+        }
